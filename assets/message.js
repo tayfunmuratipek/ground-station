@@ -1,3 +1,332 @@
-const $=id=>document.getElementById(id);const esc=v=>String(v??'Not available').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const val=v=>v===undefined||v===null||v===''?'Not available':v;const date=v=>{if(!v)return 'Not available';const d=new Date(v);return Number.isNaN(d.getTime())?'Not available':d.toISOString().replace('T',' ').replace('Z',' UTC')};const freq=v=>v==null?'Not available':(Number(v)/1e6).toFixed(6)+' MHz';const row=(k,v)=>`<div><dt>${esc(k)}</dt><dd>${esc(val(v))}</dd></div>`;
-async function json(p){const r=await fetch(p+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error(`${p}: ${r.status}`);return r.json()}
-(async()=>{const id=new URLSearchParams(location.search).get('id');if(!id){$('detail-content').innerHTML='<div class="panel empty">No message ID was supplied.</div>';return}try{const latest=await json('data/public/latest.json');let m=(latest.messages||[]).find(x=>x.id===id);if(!m){const idx=await json('data/public/messages/index.json').catch(()=>({available_days:[]}));for(const day of idx.available_days||[]){const d=await json(`data/public/messages/${encodeURIComponent(day)}.json`).catch(()=>null);m=(d?.messages||[]).find(x=>x.id===id);if(m)break}}if(!m)throw Error('Message not found');const sat=m.satellite||{},rf=m.rf||{},pos=m.satellite_position||m.position||{},tel=m.telemetry||{},raw=m.raw_payload||{};$('message-subtitle').textContent=`${sat.name||m.satellite_name||'Unknown satellite'} · ${date(m.received_at)} · ${m.id}`;document.title=`${sat.name||'Message'} · Ground Station`;const hex=m.payload_hex??raw.hex??m.raw_hex,ascii=m.payload_ascii??raw.ascii??m.ascii_payload;const lat=pos.latitude??sat.latitude,lon=pos.longitude??sat.longitude;$('detail-content').innerHTML=`<section class="detail-grid"><article class="panel"><div class="panel-head"><div><div class="eyebrow">SATELLITE</div><h2>${esc(sat.name||m.satellite_name||'Unknown satellite')}</h2></div><span class="status-pill">${esc(m.status||'RECORDED')}</span></div><dl class="details">${row('NORAD catalog ID',sat.norad_id??m.norad_id)}${row('COSPAR ID',sat.cospar_id)}${row('Satellite type',sat.type)}${row('Operator',sat.operator)}${row('Orbit',sat.orbit_type)}${row('Altitude',pos.altitude_km==null?null:`${pos.altitude_km} km`)}</dl></article><article class="panel"><div class="eyebrow">ORBITAL POSITION AT RECEPTION</div><h2>Satellite coordinates</h2><dl class="details">${row('Latitude',lat==null?null:`${lat}°`)}${row('Longitude',lon==null?null:`${lon}°`)}${row('Altitude',pos.altitude_km==null?null:`${pos.altitude_km} km`)}${row('Azimuth',pos.azimuth_deg==null?null:`${pos.azimuth_deg}°`)}${row('Elevation',pos.elevation_deg==null?null:`${pos.elevation_deg}°`)}${row('Position epoch',date(pos.timestamp||m.received_at))}</dl><p class="panel-note">Position fields are shown only when supplied by the station data pipeline.</p></article><article class="panel"><div class="eyebrow">RF RECEPTION</div><h2>Radio frequency details</h2><dl class="details">${row('Center frequency',frequency(m.frequency_hz??rf.frequency_hz))}${row('Modulation',m.modulation||rf.modulation||m.protocol)}${row('Protocol',m.protocol)}${row('Symbol rate',rf.symbol_rate_baud?`${rf.symbol_rate_baud} baud`:null)}${row('Bandwidth',rf.bandwidth_hz?`${rf.bandwidth_hz} Hz`:null)}${row('SNR',(m.snr_db??rf.snr_db)==null?null:`${m.snr_db??rf.snr_db} dB`)}${row('RSSI',rf.rssi_dbm==null?null:`${rf.rssi_dbm} dBm`)}${row('Doppler shift',rf.doppler_hz==null?null:`${rf.doppler_hz} Hz`)}</dl></article><article class="panel"><div class="eyebrow">RECEIVER & DECODER</div><h2>Reception metadata</h2><dl class="details">${row('Received at (UTC)',date(m.received_at))}${row('Station',m.station_name)}${row('Receiver',m.receiver||m.hardware?.receiver)}${row('Antenna',m.antenna)}${row('Sample rate',rf.sample_rate_hz?`${rf.sample_rate_hz} samples/s`:null)}${row('Decoder',m.decoder_name)}${row('Decoder version',m.decoder_version)}${row('Packet length',m.packet_length_bytes==null?null:`${m.packet_length_bytes} bytes`)}${row('CRC valid',m.crc_valid==null?null:(m.crc_valid?'Yes':'No'))}</dl></article><article class="panel span-two"><div class="eyebrow">RAW PAYLOAD</div><h2>HEX & ASCII representation</h2><div class="payload-columns"><div><h3>HEX</h3><pre class="code-payload">${esc(hex)}</pre></div><div><h3>ASCII</h3><pre class="code-payload">${esc(ascii)}</pre></div></div><p class="panel-note">ASCII is a best-effort text representation; binary payloads may contain non-printable bytes.</p></article><article class="panel span-two"><div class="eyebrow">DECODED DATA</div><h2>Message & telemetry</h2><div class="decoded-message">${esc(m.decoded_message??m.payload_text??'No decoded message is available.')}</div>${Object.keys(tel).length?`<dl class="details telemetry-grid">${Object.entries(tel).map(([k,v])=>row(k,v)).join('')}</dl>`:'<p class="panel-note">No protocol-specific telemetry fields have been decoded for this record.</p>'}</article></section>`}catch(e){console.error(e);$('message-subtitle').textContent='Unable to load message';$('detail-content').innerHTML=`<div class="panel empty">${esc(e.message)}. Check the message ID and public archive data.</div>`}})();
+
+const $ = id => document.getElementById(id);
+
+const esc = value =>
+  String(value ?? 'Not available').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[char]));
+
+const val = value =>
+  value === undefined || value === null || value === ''
+    ? 'Not available'
+    : value;
+
+const date = value => {
+  if (!value) return 'Not available';
+
+  const parsed = new Date(value);
+
+  return Number.isNaN(parsed.getTime())
+    ? 'Not available'
+    : parsed.toISOString().replace('T', ' ').replace('Z', ' UTC');
+};
+
+const freq = value =>
+  value == null
+    ? 'Not available'
+    : (Number(value) / 1e6).toFixed(6) + ' MHz';
+
+const row = (key, value) =>
+  `<div><dt>${esc(key)}</dt><dd>${esc(val(value))}</dd></div>`;
+
+async function json(path) {
+  const response = await fetch(path + '?v=' + Date.now(), {
+    cache: 'no-store'
+  });
+
+  if (!response.ok) {
+    throw Error(`${path}: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+async function findMessage(id) {
+  const latest = await json('data/public/latest.json');
+
+  let message = (latest.messages || []).find(item => item.id === id);
+
+  if (message) return message;
+
+  const index = await json('data/public/messages/index.json')
+    .catch(() => ({ available_days: [] }));
+
+  for (const day of index.available_days || []) {
+    const archive = await json(
+      `data/public/messages/${encodeURIComponent(day)}.json`
+    ).catch(() => null);
+
+    message = (archive?.messages || []).find(item => item.id === id);
+
+    if (message) return message;
+  }
+
+  return null;
+}
+
+function renderMessage(message) {
+  const satellite = message.satellite || {};
+  const rf = message.rf || {};
+  const position =
+    message.satellite_position ||
+    message.position ||
+    {};
+
+  const telemetry = message.telemetry || {};
+  const raw = message.raw_payload || {};
+
+  const satelliteName =
+    satellite.name ||
+    message.satellite_name ||
+    'Unknown satellite';
+
+  $('message-subtitle').textContent =
+    `${satelliteName} · ${date(message.received_at)} · ${message.id}`;
+
+  document.title = `${satelliteName} · Ground Station`;
+
+  const hex =
+    message.payload_hex ??
+    raw.hex ??
+    message.raw_hex;
+
+  const ascii =
+    message.payload_ascii ??
+    raw.ascii ??
+    message.ascii_payload;
+
+  const latitude =
+    position.latitude ??
+    satellite.latitude;
+
+  const longitude =
+    position.longitude ??
+    satellite.longitude;
+
+  const frequency =
+    message.frequency_hz ??
+    rf.frequency_hz;
+
+  $('detail-content').innerHTML = `
+    <section class="detail-grid">
+
+      <article class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">SATELLITE</div>
+            <h2>${esc(satelliteName)}</h2>
+          </div>
+          <span class="status-pill">
+            ${esc(message.status || 'RECORDED')}
+          </span>
+        </div>
+
+        <dl class="details">
+          ${row('NORAD catalog ID', satellite.norad_id ?? message.norad_id)}
+          ${row('COSPAR ID', satellite.cospar_id)}
+          ${row('Satellite type', satellite.type)}
+          ${row('Operator', satellite.operator)}
+          ${row('Orbit', satellite.orbit_type)}
+          ${row(
+            'Altitude',
+            position.altitude_km == null
+              ? null
+              : `${position.altitude_km} km`
+          )}
+        </dl>
+      </article>
+
+      <article class="panel">
+        <div class="eyebrow">ORBITAL POSITION AT RECEPTION</div>
+        <h2>Satellite coordinates</h2>
+
+        <dl class="details">
+          ${row('Latitude', latitude == null ? null : `${latitude}°`)}
+          ${row('Longitude', longitude == null ? null : `${longitude}°`)}
+          ${row(
+            'Altitude',
+            position.altitude_km == null
+              ? null
+              : `${position.altitude_km} km`
+          )}
+          ${row(
+            'Azimuth',
+            position.azimuth_deg == null
+              ? null
+              : `${position.azimuth_deg}°`
+          )}
+          ${row(
+            'Elevation',
+            position.elevation_deg == null
+              ? null
+              : `${position.elevation_deg}°`
+          )}
+          ${row('Position epoch', date(position.timestamp || message.received_at))}
+        </dl>
+
+        <p class="panel-note">
+          Position fields are shown only when supplied by the station data pipeline.
+        </p>
+      </article>
+
+      <article class="panel">
+        <div class="eyebrow">RF RECEPTION</div>
+        <h2>Radio frequency details</h2>
+
+        <dl class="details">
+          ${row('Center frequency', freq(frequency))}
+          ${row('Modulation', message.modulation || rf.modulation || message.protocol)}
+          ${row('Protocol', message.protocol)}
+          ${row(
+            'Symbol rate',
+            rf.symbol_rate_baud
+              ? `${rf.symbol_rate_baud} baud`
+              : null
+          )}
+          ${row(
+            'Bandwidth',
+            rf.bandwidth_hz
+              ? `${rf.bandwidth_hz} Hz`
+              : null
+          )}
+          ${row(
+            'SNR',
+            (message.snr_db ?? rf.snr_db) == null
+              ? null
+              : `${message.snr_db ?? rf.snr_db} dB`
+          )}
+          ${row(
+            'RSSI',
+            rf.rssi_dbm == null
+              ? null
+              : `${rf.rssi_dbm} dBm`
+          )}
+          ${row(
+            'Doppler shift',
+            rf.doppler_hz == null
+              ? null
+              : `${rf.doppler_hz} Hz`
+          )}
+        </dl>
+      </article>
+
+      <article class="panel">
+        <div class="eyebrow">RECEIVER & DECODER</div>
+        <h2>Reception metadata</h2>
+
+        <dl class="details">
+          ${row('Received at (UTC)', date(message.received_at))}
+          ${row('Station', message.station_name)}
+          ${row('Receiver', message.receiver || message.hardware?.receiver)}
+          ${row('Antenna', message.antenna)}
+          ${row(
+            'Sample rate',
+            rf.sample_rate_hz
+              ? `${rf.sample_rate_hz} samples/s`
+              : null
+          )}
+          ${row('Decoder', message.decoder_name)}
+          ${row('Decoder version', message.decoder_version)}
+          ${row(
+            'Packet length',
+            message.packet_length_bytes == null
+              ? null
+              : `${message.packet_length_bytes} bytes`
+          )}
+          ${row(
+            'CRC valid',
+            message.crc_valid == null
+              ? null
+              : message.crc_valid
+                ? 'Yes'
+                : 'No'
+          )}
+        </dl>
+      </article>
+
+      <article class="panel span-two">
+        <div class="eyebrow">RAW PAYLOAD</div>
+        <h2>HEX & ASCII representation</h2>
+
+        <div class="payload-columns">
+          <div>
+            <h3>HEX</h3>
+            <pre class="code-payload">${esc(hex)}</pre>
+          </div>
+
+          <div>
+            <h3>ASCII</h3>
+            <pre class="code-payload">${esc(ascii)}</pre>
+          </div>
+        </div>
+
+        <p class="panel-note">
+          ASCII is a best-effort text representation;
+          binary payloads may contain non-printable bytes.
+        </p>
+      </article>
+
+      <article class="panel span-two">
+        <div class="eyebrow">DECODED DATA</div>
+        <h2>Message & telemetry</h2>
+
+        <div class="decoded-message">
+          ${esc(
+            message.decoded_message ??
+            message.payload_text ??
+            'No decoded message is available.'
+          )}
+        </div>
+
+        ${
+          Object.keys(telemetry).length
+            ? `<dl class="details telemetry-grid">
+                ${Object.entries(telemetry)
+                  .map(([key, value]) => row(key, value))
+                  .join('')}
+              </dl>`
+            : `<p class="panel-note">
+                No protocol-specific telemetry fields have been decoded for this record.
+              </p>`
+        }
+      </article>
+
+    </section>
+  `;
+}
+
+(async () => {
+  const id = new URLSearchParams(location.search).get('id');
+
+  if (!id) {
+    $('detail-content').innerHTML =
+      '<div class="panel empty">No message ID was supplied.</div>';
+    return;
+  }
+
+  try {
+    const message = await findMessage(id);
+
+    if (!message) {
+      throw Error('Message not found');
+    }
+
+    renderMessage(message);
+
+  } catch (error) {
+    console.error(error);
+
+    $('message-subtitle').textContent = 'Unable to load message';
+
+    $('detail-content').innerHTML = `
+      <div class="panel empty">
+        ${esc(error.message)}.
+        Check the message ID and public archive data.
+      </div>
+    `;
+  }
+})();
