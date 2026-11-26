@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="Multi-satellite SDR ground station telemetry and reception dashboard.">
+  <title>Ground Station · Telemetry</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Ground Station home">
+        <span class="brand-mark">GS</span>
+        <span><strong>GROUND STATION</strong><small>SDR · TELEMETRY · ARCHIVE</small></span>
+      </a>
+      <div class="top-right">
+        <span class="live-dot"></span><span id="connection-label">Loading data</span>
+        <button id="refresh-button" class="icon-button" type="button" title="Refresh data" aria-label="Refresh data">↻</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <div class="eyebrow">MULTI-SATELLITE RECEIVING NETWORK</div>
+          <h1>Ground station <span>telemetry</span></h1>
+          <p>Live reception status, decoded transmissions and historical signal archive.</p>
+        </div>
+        <div class="station-chip"><span class="chip-icon">⌖</span><div><small>STATION</small><strong id="station-name">Loading…</strong><small id="station-location">—</small></div></div>
+      </section>
+
+      <section class="metrics" aria-label="Station metrics">
+        <article class="metric-card"><div class="metric-label">RECEIVER STATUS</div><div class="metric-value" id="receiver-status">—</div><div class="metric-foot" id="receiver-detail">Waiting for station data</div></article>
+        <article class="metric-card"><div class="metric-label">MESSAGES ARCHIVED</div><div class="metric-value" id="message-count">—</div><div class="metric-foot">Decoded messages in current feed</div></article>
+        <article class="metric-card"><div class="metric-label">SATELLITES HEARD</div><div class="metric-value" id="satellite-count">—</div><div class="metric-foot">Distinct satellite identifiers</div></article>
+        <article class="metric-card"><div class="metric-label">LAST CONTACT</div><div class="metric-value compact" id="last-contact">—</div><div class="metric-foot" id="last-contact-relative">No reception recorded</div></article>
+      </section>
+
+      <section class="content-grid">
+        <div class="panel reception-panel">
+          <div class="panel-head"><div><div class="eyebrow">INCOMING DATA</div><h2>Recent receptions</h2></div><span class="subtle" id="feed-updated">—</span></div>
+          <div class="table-wrap">
+            <table><thead><tr><th>TIME (UTC)</th><th>SATELLITE</th><th>FREQUENCY</th><th>MODE</th><th>RESULT</th></tr></thead>
+              <tbody id="reception-rows"><tr><td colspan="5" class="empty">Loading reception feed…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <aside class="panel station-panel">
+          <div class="panel-head"><div><div class="eyebrow">HARDWARE</div><h2>Station profile</h2></div><span class="status-pill" id="hardware-pill">UNKNOWN</span></div>
+          <dl class="details">
+            <div><dt>Receiver</dt><dd id="hardware-receiver">—</dd></div>
+            <div><dt>Antenna</dt><dd id="hardware-antenna">—</dd></div>
+            <div><dt>Location</dt><dd id="hardware-location">—</dd></div>
+            <div><dt>Software</dt><dd id="hardware-software">—</dd></div>
+          </dl>
+          <div class="panel-note">Station configuration is provided by the public JSON feed.</div>
+        </aside>
+      </section>
+
+      <section class="panel messages-panel">
+        <div class="panel-head"><div><div class="eyebrow">DECODED PAYLOADS</div><h2>Latest messages</h2></div><span class="subtle">Public archive</span></div>
+        <div id="message-list" class="message-list"><div class="empty">Loading messages…</div></div>
+      </section>
+
+      <section class="bottom-grid">
+        <div class="panel">
+          <div class="panel-head"><div><div class="eyebrow">SIGNAL OVERVIEW</div><h2>Recent signal activity</h2></div></div>
+          <div id="signal-list" class="signal-list"><div class="empty">No signal events yet.</div></div>
+        </div>
+        <div class="panel archive-panel">
+          <div class="eyebrow">DATA ACCESS</div><h2>Archive & data</h2>
+          <p>Browse the public JSON records used by this dashboard.</p>
+          <a class="data-link" href="data/public/station.json">station.json <span>↗</span></a>
+          <a class="data-link" href="data/public/latest.json">latest.json <span>↗</span></a>
+          <a class="data-link" href="data/public/messages/index.json">Daily archive index <span>↗</span></a>
+          <div class="updated">Last dashboard update: <strong id="dashboard-updated">—</strong></div>
+        </div>
+      </section>
+      <footer><span>GROUND STATION / OPEN TELEMETRY PROJECT</span><span>Public data · UTC timestamps</span></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="assets/app.js" defer></script>
+</body>
+</html>

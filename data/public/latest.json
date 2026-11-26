@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-11-26T12:00:00Z",
+  "total_messages": 2,
+  "receptions": [
+    {
+      "id": "demo-rx-001",
+      "received_at": "2026-11-26T10:42:13Z",
+      "satellite": {
+        "name": "Example CubeSat",
+        "norad_id": 99999
+      },
+      "frequency_hz": 437325000,
+      "modulation": "GFSK",
+      "snr_db": 8.4,
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "demo-rx-002",
+      "received_at": "2026-11-26T09:18:02Z",
+      "satellite": {
+        "name": "Unknown signal",
+        "norad_id": null
+      },
+      "frequency_hz": 401525000,
+      "modulation": "Unknown",
+      "snr_db": 3.1,
+      "decoded": false,
+      "status": "captured"
+    }
+  ],
+  "messages": [
+    {
+      "id": "demo-msg-001",
+      "received_at": "2026-11-26T10:42:13Z",
+      "satellite": {
+        "name": "Example CubeSat",
+        "norad_id": 99999
+      },
+      "frequency_hz": 437325000,
+      "protocol": "GFSK telemetry (DEMO)",
+      "decoder_name": "demo_decoder",
+      "decoded_message": "DEMO ONLY — replace this sample with a verified decoded payload.",
+      "crc_valid": true
+    },
+    {
+      "id": "demo-msg-002",
+      "received_at": "2026-11-26T08:03:41Z",
+      "satellite": {
+        "name": "Example Beacon",
+        "norad_id": null
+      },
+      "frequency_hz": 145825000,
+      "protocol": "CW (DEMO)",
+      "decoded_message": "DEMO ONLY — sample beacon text.",
+      "crc_valid": null
+    }
+  ]
+}

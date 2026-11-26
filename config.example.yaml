@@ -1,0 +1,23 @@
+station:
+  id: GS-LPA-001
+  name: Canary Islands Ground Station
+  location:
+    label: Las Palmas de Gran Canaria, Spain
+    # Add coordinates locally if needed for pass prediction.
+    latitude: null
+    longitude: null
+
+receiver:
+  device: rtl_sdr
+  driver: rtl-sdr-blog-v4
+  sample_rate_hz: 2400000
+  gain_db: auto
+
+archive:
+  sqlite_path: data/ground_station.sqlite
+  iq_directory: data/raw/iq
+  public_json_directory: data/public
+  publish_interval_seconds: 600
+
+# Public website data must contain only openly accessible transmissions
+# and metadata you intentionally want to publish.
