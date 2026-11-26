@@ -12,7 +12,7 @@ It does not contain receiver/decoder code; that runs separately on the Raspberry
 2. Extract this ZIP into the repository root (keep the directory structure).
 3. Commit and push to the default branch.
 4. In GitHub, open **Settings → Pages**.
-5. Under **Build and deployment**, choose **GitHub Actions**.
+5. Under **Build and deployment**, choose **GitHub Actions**. 
 6. The included workflow deploys the static site on every push to `main` or `master`.
 
 The dashboard will be available at `https://YOUR-USERNAME.github.io/ground-station/`.
