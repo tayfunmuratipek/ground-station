@@ -12,7 +12,7 @@ It does not contain receiver/decoder code; that runs separately on the Raspberry
 2. Extract this ZIP into the repository root (keep the directory structure).
 3. Commit and push to the default branch.
 4. In GitHub, open **Settings → Pages**.
-5. Under **Build and deployment**, choose **GitHub Actions**. 
+5. Under **Build and deployment**, choose **GitHub Actions**.
 6. The included workflow deploys the static site on every push to `main` or `master`.
 
 The dashboard will be available at `https://YOUR-USERNAME.github.io/ground-station/`.
@@ -51,3 +51,12 @@ may prevent JSON fetch requests from working.
 This is a multi-satellite, extensible dashboard. It is not limited to İTÜpSAT1 or
 Connecta. Reception capability depends on antenna, SDR bandwidth, satellite
 visibility, transmission status, and supported decoders.
+
+
+## Message archive and details (v0.2.0)
+
+- The dashboard shows the 10 newest messages in a two-column card layout.
+- **View all messages** opens `archive.html`, which combines the latest feed with daily archive JSON files listed in `data/public/messages/index.json`.
+- Selecting a message opens `message.html?id=<message-id>` with satellite identity and position, RF reception parameters, raw HEX/ASCII payload, decoded text/telemetry, CRC, and receiver/decoder metadata.
+- Fields not supplied by a receiver/decoder are displayed as “Not available”; orbital coordinates must be supplied by a future station pipeline and are not inferred by the website.
+- Sample message data are DEMO ONLY and must not be interpreted as real satellite observations.

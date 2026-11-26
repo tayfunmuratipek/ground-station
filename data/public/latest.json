@@ -36,13 +36,43 @@
       "received_at": "2026-11-26T10:42:13Z",
       "satellite": {
         "name": "Example CubeSat",
-        "norad_id": 99999
+        "norad_id": 99999,
+        "cospar_id": "2026-001A",
+        "type": "CubeSat (DEMO)",
+        "operator": "Example operator"
       },
       "frequency_hz": 437325000,
       "protocol": "GFSK telemetry (DEMO)",
       "decoder_name": "demo_decoder",
       "decoded_message": "DEMO ONLY — replace this sample with a verified decoded payload.",
-      "crc_valid": true
+      "crc_valid": true,
+      "modulation": "GFSK",
+      "payload_hex": "48 45 4C 4C 4F 20 53 41 54 45 4C 4C 49 54 45",
+      "payload_ascii": "HELLO SATELLITE",
+      "rf": {
+        "symbol_rate_baud": 19200,
+        "bandwidth_hz": 25000,
+        "snr_db": 8.4,
+        "rssi_dbm": -92.1,
+        "doppler_hz": -1250,
+        "sample_rate_hz": 2400000
+      },
+      "satellite_position": {
+        "latitude": 12.34,
+        "longitude": -45.67,
+        "altitude_km": 520,
+        "azimuth_deg": 142.5,
+        "elevation_deg": 31.2,
+        "timestamp": "2026-11-26T10:42:13Z"
+      },
+      "decoder_version": "0.1-demo",
+      "packet_length_bytes": 15,
+      "telemetry": {
+        "packet_type": "Example beacon",
+        "sequence": 42,
+        "battery_voltage_v": 3.8,
+        "temperature_c": 21.4
+      }
     },
     {
       "id": "demo-msg-002",
