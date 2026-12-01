@@ -142,7 +142,7 @@ class CaptureExecutor:
 
         result["retry_claimed"] = False
 
-        if database_status == "failed":
+        if database_status == "failed" and not self.dry_run:
             if claim_capture_retry(session_key, now=now):
                 database_session = get_capture_session(
                     session_key

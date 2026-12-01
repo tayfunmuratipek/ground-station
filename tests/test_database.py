@@ -356,6 +356,54 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         self.assertEqual(row["framing"], "CCSDS")
         self.assertEqual(row["transmitter_name"], "Updated Beacon")
 
+    def test_save_message_with_capture_segment_id(self):
+        session = {
+            "start_at": "2030-01-01T10:00:00+00:00",
+            "end_at": "2030-01-01T11:00:00+00:00",
+            "center_frequency_hz": 145800000,
+            "low_hz": 145000000,
+            "high_hz": 146000000,
+            "bandwidth_hz": 2000000,
+            "task_count": 1,
+            "satellite_count": 1,
+            "tasks": [],
+        }
+
+        session_key = "test-message-segment-session"
+        database.create_capture_session(session, session_key)
+
+        segment_id = database.create_capture_segment(session_key)
+
+        message_id = database.save_message({
+            "captured_at": "2030-01-01T10:05:00+00:00",
+            "norad_id": 25544,
+            "satellite_name": "ISS",
+            "capture_session_key": session_key,
+            "capture_segment_id": segment_id,
+        })
+
+        with database.get_connection() as connection:
+            row = connection.execute(
+                "SELECT capture_segment_id FROM messages WHERE id = ?",
+                (message_id,),
+            ).fetchone()
+
+        self.assertEqual(row["capture_segment_id"], segment_id)
+
+    def test_save_message_without_capture_segment_id(self):
+        message_id = database.save_message({
+            "captured_at": "2030-01-01T10:05:00+00:00",
+            "norad_id": 25544,
+            "satellite_name": "ISS",
+        })
+
+        with database.get_connection() as connection:
+            row = connection.execute(
+                "SELECT capture_segment_id FROM messages WHERE id = ?",
+                (message_id,),
+            ).fetchone()
+
+        self.assertIsNone(row["capture_segment_id"])
 
 if __name__ == "__main__":
     unittest.main()

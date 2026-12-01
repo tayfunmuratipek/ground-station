@@ -143,5 +143,66 @@ class TestCaptureExecutor(unittest.TestCase):
                     100,
                 )
 
+
+    def test_dry_run_does_not_claim_capture_retry(self):
+        import tempfile
+        from datetime import datetime, timedelta, timezone
+        from pathlib import Path
+        from unittest.mock import patch
+        from app import database
+
+        now = datetime.now(timezone.utc)
+        session = self.make_session([])
+        session["start_at"] = (now - timedelta(minutes=1)).isoformat()
+        session["end_at"] = (now + timedelta(minutes=10)).isoformat()
+        session.update({
+            "bandwidth_hz": 2_000_000,
+            "task_count": 1,
+            "satellite_count": 1,
+        })
+
+        class FakePlanner:
+            def build_plan(self, now=None):
+                return {
+                    "status": "planned",
+                    "candidate_count": 1,
+                    "session": session,
+                }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "retry_test.db"
+            with patch.object(database, "DATABASE_PATH", db_path):
+                database.initialize_database()
+                key = CaptureExecutor._create_session_key(session)
+                database.create_capture_session(session, key)
+                database.update_capture_session_status(key, "capturing")
+                database.update_capture_session_status(
+                    key, "failed", error="Test failure"
+                )
+
+                with database.get_connection() as connection:
+                    connection.execute(
+                        """
+                        UPDATE capture_sessions
+                        SET next_retry_at = ?
+                        WHERE session_key = ?
+                        """,
+                        ((now - timedelta(seconds=1)).isoformat(), key),
+                    )
+                    connection.commit()
+
+                executor = CaptureExecutor(
+                    planner=FakePlanner(),
+                    dry_run=True,
+                )
+                with patch(
+                    "app.capture_executor.claim_capture_retry"
+                ) as claim:
+                    executor.execute_once(now=now)
+                    claim.assert_not_called()
+
+                stored = database.get_capture_session(key)
+                self.assertEqual(stored["status"], "failed")
+
 if __name__ == "__main__":
     unittest.main()

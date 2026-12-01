@@ -120,6 +120,63 @@ class TestCaptureRetry(unittest.TestCase):
             database.schedule_capture_retry(self.session_key)
         )
 
+    def test_retry_cannot_be_scheduled_twice(self):
+        self.assertTrue(
+            database.schedule_capture_retry(self.session_key)
+        )
+        self.assertFalse(
+            database.schedule_capture_retry(self.session_key)
+        )
+
+    def test_first_retry_delay_is_30_seconds(self):
+        before = datetime.now(timezone.utc)
+
+        self.assertTrue(
+            database.schedule_capture_retry(self.session_key)
+        )
+
+        stored = database.get_capture_session(self.session_key)
+        retry_at = datetime.fromisoformat(stored["next_retry_at"])
+        delay = (retry_at - before).total_seconds()
+
+        self.assertGreaterEqual(delay, 29)
+        self.assertLessEqual(delay, 31)
+
+    def test_second_retry_delay_is_120_seconds(self):
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE capture_sessions
+                SET attempts = 2
+                WHERE session_key = ?
+                """,
+                (self.session_key,),
+            )
+            connection.commit()
+
+        before = datetime.now(timezone.utc)
+
+        self.assertTrue(
+            database.schedule_capture_retry(self.session_key)
+        )
+
+        stored = database.get_capture_session(self.session_key)
+        retry_at = datetime.fromisoformat(stored["next_retry_at"])
+        delay = (retry_at - before).total_seconds()
+
+        self.assertGreaterEqual(delay, 119)
+        self.assertLessEqual(delay, 121)
+
+    def test_retry_cannot_be_claimed_before_retry_time(self):
+        self.assertTrue(
+            database.schedule_capture_retry(self.session_key)
+        )
+        self.assertFalse(
+            database.claim_capture_retry(
+                self.session_key,
+                now=datetime.now(timezone.utc),
+            )
+        )
 
 if __name__ == "__main__":
     unittest.main()

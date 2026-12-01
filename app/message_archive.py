@@ -89,6 +89,7 @@ class MessageRecord:
     decode_status: str = "decoded"
     raw_file_path: str = None
     capture_session_key: str = None
+    capture_segment_id: int = None
     metadata: dict = None
 
     def to_dict(self):
@@ -133,6 +134,23 @@ def normalize_message(message):
     normalized["captured_at"] = normalize_timestamp(
         message["captured_at"]
     )
+
+    segment_id = normalized.get("capture_segment_id")
+
+    if segment_id is not None:
+        try:
+            segment_id = int(segment_id)
+        except (TypeError, ValueError) as exc:
+            raise MessageValidationError(
+                "capture_segment_id must be a positive integer"
+            ) from exc
+
+        if segment_id <= 0:
+            raise MessageValidationError(
+                "capture_segment_id must be a positive integer"
+            )
+
+        normalized["capture_segment_id"] = segment_id
 
     norad_id = normalized.get("norad_id")
 

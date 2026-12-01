@@ -320,6 +320,55 @@ def initialize_database():
         """)
 
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS capture_segments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                capture_session_key TEXT NOT NULL,
+                segment_index INTEGER NOT NULL DEFAULT 1,
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK (
+                        status IN (
+                            'planned',
+                            'recording',
+                            'completed',
+                            'failed',
+                            'cancelled'
+                        )
+                    ),
+                started_at TEXT,
+                ended_at TEXT,
+                sample_rate_hz INTEGER,
+                center_frequency_hz REAL,
+                device_name TEXT,
+                gain_db REAL,
+                iq_file_path TEXT,
+                file_size_bytes INTEGER,
+                error_message TEXT,
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (capture_session_key)
+                    REFERENCES capture_sessions(session_key)
+                    ON DELETE CASCADE,
+                UNIQUE (capture_session_key, segment_index),
+                CHECK (
+                    ended_at IS NULL
+                    OR started_at IS NULL
+                    OR ended_at >= started_at
+                )
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_capture_segments_session
+            ON capture_segments(capture_session_key, segment_index)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_capture_segments_status
+            ON capture_segments(status, started_at)
+        """)
+
+        connection.execute("""
             CREATE INDEX IF NOT EXISTS idx_capture_sessions_status
             ON capture_sessions(status, planned_start_at)
         """)
@@ -354,6 +403,24 @@ def initialize_database():
         for column_name, migration_sql in migrations.items():
             if column_name not in capture_session_columns:
                 connection.execute(migration_sql)
+
+        message_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(messages)"
+            ).fetchall()
+        }
+
+        if "capture_segment_id" not in message_columns:
+            connection.execute("""
+                ALTER TABLE messages
+                ADD COLUMN capture_segment_id INTEGER
+            """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_messages_capture_segment
+            ON messages(capture_segment_id)
+        """)
 
         connection.commit()
 
@@ -830,6 +897,180 @@ def get_capture_session(session_key):
     session["metadata"] = json.loads(session["metadata"])
     return session
 
+def create_capture_segment(
+    session_key,
+    segment_index=1,
+    sample_rate_hz=None,
+    center_frequency_hz=None,
+    device_name=None,
+    gain_db=None,
+    metadata=None,
+):
+    if not session_key:
+        raise ValueError("Capture session key is required")
+
+    if int(segment_index) < 1:
+        raise ValueError("Segment index must be greater than zero")
+
+    metadata_json = json.dumps(metadata or {})
+
+    with get_connection() as connection:
+        cursor = connection.execute("""
+            INSERT INTO capture_segments (
+                capture_session_key,
+                segment_index,
+                status,
+                sample_rate_hz,
+                center_frequency_hz,
+                device_name,
+                gain_db,
+                metadata
+            )
+            VALUES (?, ?, 'planned', ?, ?, ?, ?, ?)
+        """, (
+            str(session_key),
+            int(segment_index),
+            sample_rate_hz,
+            center_frequency_hz,
+            device_name,
+            gain_db,
+            metadata_json,
+        ))
+
+        connection.commit()
+        return cursor.lastrowid
+
+
+def get_capture_segment(segment_id):
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT *
+            FROM capture_segments
+            WHERE id = ?
+        """, (int(segment_id),)).fetchone()
+
+    if row is None:
+        return None
+
+    segment = dict(row)
+    segment["metadata"] = json.loads(segment["metadata"])
+    return segment
+
+
+def get_capture_segments(session_key):
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT *
+            FROM capture_segments
+            WHERE capture_session_key = ?
+            ORDER BY segment_index ASC
+        """, (str(session_key),)).fetchall()
+
+    segments = []
+
+    for row in rows:
+        segment = dict(row)
+        segment["metadata"] = json.loads(segment["metadata"])
+        segments.append(segment)
+
+    return segments
+
+def update_capture_segment_status(
+    segment_id,
+    status,
+    error=None,
+    started_at=None,
+    ended_at=None,
+    sample_rate_hz=None,
+    center_frequency_hz=None,
+    device_name=None,
+    gain_db=None,
+    iq_file_path=None,
+    file_size_bytes=None,
+):
+    allowed_statuses = {
+        "planned",
+        "recording",
+        "completed",
+        "failed",
+        "cancelled",
+    }
+
+    if status not in allowed_statuses:
+        raise ValueError(f"Invalid capture segment status: {status}")
+
+    transitions = {
+        "planned": {"recording", "failed", "cancelled"},
+        "recording": {"completed", "failed", "cancelled"},
+        "completed": set(),
+        "failed": set(),
+        "cancelled": set(),
+    }
+
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT status
+            FROM capture_segments
+            WHERE id = ?
+        """, (int(segment_id),)).fetchone()
+
+        if row is None:
+            return False
+
+        current_status = row["status"]
+
+        if status == current_status:
+            return False
+
+        if status not in transitions[current_status]:
+            raise ValueError(
+                f"Invalid capture segment transition: "
+                f"{current_status} -> {status}"
+            )
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        if status == "recording" and started_at is None:
+            started_at = now
+
+        if status in {"completed", "failed", "cancelled"}:
+            if ended_at is None:
+                ended_at = now
+
+        connection.execute("""
+            UPDATE capture_segments
+            SET
+                status = ?,
+                started_at = COALESCE(started_at, ?),
+                ended_at = COALESCE(?, ended_at),
+                sample_rate_hz = COALESCE(?, sample_rate_hz),
+                center_frequency_hz = COALESCE(
+                    ?, center_frequency_hz
+                ),
+                device_name = COALESCE(?, device_name),
+                gain_db = COALESCE(?, gain_db),
+                iq_file_path = COALESCE(?, iq_file_path),
+                file_size_bytes = COALESCE(?, file_size_bytes),
+                error_message = ?,
+                updated_at = ?
+            WHERE id = ?
+        """, (
+            status,
+            started_at,
+            ended_at,
+            sample_rate_hz,
+            center_frequency_hz,
+            device_name,
+            gain_db,
+            iq_file_path,
+            file_size_bytes,
+            error,
+            now,
+            int(segment_id),
+        ))
+
+        connection.commit()
+        return True
 
 def update_capture_session_status(
     session_key,
@@ -1098,9 +1339,10 @@ def save_message(message):
                 payload_hex,
                 decode_status,
                 capture_session_key,
+                capture_segment_id,
                 metadata
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             normalized["satellite_name"],
             normalized["norad_id"],
@@ -1117,6 +1359,7 @@ def save_message(message):
             normalized["payload_hex"],
             normalized["decode_status"],
             normalized["capture_session_key"],
+            normalized["capture_segment_id"],
             json.dumps(normalized["metadata"], allow_nan=False),
         ))
 
