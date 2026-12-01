@@ -52,6 +52,36 @@ class TestRuntimePlanner(unittest.TestCase):
         self.assertEqual(len(session["tasks"]), 2)
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_preserves_transmitters_in_session(self, mock_get_tasks):
+        transmitters = [
+            {
+                "source": "SatNOGS",
+                "description": "Telemetry transmitter",
+                "modulation": "GMSK",
+                "baudrate": 9600,
+                "framing": "AX.25",
+                "transmitter_name": "TX-1",
+            }
+        ]
+
+        task = self.make_task(10003, 145_800_000, 0, 300)
+        task["transmitters"] = transmitters
+        mock_get_tasks.return_value = [task]
+
+        planner = RuntimePlanner(
+            bandwidth_hz=2_000_000,
+            lookahead_seconds=600,
+        )
+
+        result = planner.build_plan(now=self.now)
+
+        self.assertEqual(result["status"], "planned")
+        self.assertEqual(
+            result["session"]["tasks"][0]["transmitters"],
+            transmitters,
+        )
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_returns_no_candidate_for_empty_database_result(self, mock_get_tasks):
         mock_get_tasks.return_value = []
 

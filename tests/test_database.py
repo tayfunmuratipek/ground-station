@@ -253,6 +253,54 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         self.assertEqual(row["framing"], "AX.25")
         self.assertEqual(row["transmitter_name"], "Telemetry")
 
+    def test_capture_session_preserves_transmitter_metadata(self):
+        transmitters = [
+            {
+                "source": "gr_satellites",
+                "modulation": "GMSK",
+                "baudrate": 9600,
+                "framing": "AX.25",
+                "transmitter_name": "Telemetry",
+            }
+        ]
+
+        session = {
+            "start_at": "2030-01-01T10:00:00+00:00",
+            "end_at": "2030-01-01T10:10:00+00:00",
+            "center_frequency_hz": 145800000,
+            "low_hz": 145800000,
+            "high_hz": 145800000,
+            "bandwidth_hz": 2000000,
+            "task_count": 1,
+            "satellite_count": 1,
+            "score": 100,
+            "tasks": [
+                {
+                    "norad_id": 12345,
+                    "satellite_name": "Test Satellite",
+                    "transmitters": transmitters,
+                }
+            ],
+        }
+
+        session_key = "test-capture-transmitter-metadata"
+
+        created = database.create_capture_session(
+            session,
+            session_key,
+        )
+
+        self.assertTrue(created)
+
+        stored = database.get_capture_session(session_key)
+
+        self.assertIsNotNone(stored)
+        self.assertEqual(
+            stored["metadata"]["tasks"][0]["transmitters"],
+            transmitters,
+        )
+        self.assertEqual(stored["metadata"]["score"], 100)
+
     def test_duplicate_updates_metadata_when_new_values_are_available(self):
         original = {
             12345: [

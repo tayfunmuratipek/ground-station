@@ -59,6 +59,18 @@ class CaptureExecutor:
                     task.get("set_at"),
                     task.get("low_hz"),
                     task.get("high_hz"),
+                    json.dumps(
+                        sorted(
+                            task.get("transmitters", []),
+                            key=lambda transmitter: json.dumps(
+                                transmitter,
+                                sort_keys=True,
+                                separators=(",", ":"),
+                            ),
+                        ),
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    ),
                 )
                 for task in session.get("tasks", [])
             ),
