@@ -1,0 +1,438 @@
+
+import hashlib
+import json
+import os
+import shutil
+import uuid
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+class IQStorageError(RuntimeError):
+    """Raised when IQ storage operations cannot be completed."""
+
+
+class IQStorage:
+    """
+    Manages raw IQ recordings and their metadata.
+
+    The storage layer is independent of SDR hardware.
+    Incoming IQ data must already be encoded in the selected
+    raw sample format.
+    """
+
+    def __init__(
+        self,
+        base_dir="/var/lib/ground-station/raw",
+        max_storage_bytes=70 * 1024**3,
+        min_free_bytes=15 * 1024**3,
+        chunk_size=4 * 1024 * 1024,
+    ):
+        self.base_dir = Path(base_dir)
+        self.max_storage_bytes = int(max_storage_bytes)
+        self.min_free_bytes = int(min_free_bytes)
+        self.chunk_size = int(chunk_size)
+
+        if self.max_storage_bytes <= 0:
+            raise ValueError("max_storage_bytes must be positive")
+
+        if self.min_free_bytes < 0:
+            raise ValueError("min_free_bytes cannot be negative")
+
+        if self.chunk_size <= 0:
+            raise ValueError("chunk_size must be positive")
+
+        self.base_dir.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+    @staticmethod
+    def _utc_datetime(value=None):
+        if value is None:
+            value = datetime.now(timezone.utc)
+
+        if isinstance(value, str):
+            value = datetime.fromisoformat(value)
+
+        if not isinstance(value, datetime):
+            raise TypeError("Timestamp must be a datetime or ISO string")
+
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+
+        return value.astimezone(timezone.utc)
+
+    @staticmethod
+    def _safe_satellite_name(value):
+        value = str(value or "UNKNOWN").strip()
+        safe = "".join(
+            character if character.isalnum() or character in "-_"
+            else "_"
+            for character in value
+        )
+        return safe[:80] or "UNKNOWN"
+
+    @staticmethod
+    def _validate_metadata(metadata):
+        if not isinstance(metadata, dict):
+            raise TypeError("metadata must be a dictionary")
+
+        required = (
+            "norad_id",
+            "satellite_name",
+            "center_frequency_hz",
+            "sample_rate_hz",
+            "sample_format",
+            "device_name",
+        )
+
+        missing = [
+            field for field in required
+            if metadata.get(field) is None
+        ]
+
+        if missing:
+            raise ValueError(
+                f"Missing required metadata fields: {missing}"
+            )
+
+        norad_id = int(metadata["norad_id"])
+        frequency = float(metadata["center_frequency_hz"])
+        sample_rate = int(metadata["sample_rate_hz"])
+
+        if norad_id <= 0:
+            raise ValueError("norad_id must be positive")
+
+        if frequency <= 0:
+            raise ValueError("center_frequency_hz must be positive")
+
+        if sample_rate <= 0:
+            raise ValueError("sample_rate_hz must be positive")
+
+        return {
+            **metadata,
+            "norad_id": norad_id,
+            "satellite_name": str(metadata["satellite_name"]),
+            "center_frequency_hz": frequency,
+            "sample_rate_hz": sample_rate,
+        }
+
+    def _completed_storage_bytes(self):
+        total = 0
+
+        if not self.base_dir.exists():
+            return total
+
+        for pattern in ("*.iq", "*.iq.partial"):
+            for path in self.base_dir.rglob(pattern):
+                try:
+                    if path.is_file():
+                        total += path.stat().st_size
+                except OSError:
+                    continue
+
+        return total
+
+    def get_storage_status(self):
+        usage = shutil.disk_usage(self.base_dir)
+
+        return {
+            "base_dir": str(self.base_dir),
+            "total_bytes": usage.total,
+            "used_bytes": usage.used,
+            "free_bytes": usage.free,
+            "recordings_bytes": self._completed_storage_bytes(),
+            "max_storage_bytes": self.max_storage_bytes,
+            "min_free_bytes": self.min_free_bytes,
+        }
+
+    def _check_storage_capacity(
+        self,
+        expected_bytes,
+        in_progress_bytes=0,
+    ):
+        expected_bytes = int(expected_bytes)
+        in_progress_bytes = int(in_progress_bytes)
+
+        if expected_bytes < 0 or in_progress_bytes < 0:
+            raise ValueError("Storage byte counts cannot be negative")
+
+        status = self.get_storage_status()
+
+        projected_recording_bytes = (
+            status["recordings_bytes"]
+            + in_progress_bytes
+            + expected_bytes
+        )
+
+        if projected_recording_bytes > self.max_storage_bytes:
+            raise IQStorageError(
+                "IQ recording storage budget would be exceeded"
+            )
+
+        if status["free_bytes"] - expected_bytes < self.min_free_bytes:
+            raise IQStorageError(
+                "Insufficient free disk space for IQ recording"
+            )
+
+    def _recording_directory(self, metadata, started_at):
+        date_path = started_at.strftime("%Y/%m/%d")
+        satellite_name = self._safe_satellite_name(
+            metadata["satellite_name"]
+        )
+        satellite_dir = (
+            self.base_dir
+            / date_path
+            / f'{metadata["norad_id"]}_{satellite_name}'
+        )
+
+        satellite_dir.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        return satellite_dir
+
+    def write_recording(
+        self,
+        iq_data,
+        metadata,
+        started_at=None,
+        recording_id=None,
+    ):
+        """
+        Write one complete IQ recording.
+
+        iq_data may be bytes, bytearray, memoryview, or an iterable
+        yielding byte chunks.
+
+        Returns paths, file size, checksum and final metadata.
+        """
+
+        metadata = self._validate_metadata(metadata)
+        started_at = self._utc_datetime(started_at)
+
+        recording_id = str(recording_id or uuid.uuid4().hex)
+
+        if not recording_id or any(
+            character not in "abcdefghijklmnopqrstuvwxyz"
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+            for character in recording_id
+        ):
+            raise ValueError("Invalid recording_id")
+
+        directory = self._recording_directory(
+            metadata,
+            started_at,
+        )
+
+        stem = f"capture_{recording_id}"
+
+        final_iq_path = directory / f"{stem}.iq"
+        partial_iq_path = directory / f"{stem}.iq.partial"
+        final_metadata_path = directory / f"{stem}.json"
+        partial_metadata_path = directory / f"{stem}.json.partial"
+
+        paths = (
+            final_iq_path,
+            partial_iq_path,
+            final_metadata_path,
+            partial_metadata_path,
+        )
+
+        if any(path.exists() for path in paths):
+            raise IQStorageError(
+                f"Recording already exists: {recording_id}"
+            )
+
+        digest = hashlib.sha256()
+        file_size = 0
+
+        self._check_storage_capacity(0)
+
+        try:
+            with partial_iq_path.open("xb") as output:
+                if isinstance(
+                    iq_data,
+                    (bytes, bytearray, memoryview),
+                ):
+                    chunks = (
+                        memoryview(iq_data)[
+                            offset:offset + self.chunk_size
+                        ]
+                        for offset in range(
+                            0,
+                            len(iq_data),
+                            self.chunk_size,
+                        )
+                    )
+                else:
+                    chunks = iter(iq_data)
+
+                for chunk in chunks:
+                    if not isinstance(
+                        chunk,
+                        (bytes, bytearray, memoryview),
+                    ):
+                        raise TypeError(
+                            "IQ chunks must be bytes-like objects"
+                        )
+
+                    if not chunk:
+                        continue
+
+                    chunk = memoryview(chunk)
+
+                    self._check_storage_capacity(
+                        len(chunk),
+                        in_progress_bytes=file_size,
+                    )
+
+                    output.write(chunk)
+                    digest.update(chunk)
+                    file_size += len(chunk)
+
+                output.flush()
+                os.fsync(output.fileno())
+
+            completed_at = datetime.now(timezone.utc)
+
+            recording_metadata = {
+                **metadata,
+                "recording_id": recording_id,
+                "started_at": started_at.isoformat(),
+                "completed_at": completed_at.isoformat(),
+                "file_format": "raw_binary",
+                "file_path": str(final_iq_path),
+                "file_size_bytes": file_size,
+                "sha256": digest.hexdigest(),
+            }
+
+            with partial_metadata_path.open(
+                "x",
+                encoding="utf-8",
+            ) as output:
+                json.dump(
+                    recording_metadata,
+                    output,
+                    indent=2,
+                    sort_keys=True,
+                )
+                output.write("\n")
+                output.flush()
+                os.fsync(output.fileno())
+
+            os.replace(partial_iq_path, final_iq_path)
+
+            try:
+                os.replace(
+                    partial_metadata_path,
+                    final_metadata_path,
+                )
+            except Exception:
+                final_iq_path.unlink(missing_ok=True)
+                raise
+
+            return {
+                "recording_id": recording_id,
+                "iq_file_path": str(final_iq_path),
+                "metadata_file_path": str(final_metadata_path),
+                "file_size_bytes": file_size,
+                "sha256": digest.hexdigest(),
+                "metadata": recording_metadata,
+            }
+
+        except Exception:
+            # Partial files are intentionally preserved for inspection.
+            raise
+
+    def read_recording(self, iq_file_path):
+        """
+        Load and validate metadata for a completed IQ recording.
+        """
+        iq_path = Path(iq_file_path).resolve()
+
+        try:
+            iq_path.relative_to(self.base_dir.resolve())
+        except ValueError:
+            raise IQStorageError(
+                "Recording is outside the configured storage directory"
+            )
+
+        if iq_path.suffix != ".iq" or not iq_path.is_file():
+            raise IQStorageError(
+                "Completed IQ recording does not exist"
+            )
+
+        metadata_path = iq_path.with_suffix(".json")
+
+        if not metadata_path.is_file():
+            raise IQStorageError(
+                "Recording metadata file does not exist"
+            )
+
+        try:
+            with metadata_path.open("r", encoding="utf-8") as source:
+                metadata = json.load(source)
+        except (OSError, json.JSONDecodeError) as exc:
+            raise IQStorageError(
+                f"Unable to read recording metadata: {exc}"
+            ) from exc
+
+        if not isinstance(metadata, dict):
+            raise IQStorageError(
+                "Recording metadata must be a dictionary"
+            )
+
+        if metadata.get("file_path") != str(iq_path):
+            raise IQStorageError(
+                "Recording metadata file path does not match"
+            )
+
+        actual_size = iq_path.stat().st_size
+
+        if metadata.get("file_size_bytes") != actual_size:
+            raise IQStorageError(
+                "Recording file size does not match metadata"
+            )
+
+        return {
+            "iq_file_path": str(iq_path),
+            "metadata_file_path": str(metadata_path),
+            "file_size_bytes": actual_size,
+            "sha256": metadata.get("sha256"),
+            "metadata": metadata,
+        }
+
+    def read_recording_chunks(
+        self,
+        iq_file_path,
+        chunk_size=None,
+    ):
+        """
+        Read a completed IQ recording incrementally.
+
+        Memory usage is bounded by chunk_size.
+        """
+        recording = self.read_recording(iq_file_path)
+
+        if chunk_size is None:
+            chunk_size = self.chunk_size
+
+        chunk_size = int(chunk_size)
+
+        if chunk_size <= 0:
+            raise ValueError("chunk_size must be positive")
+
+        iq_path = Path(recording["iq_file_path"])
+
+        with iq_path.open("rb") as source:
+            while True:
+                chunk = source.read(chunk_size)
+
+                if not chunk:
+                    break
+
+                yield chunk

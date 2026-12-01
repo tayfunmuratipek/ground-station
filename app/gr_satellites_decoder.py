@@ -1,0 +1,482 @@
+import os
+import re
+import subprocess
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from app.decoder_registry import DecoderDefinition
+
+from app.iq_format_converter import IQFormatConverter
+from app.kiss_parser import KISSParser
+
+
+class GrSatellitesDecoderError(RuntimeError):
+    """Raised when gr-satellites decoding fails."""
+
+
+class GrSatellitesDecoder:
+    """
+    Run gr-satellites against a stored IQ recording.
+
+    Input:
+        Streaming ci8_interleaved IQ chunks.
+
+    Processing:
+        ci8_interleaved -> int16_interleaved_le
+        -> gr-satellites -> KISS frames.
+
+    Output:
+        Normalized decoded message dictionaries.
+
+    External telemetry submission is explicitly disabled.
+    """
+
+    NAME = "gr-satellites"
+    INPUT_FORMAT = "ci8_interleaved"
+
+    def __init__(
+        self,
+        executable="/usr/bin/gr_satellites",
+        timeout_seconds=600,
+    ):
+        self.executable = str(executable)
+        self.timeout_seconds = int(timeout_seconds)
+
+        if self.timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+
+        if not self.executable:
+            raise ValueError("executable cannot be empty")
+
+    def __call__(self, iq_chunks, context):
+        return self.decode(iq_chunks, context)
+
+    @staticmethod
+    def _get_recording_metadata(context):
+        if not isinstance(context, dict):
+            raise GrSatellitesDecoderError(
+                "Decoder context must be a dictionary"
+            )
+
+        recording = context.get("iq_recording")
+
+        if not isinstance(recording, dict):
+            raise GrSatellitesDecoderError(
+                "IQ recording metadata is missing"
+            )
+
+        metadata = recording.get("metadata")
+
+        if not isinstance(metadata, dict):
+            raise GrSatellitesDecoderError(
+                "IQ recording metadata is invalid"
+            )
+
+        return recording, metadata
+
+    @staticmethod
+    def _normalize_start_time(value):
+        if not value:
+            raise GrSatellitesDecoderError(
+                "Recording start timestamp is missing"
+            )
+
+        try:
+            timestamp = datetime.fromisoformat(
+                str(value).replace("Z", "+00:00")
+            )
+        except (TypeError, ValueError) as exc:
+            raise GrSatellitesDecoderError(
+                "Invalid recording start timestamp"
+            ) from exc
+
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+
+        timestamp = timestamp.astimezone(timezone.utc)
+
+        # gr-satellites expects an ISO timestamp. Its internal
+        # timestamp implementation uses naive UTC datetimes.
+        return timestamp.replace(tzinfo=None).isoformat(
+            timespec="seconds"
+        )
+
+    @staticmethod
+    def _validate_metadata(metadata):
+        sample_format = metadata.get("sample_format")
+
+        if sample_format != GrSatellitesDecoder.INPUT_FORMAT:
+            raise GrSatellitesDecoderError(
+                "Unsupported IQ sample format: "
+                f"{sample_format!r}. "
+                f"Expected {GrSatellitesDecoder.INPUT_FORMAT!r}"
+            )
+
+        try:
+            norad_id = int(metadata["norad_id"])
+            sample_rate_hz = int(metadata["sample_rate_hz"])
+            center_frequency_hz = float(
+                metadata["center_frequency_hz"]
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise GrSatellitesDecoderError(
+                "Invalid or incomplete IQ recording metadata"
+            ) from exc
+
+        if norad_id <= 0:
+            raise GrSatellitesDecoderError(
+                "NORAD ID must be positive"
+            )
+
+        if sample_rate_hz <= 0:
+            raise GrSatellitesDecoderError(
+                "Sample rate must be positive"
+            )
+
+        if center_frequency_hz <= 0:
+            raise GrSatellitesDecoderError(
+                "Center frequency must be positive"
+            )
+
+        satellite_name = metadata.get("satellite_name")
+
+        if not satellite_name:
+            satellite_name = f"NORAD-{norad_id}"
+
+        started_at = GrSatellitesDecoder._normalize_start_time(
+            metadata.get("started_at")
+        )
+
+        return {
+            "norad_id": norad_id,
+            "satellite_name": str(satellite_name),
+            "sample_rate_hz": sample_rate_hz,
+            "center_frequency_hz": center_frequency_hz,
+            "started_at": started_at,
+        }
+
+    def _write_input_file(self, iq_chunks, input_path):
+        total_bytes = 0
+
+        with open(input_path, "xb") as destination:
+            for chunk in iq_chunks:
+                if not isinstance(
+                    chunk,
+                    (bytes, bytearray, memoryview),
+                ):
+                    raise GrSatellitesDecoderError(
+                        "IQ source produced a non-bytes chunk"
+                    )
+
+                if not chunk:
+                    continue
+
+                destination.write(chunk)
+                total_bytes += len(chunk)
+
+        if total_bytes == 0:
+            raise GrSatellitesDecoderError(
+                "IQ recording contains no samples"
+            )
+
+        return total_bytes
+
+    def _run_gr_satellites(
+        self,
+        norad_id,
+        sample_rate_hz,
+        started_at,
+        input_path,
+        kiss_path,
+    ):
+        command = [
+            self.executable,
+            str(norad_id),
+            "--rawint16",
+            str(input_path),
+            "--iq",
+            "--samp_rate",
+            str(sample_rate_hz),
+            "--start_time",
+            started_at,
+            "--kiss_out",
+            str(kiss_path),
+        ]
+
+        environment = os.environ.copy()
+
+        # Prevent external telemetry submission.
+        environment["GR_SATELLITES_SUBMIT_TLM"] = "0"
+
+        try:
+            result = subprocess.run(
+                command,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=self.timeout_seconds,
+                check=False,
+                env=environment,
+            )
+
+        except subprocess.TimeoutExpired as exc:
+            raise GrSatellitesDecoderError(
+                "gr-satellites execution timed out"
+            ) from exc
+
+        except OSError as exc:
+            raise GrSatellitesDecoderError(
+                f"Could not execute gr-satellites: {exc}"
+            ) from exc
+
+        if result.returncode != 0:
+            error_output = (result.stderr or "").strip()
+
+            if not error_output:
+                error_output = (result.stdout or "").strip()
+
+            error_output = error_output[-2000:]
+
+            raise GrSatellitesDecoderError(
+                "gr-satellites exited with code "
+                f"{result.returncode}: {error_output}"
+            )
+
+        return {
+            "return_code": result.returncode,
+            "stdout": result.stdout or "",
+            "stderr": result.stderr or "",
+        }
+
+    @staticmethod
+    def _parse_messages(
+        kiss_path,
+        recording,
+        metadata,
+        normalized_metadata,
+    ):
+        messages = []
+
+        raw_file_path = recording.get("iq_file_path")
+
+        for frame in KISSParser.parse_file(kiss_path):
+            # gr-satellites currently writes decoded data frames
+            # with KISS command 0.
+            if frame.command != 0:
+                continue
+
+            if not frame.payload:
+                continue
+
+            captured_at = (
+                frame.captured_at
+                or normalized_metadata["started_at"]
+            )
+
+            messages.append({
+                "norad_id": normalized_metadata["norad_id"],
+                "satellite_name": (
+                    normalized_metadata["satellite_name"]
+                ),
+                "captured_at": captured_at,
+                "frequency_hz": (
+                    normalized_metadata["center_frequency_hz"]
+                ),
+                "decoder": GrSatellitesDecoder.NAME,
+                "message_type": "kiss_frame",
+                "message_content": frame.payload.hex(),
+                "payload_hex": frame.payload.hex(),
+                "decode_status": "decoded",
+                "raw_file_path": raw_file_path,
+                "metadata": {
+                    "kiss_command": frame.command,
+                    "sample_rate_hz": (
+                        normalized_metadata["sample_rate_hz"]
+                    ),
+                    "input_sample_format": (
+                        metadata["sample_format"]
+                    ),
+                    "decoder_output_format": "kiss",
+                },
+            })
+
+        return messages
+
+    def decode(self, iq_chunks, context):
+        """
+        Decode an IQ recording supplied as a streaming iterator.
+
+        The original IQ recording is never modified.
+        Temporary files are automatically removed.
+        """
+        recording, metadata = self._get_recording_metadata(context)
+
+        normalized_metadata = self._validate_metadata(metadata)
+
+        with tempfile.TemporaryDirectory(
+            prefix="ground-station-gr-satellites-"
+        ) as temp_dir:
+
+            temp_path = Path(temp_dir)
+
+            source_path = temp_path / "source_ci8.iq"
+            converted_path = temp_path / "converted_int16.iq"
+            kiss_path = temp_path / "decoded.kiss"
+
+            input_bytes = self._write_input_file(
+                iq_chunks,
+                source_path,
+            )
+
+            conversion = IQFormatConverter.convert_file(
+                source_path,
+                converted_path,
+            )
+
+            if conversion["input_bytes"] != input_bytes:
+                raise GrSatellitesDecoderError(
+                    "IQ conversion input size mismatch"
+                )
+
+            if conversion["output_bytes"] != input_bytes * 2:
+                raise GrSatellitesDecoderError(
+                    "IQ conversion output size mismatch"
+                )
+
+            execution = self._run_gr_satellites(
+                norad_id=normalized_metadata["norad_id"],
+                sample_rate_hz=(
+                    normalized_metadata["sample_rate_hz"]
+                ),
+                started_at=normalized_metadata["started_at"],
+                input_path=converted_path,
+                kiss_path=kiss_path,
+            )
+
+            if not kiss_path.exists():
+                raise GrSatellitesDecoderError(
+                    "gr-satellites did not create its KISS output file"
+                )
+
+            messages = self._parse_messages(
+                kiss_path,
+                recording,
+                metadata,
+                normalized_metadata,
+            )
+
+
+            return messages
+
+def load_supported_norad_ids(
+    yaml_directory="/usr/lib/python3/dist-packages/satellites/satyaml",
+):
+    directory = Path(yaml_directory)
+
+    if not directory.is_dir():
+        raise GrSatellitesDecoderError(
+            f"Satellite profile directory not found: {directory}"
+        )
+
+    profile_files = sorted(
+        list(directory.glob("*.yml"))
+        + list(directory.glob("*.yaml"))
+    )
+
+    if not profile_files:
+        raise GrSatellitesDecoderError(
+            f"No satellite profiles found in: {directory}"
+        )
+
+    supported_norad_ids = set()
+
+    for profile_path in profile_files:
+        content = profile_path.read_text(
+            encoding="utf-8",
+            errors="strict",
+        )
+
+        matches = re.findall(
+            r"^norad:\s*['\"]?(\d+)['\"]?\s*(?:#.*)?$",
+            content,
+            re.MULTILINE,
+        )
+
+        if len(matches) != 1:
+            raise GrSatellitesDecoderError(
+                f"Expected exactly one NORAD ID in {profile_path.name}"
+            )
+
+        norad_id = int(matches[0])
+
+        if norad_id <= 0:
+            raise GrSatellitesDecoderError(
+                f"Invalid NORAD ID in {profile_path.name}"
+            )
+
+        if norad_id in supported_norad_ids:
+            raise GrSatellitesDecoderError(
+                f"Duplicate NORAD ID {norad_id} in satellite profiles"
+            )
+
+        supported_norad_ids.add(norad_id)
+
+    return supported_norad_ids
+
+def register_gr_satellites_decoder(
+    registry,
+    executable="/usr/bin/gr_satellites",
+    timeout_seconds=600,
+):
+    executable_path = Path(executable)
+    profile_directory = (
+        "/usr/lib/python3/dist-packages/satellites/satyaml"
+    )
+
+    supported_norad_ids = set()
+    profile_error = None
+
+    try:
+        supported_norad_ids = load_supported_norad_ids(
+            profile_directory
+        )
+    except (GrSatellitesDecoderError, OSError) as exc:
+        profile_error = str(exc)
+
+    executable_available = (
+        executable_path.is_file()
+        and os.access(executable_path, os.X_OK)
+    )
+
+    available = (
+        executable_available
+        and bool(supported_norad_ids)
+    )
+
+    decoder = GrSatellitesDecoder(
+        executable=executable,
+        timeout_seconds=timeout_seconds,
+    )
+
+    definition = DecoderDefinition(
+        name="gr-satellites",
+        description=(
+            "Satellite-profile-based demodulation "
+            "and deframing using gr-satellites"
+        ),
+        available=available,
+        decoder=decoder if available else None,
+        metadata={
+            "executable": str(executable_path),
+            "integration": "subprocess",
+            "output_format": "KISS",
+            "profile_directory": profile_directory,
+            "profile_count": len(supported_norad_ids),
+            "profile_error": profile_error,
+        },
+        fallback=True,
+        supported_norad_ids=supported_norad_ids,
+    )
+
+    return registry.register(definition)

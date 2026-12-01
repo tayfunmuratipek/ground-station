@@ -1,0 +1,201 @@
+import json
+import logging
+import signal
+import time
+
+from pathlib import Path
+from datetime import datetime, timezone
+
+from app.database import initialize_database
+from app.satellite_tracker import SatelliteTracker
+from app.listening_scheduler import ListeningScheduler
+from app.capture_executor import CaptureExecutor
+
+
+PROJECT_DIR = Path("/opt/ground-station")
+CONFIG_PATH = PROJECT_DIR / "config" / "station.json"
+
+CATALOG_INTERVAL = 2 * 60 * 60
+PASS_INTERVAL = 30 * 60
+SCHEDULE_INTERVAL = 5 * 60
+CAPTURE_INTERVAL = 10
+
+running = True
+
+
+def handle_shutdown(signum, frame):
+    global running
+    logging.info("Shutdown signal received: %s", signum)
+    running = False
+
+
+def load_config():
+    with CONFIG_PATH.open("r", encoding="utf-8") as file:
+        return json.load(file)
+
+
+def setup_logging(config):
+    log_config = config["logging"]
+    log_dir = Path(log_config["directory"])
+    log_dir.mkdir(parents=True, exist_ok=True)
+
+    logging.basicConfig(
+        level=getattr(logging, log_config["level"].upper()),
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        handlers=[
+            logging.FileHandler(log_dir / "ground-station.log"),
+            logging.StreamHandler(),
+        ],
+    )
+
+
+def prepare_storage(config):
+    for directory in config["storage"].values():
+        path = Path(directory)
+        path.mkdir(parents=True, exist_ok=True)
+        logging.info("Storage ready: %s", path)
+
+
+def run_task(name, callback):
+    try:
+        result = callback()
+
+        if isinstance(result, dict):
+            summary = {
+                key: result[key]
+                for key in ("status", "generated_at", "receiver", "statistics")
+                if key in result
+            }
+            if "tasks" in result:
+                summary["task_count"] = len(result["tasks"])
+            if "rf_windows" in result:
+                summary["rf_window_count"] = len(result["rf_windows"])
+            logging.info("%s completed: %s", name, summary)
+        else:
+            logging.info("%s completed", name)
+
+        return True
+    except Exception:
+        logging.exception("%s failed", name)
+        return False
+
+
+def start_ground_station():
+    global running
+
+    signal.signal(signal.SIGTERM, handle_shutdown)
+    signal.signal(signal.SIGINT, handle_shutdown)
+
+    config = load_config()
+    setup_logging(config)
+
+    station = config["station"]
+
+    logging.info("====================================")
+    logging.info("Starting %s", station["name"])
+    logging.info("Version: %s", station["version"])
+    logging.info("Hostname: %s", station["hostname"])
+    logging.info("====================================")
+
+    prepare_storage(config)
+    initialize_database()
+    logging.info("Database initialized successfully")
+
+    if config["sdr"]["enabled"]:
+        logging.warning(
+            "SDR is enabled in configuration, but real capture "
+            "is not implemented."
+        )
+    else:
+        logging.info("SDR disabled - hardware not connected")
+
+    tracker = SatelliteTracker(config_path=str(CONFIG_PATH))
+    scheduler = ListeningScheduler()
+    executor = CaptureExecutor(dry_run=True)
+
+    logging.info("Ground Station components initialized")
+    logging.info("Operating mode: DRY RUN")
+
+    now = time.monotonic()
+
+    next_catalog = now
+    next_pass = now
+    next_schedule = now
+    next_capture = now
+
+    tracker_ready = False
+
+    while running:
+        cycle_start = time.monotonic()
+
+        if cycle_start >= next_catalog:
+            success = run_task(
+                "Satellite catalog update",
+                lambda: tracker.update(force=False),
+            )
+            next_catalog = cycle_start + (
+                CATALOG_INTERVAL if success else 300
+            )
+
+            if success:
+                tracker_ready = True
+                next_pass = min(next_pass, cycle_start)
+
+        if running and tracker_ready and cycle_start >= next_pass:
+            run_task(
+                "Satellite pass prediction",
+                lambda: tracker.find_passes(
+                    hours=24,
+                    minimum_elevation=10,
+                    sample_minutes=5,
+                ),
+            )
+            next_pass = cycle_start + PASS_INTERVAL
+
+        if running and cycle_start >= next_schedule:
+            run_task(
+                "Listening schedule generation",
+                scheduler.generate_schedule,
+            )
+            next_schedule = cycle_start + SCHEDULE_INTERVAL
+
+        if running and cycle_start >= next_capture:
+            try:
+                result = executor.execute_once()
+
+                if result["status"] not in ("idle", "waiting"):
+                    logging.info(
+                        "Capture executor: status=%s session=%s",
+                        result["status"],
+                        result.get("session_key"),
+                    )
+
+            except Exception:
+                logging.exception("Capture executor check failed")
+
+            next_capture = cycle_start + CAPTURE_INTERVAL
+
+        sleep_until = min(
+            next_catalog,
+            next_pass if tracker_ready else next_catalog,
+            next_schedule,
+            next_capture,
+        )
+
+        sleep_seconds = max(
+            0.1,
+            min(1.0, sleep_until - time.monotonic()),
+        )
+
+        if running:
+            time.sleep(sleep_seconds)
+
+    logging.info("Ground Station stopped cleanly")
+
+
+if __name__ == "__main__":
+    try:
+        start_ground_station()
+    except Exception:
+        logging.exception("Ground Station startup failed")
+        raise

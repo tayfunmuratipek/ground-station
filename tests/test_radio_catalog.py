@@ -1,0 +1,493 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from app.radio_catalog import RadioCatalog
+
+
+class TestRadioCatalogFrequencyParsing(unittest.TestCase):
+
+    def test_frequency_accepts_positive_number(self):
+        self.assertEqual(
+            RadioCatalog._frequency(145950000),
+            145950000.0,
+        )
+
+    def test_frequency_accepts_numeric_string(self):
+        self.assertEqual(
+            RadioCatalog._frequency("145950000"),
+            145950000.0,
+        )
+
+    def test_frequency_rejects_zero(self):
+        self.assertIsNone(
+            RadioCatalog._frequency(0)
+        )
+
+    def test_frequency_rejects_negative(self):
+        self.assertIsNone(
+            RadioCatalog._frequency(-145950000)
+        )
+
+    def test_frequency_rejects_invalid_string(self):
+        self.assertIsNone(
+            RadioCatalog._frequency("invalid")
+        )
+
+    def test_frequency_rejects_none(self):
+        self.assertIsNone(
+            RadioCatalog._frequency(None)
+        )
+
+    def test_frequency_rejects_empty_string(self):
+        self.assertIsNone(
+            RadioCatalog._frequency("")
+        )
+
+    def test_amsat_parses_single_integer_mhz(self):
+        self.assertEqual(
+            RadioCatalog._parse_amsat_frequency("145"),
+            [145.0],
+        )
+
+    def test_amsat_parses_single_decimal_mhz(self):
+        self.assertEqual(
+            RadioCatalog._parse_amsat_frequency("145.950"),
+            [145.950],
+        )
+
+    def test_amsat_parses_multiple_frequencies(self):
+        self.assertEqual(
+            RadioCatalog._parse_amsat_frequency(
+                "145.950 / 435.800"
+            ),
+            [145.950, 435.800],
+        )
+
+    def test_amsat_rejects_modulation_text(self):
+        self.assertEqual(
+            RadioCatalog._parse_amsat_frequency(
+                "2k4 GMSK"
+            ),
+            [],
+        )
+
+    def test_amsat_rejects_empty_value(self):
+        self.assertEqual(
+            RadioCatalog._parse_amsat_frequency(""),
+            [],
+        )
+
+    def test_amsat_rejects_none(self):
+        self.assertEqual(
+            RadioCatalog._parse_amsat_frequency(None),
+            [],
+        )
+
+    def test_amsat_rejects_zero(self):
+        self.assertEqual(
+            RadioCatalog._parse_amsat_frequency("0"),
+            [],
+        )
+
+
+class TestRadioCatalogBandClassification(unittest.TestCase):
+
+    def setUp(self):
+        self.catalog = RadioCatalog(
+            cache_dir=tempfile.mkdtemp(),
+            session=Mock(),
+        )
+
+    def test_frequency_inside_receiver_band(self):
+        self.assertTrue(
+            self.catalog._is_in_band(
+                145_000_000,
+                146_000_000,
+            )
+        )
+
+    def test_frequency_below_receiver_band(self):
+        self.assertFalse(
+            self.catalog._is_in_band(
+                100_000,
+                200_000,
+            )
+        )
+
+    def test_frequency_above_receiver_band(self):
+        self.assertFalse(
+            self.catalog._is_in_band(
+                1_800_000_000,
+                1_900_000_000,
+            )
+        )
+
+    def test_frequency_range_overlapping_lower_boundary(self):
+        self.assertTrue(
+            self.catalog._is_in_band(
+                400_000,
+                600_000,
+            )
+        )
+
+    def test_frequency_range_overlapping_upper_boundary(self):
+        self.assertTrue(
+            self.catalog._is_in_band(
+                1_700_000_000,
+                1_800_000_000,
+            )
+        )
+
+
+class TestRadioCatalogLoading(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+
+        self.session = Mock()
+
+        self.catalog = RadioCatalog(
+            cache_dir=self.temp_dir.name,
+            session=self.session,
+        )
+
+    def test_fresh_cache_is_used_without_network(self):
+        cache = self.catalog.satnogs_cache_path
+        cache.write_text('[{"norad_cat_id": 123}]')
+
+        with patch.object(
+            self.catalog,
+            "_cache_is_fresh",
+            return_value=True,
+        ):
+            content = self.catalog._load_catalog(
+                "https://example.com/catalog",
+                cache,
+                "test",
+            )
+
+        self.assertEqual(
+            content,
+            '[{"norad_cat_id": 123}]',
+        )
+        self.session.get.assert_not_called()
+
+    def test_downloaded_catalog_is_cached(self):
+        response = Mock()
+        response.text = '[{"norad_cat_id": 123}]'
+        self.session.get.return_value = response
+
+        with patch.object(
+            self.catalog,
+            "_cache_is_fresh",
+            return_value=False,
+        ):
+            content = self.catalog._load_catalog(
+                "https://example.com/catalog",
+                self.catalog.satnogs_cache_path,
+                "test",
+            )
+
+        self.assertEqual(
+            content,
+            '[{"norad_cat_id": 123}]',
+        )
+        self.assertTrue(
+            self.catalog.satnogs_cache_path.exists()
+        )
+        response.raise_for_status.assert_called_once()
+
+    def test_empty_download_is_rejected(self):
+        response = Mock()
+        response.text = "   "
+        self.session.get.return_value = response
+
+        with patch.object(
+            self.catalog,
+            "_cache_is_fresh",
+            return_value=False,
+        ):
+            with self.assertRaises(RuntimeError):
+                self.catalog._load_catalog(
+                    "https://example.com/catalog",
+                    self.catalog.satnogs_cache_path,
+                    "test",
+                )
+
+    def test_previous_cache_is_used_after_download_failure(self):
+        cache = self.catalog.satnogs_cache_path
+        cache.write_text("previous catalog")
+
+        self.session.get.side_effect = RuntimeError(
+            "network unavailable"
+        )
+
+        with patch.object(
+            self.catalog,
+            "_cache_is_fresh",
+            return_value=False,
+        ):
+            content = self.catalog._load_catalog(
+                "https://example.com/catalog",
+                cache,
+                "test",
+            )
+
+        self.assertEqual(
+            content,
+            "previous catalog",
+        )
+
+    def test_download_failure_without_cache_is_raised(self):
+        self.session.get.side_effect = RuntimeError(
+            "network unavailable"
+        )
+
+        with patch.object(
+            self.catalog,
+            "_cache_is_fresh",
+            return_value=False,
+        ):
+            with self.assertRaises(RuntimeError):
+                self.catalog._load_catalog(
+                    "https://example.com/catalog",
+                    self.catalog.satnogs_cache_path,
+                    "test",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class TestRadioCatalogClassification(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+
+        self.catalog = RadioCatalog(
+            cache_dir=self.temp_dir.name,
+            session=Mock(),
+        )
+
+    def test_combines_all_sources_and_classifies_satellites(self):
+        satnogs_records = [
+            {
+                "norad_cat_id": 100,
+                "downlink_low": "145950000",
+                "downlink_high": None,
+                "mode": "GMSK",
+                "status": "active",
+                "description": "SatNOGS beacon",
+            },
+            {
+                "norad_cat_id": 200,
+                "downlink_low": "1800000000",
+                "downlink_high": "1700000000",
+            },
+            {
+                "norad_cat_id": 300,
+                "downlink_low": None,
+                "downlink_high": None,
+            },
+            {
+                "invalid_record": True,
+            },
+            {
+                "norad_cat_id": "invalid",
+                "downlink_low": "145950000",
+            },
+        ]
+
+        amsat_records = [
+            {
+                "norad_id": "100",
+                "downlink": "435.800",
+                "beacon": "145.900",
+                "mode": "FM",
+                "status": "active",
+                "name": "AMSAT satellite 100",
+            },
+            {
+                "norad_id": "500",
+                "downlink": "145.950 / 435.800",
+                "beacon": "",
+                "mode": "GMSK",
+                "status": "active",
+                "name": "AMSAT satellite 500",
+            },
+        ]
+
+        gr_satellites_records = [
+            {
+                "norad_id": 100,
+                "satellite_name": "Satellite 100",
+                "transmitter_name": "Beacon",
+                "frequency_hz": 145800000,
+                "modulation": "GMSK",
+                "baudrate": 9600,
+                "framing": "AX.25",
+            },
+            {
+                "norad_id": 400,
+                "satellite_name": "Satellite 400",
+                "transmitter_name": "Telemetry",
+                "frequency_hz": 435000000,
+                "modulation": "BPSK",
+                "baudrate": None,
+                "framing": None,
+            },
+        ]
+
+        with (
+            patch.object(
+                self.catalog,
+                "_load_satnogs_records",
+                return_value=satnogs_records,
+            ),
+            patch.object(
+                self.catalog,
+                "_load_amsat_records",
+                return_value=amsat_records,
+            ),
+            patch.object(
+                self.catalog,
+                "_load_gr_satellites_records",
+                return_value=gr_satellites_records,
+            ),
+            patch(
+                "app.radio_catalog.save_radio_frequencies",
+                return_value=7,
+            ) as save_mock,
+        ):
+            result = self.catalog.classify(
+                [100, 200, 300, 400, 500, 600]
+            )
+
+        self.assertEqual(
+            result["candidate_ids"],
+            {100, 200, 400, 500},
+        )
+        self.assertEqual(
+            result["outside_only_ids"],
+            set(),
+        )
+        self.assertEqual(
+            result["no_frequency_ids"],
+            {300},
+        )
+        self.assertEqual(
+            result["unknown_ids"],
+            {600},
+        )
+
+        self.assertEqual(
+            result["source_membership"][100],
+            {"satnogs", "amsat", "gr_satellites"},
+        )
+
+        self.assertEqual(
+            result["source_membership"][500],
+            {"amsat"},
+        )
+
+        self.assertEqual(
+            result["statistics"]["total_satellites"],
+            6,
+        )
+        self.assertEqual(
+            result["statistics"]["in_band"],
+            4,
+        )
+        self.assertEqual(
+            result["statistics"]["outside_only"],
+            0,
+        )
+        self.assertEqual(
+            result["statistics"]["no_catalog_record"],
+            1,
+        )
+        self.assertEqual(
+            result["statistics"]["no_downlink_frequency"],
+            1,
+        )
+
+        self.assertEqual(
+            result["statistics"]["satnogs_transmitter_records"],
+            5,
+        )
+        self.assertEqual(
+            result["statistics"]["amsat_records"],
+            2,
+        )
+        self.assertEqual(
+            result["statistics"]["gr_satellites_files"],
+            2,
+        )
+        self.assertEqual(
+            result["statistics"]["gr_satellites_transmitters"],
+            2,
+        )
+
+        self.assertEqual(
+            result["statistics"]["satnogs_candidates"],
+            2,
+        )
+        self.assertEqual(
+            result["statistics"]["amsat_candidates"],
+            2,
+        )
+        self.assertEqual(
+            result["statistics"]["gr_satellites_candidates"],
+            2,
+        )
+
+        details_100 = result["frequency_details"][100]
+
+        self.assertEqual(len(details_100), 4)
+
+        satnogs_detail = next(
+            item for item in details_100
+            if item["source"] == "satnogs"
+        )
+
+        self.assertEqual(
+            satnogs_detail["low_hz"],
+            145950000,
+        )
+        self.assertEqual(
+            satnogs_detail["high_hz"],
+            145950000,
+        )
+
+        amsat_details = [
+            item for item in details_100
+            if item["source"] == "amsat"
+        ]
+
+        self.assertEqual(
+            {item["low_hz"] for item in amsat_details},
+            {435800000, 145900000},
+        )
+
+        gr_detail = next(
+            item for item in details_100
+            if item["source"] == "gr_satellites"
+        )
+
+        self.assertEqual(
+            gr_detail["mode"],
+            "GMSK / 9600 baud / AX.25",
+        )
+
+        save_mock.assert_called_once_with(
+            result["frequency_details"]
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

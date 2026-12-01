@@ -1,0 +1,630 @@
+
+import csv
+import json
+import logging
+from datetime import datetime, timedelta, timezone
+from io import StringIO
+from pathlib import Path
+
+import requests
+from skyfield.api import EarthSatellite, load, wgs84
+from app.database import save_satellite_passes
+from app.radio_catalog import RadioCatalog
+
+logger = logging.getLogger(__name__)
+
+class SatelliteTracker:
+    """Multi-catalog satellite tracker using CelesTrak OMM data."""
+
+    CELESTRAK_URL = "https://celestrak.org/NORAD/elements/gp.php"
+    CACHE_HOURS = 2
+
+    SOURCES = {
+        "active": ("GROUP", "active"),
+        "stations": ("GROUP", "stations"),
+        "weather": ("GROUP", "weather"),
+        "amateur": ("GROUP", "amateur"),
+        "science": ("GROUP", "science"),
+        "earth_resources": ("GROUP", "resource"),
+        "cubesat": ("GROUP", "cubesat"),
+        "visual": ("GROUP", "visual"),
+        "last_30_days": ("GROUP", "last-30-days"),
+        "meteor_search": ("NAME", "METEOR-M"),
+        "iss_search": ("NAME", "ISS"),
+    }
+
+    # Catalogs used for radio-relevant pass predictions.
+    PASS_SOURCES = {
+        "stations",
+        "weather",
+        "amateur",
+        "science",
+        "cubesat",
+        "earth_resources",
+        "meteor_search",
+        "iss_search",
+    }
+
+    def __init__(
+        self,
+        config_path="/opt/ground-station/config/station.json",
+        cache_dir="/var/lib/ground-station/satellites",
+    ):
+        self.config_path = Path(config_path)
+        self.cache_dir = Path(cache_dir)
+
+        with self.config_path.open("r", encoding="utf-8") as file:
+            self.config = json.load(file)
+
+        location = self.config["location"]
+        self.latitude = float(location["latitude"])
+        self.longitude = float(location["longitude"])
+        self.elevation_m = float(location["elevation_m"])
+
+        self.observer = wgs84.latlon(
+            latitude_degrees=self.latitude,
+            longitude_degrees=self.longitude,
+            elevation_m=self.elevation_m,
+        )
+
+        self.timescale = load.timescale(builtin=True)
+        self.satellites = {}
+        self.source_membership = {}
+        self.pass_candidate_ids = set()
+
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+
+        self.session = requests.Session()
+        self.session.headers.update({
+            "User-Agent": "GroundStation/0.2.0",
+            "Accept-Encoding": "gzip",
+        })
+
+        self.radio_catalog = RadioCatalog(
+            cache_dir=self.cache_dir,
+            session=self.session,
+        )
+
+        logger.info(
+            "Tracker initialized at %.6f, %.6f, %.1f m",
+            self.latitude,
+            self.longitude,
+            self.elevation_m,
+        )
+
+    def _cache_path(self, source):
+        return self.cache_dir / f"{source}.csv"
+
+    def _cache_is_fresh(self, path):
+        if not path.exists():
+            return False
+
+        age = datetime.now().timestamp() - path.stat().st_mtime
+        return age < self.CACHE_HOURS * 3600
+
+    def _download_source(
+        self,
+        source,
+        query_type,
+        query_value,
+        force=False,
+    ):
+        cache_path = self._cache_path(source)
+
+        if not force and self._cache_is_fresh(cache_path):
+            logger.info("Using cached catalog: %s", source)
+            return "cached"
+
+        logger.info("Downloading catalog: %s", source)
+
+        try:
+            response = self.session.get(
+                self.CELESTRAK_URL,
+                params={
+                    query_type: query_value,
+                    "FORMAT": "CSV",
+                },
+                timeout=90,
+            )
+            response.raise_for_status()
+
+            content = response.text.strip()
+            if not content:
+                raise RuntimeError("Empty catalog response")
+
+            reader = csv.DictReader(StringIO(content))
+            headers = reader.fieldnames or []
+
+            if "NORAD_CAT_ID" not in headers:
+                raise RuntimeError(
+                    "Response is not a valid CelesTrak OMM CSV"
+                )
+
+            rows = list(reader)
+            if not rows:
+                raise RuntimeError("Catalog contains no records")
+
+            # Validate at least one record before replacing the cache.
+            if not any(row.get("NORAD_CAT_ID") for row in rows):
+                raise RuntimeError("No valid NORAD IDs in catalog")
+
+            temporary_path = cache_path.with_suffix(".tmp")
+            temporary_path.write_text(content + "\n", encoding="utf-8")
+            temporary_path.replace(cache_path)
+
+            logger.info(
+                "Catalog %s downloaded: %d records",
+                source,
+                len(rows),
+            )
+            return "downloaded"
+
+        except Exception:
+            logger.exception("Could not download catalog: %s", source)
+
+            if cache_path.exists():
+                logger.warning("Keeping previous cache for %s", source)
+                return "stale"
+
+            return "failed"
+
+    def download_catalogs(self, force=False):
+        results = {}
+
+        for source, (query_type, query_value) in self.SOURCES.items():
+            results[source] = self._download_source(
+                source,
+                query_type,
+                query_value,
+                force=force,
+            )
+
+        return results
+
+    def _load_satnogs_orbital(self, candidate_ids):
+        """Load recent orbital elements from the SatNOGS API."""
+        cache_path = self.cache_dir / "satnogs_orbital.json"
+        cache_hours = 24
+
+        records = None
+
+        if cache_path.exists():
+            age = datetime.now().timestamp() - cache_path.stat().st_mtime
+            if age < cache_hours * 3600:
+                try:
+                    records = json.loads(
+                        cache_path.read_text(encoding="utf-8")
+                    )
+                    logger.info(
+                        "Using cached SatNOGS orbital records: %d",
+                        len(records),
+                    )
+                except (OSError, json.JSONDecodeError):
+                    logger.warning("SatNOGS orbital cache is invalid")
+
+        if records is None:
+            try:
+                response = self.session.get(
+                    "https://db.satnogs.org/api/orbital/",
+                    timeout=60,
+                )
+                response.raise_for_status()
+                records = response.json()
+
+                if not isinstance(records, list):
+                    raise ValueError("Invalid SatNOGS orbital response")
+
+                if not records:
+                    raise ValueError("SatNOGS orbital response is empty")
+
+                temporary_path = cache_path.with_suffix(".tmp")
+                temporary_path.write_text(
+                    json.dumps(records),
+                    encoding="utf-8",
+                )
+                temporary_path.replace(cache_path)
+
+                logger.info(
+                    "Downloaded SatNOGS orbital records: %d",
+                    len(records),
+                )
+
+            except Exception:
+                logger.exception("Could not download SatNOGS orbital data")
+                if cache_path.exists():
+                    try:
+                        records = json.loads(
+                            cache_path.read_text(encoding="utf-8")
+                        )
+                    except (OSError, json.JSONDecodeError):
+                        return {}, {"loaded": 0, "stale": 0, "invalid": 0}
+                else:
+                    return {}, {"loaded": 0, "stale": 0, "invalid": 0}
+
+        satellites = {}
+        statistics = {"loaded": 0, "stale": 0, "invalid": 0}
+
+        now = datetime.now(timezone.utc)
+
+        for record in records:
+            try:
+                norad_id = int(record["norad_cat_id"])
+
+                if norad_id not in candidate_ids:
+                    continue
+
+                omm = {
+                    key.upper(): value
+                    for key, value in record.items()
+                    if key not in {
+                        "sat_id",
+                        "source_name",
+                        "source_uri",
+                        "updated_on",
+                    }
+                }
+
+                epoch_text = str(omm["EPOCH"])
+                epoch = datetime.fromisoformat(
+                    epoch_text.replace("Z", "+00:00")
+                )
+
+                if epoch.tzinfo is None:
+                    epoch = epoch.replace(tzinfo=timezone.utc)
+
+                age_days = (now - epoch).total_seconds() / 86400
+
+                if age_days < 0:
+                    statistics["invalid"] += 1
+                    continue
+
+                if age_days > 30:
+                    statistics["stale"] += 1
+                    continue
+
+                omm["EPOCH"] = epoch.strftime(
+                    "%Y-%m-%dT%H:%M:%S.%f"
+                )
+
+                satellite = EarthSatellite.from_omm(
+                    self.timescale,
+                    omm,
+                )
+
+                satellites[norad_id] = satellite
+                statistics["loaded"] += 1
+
+            except Exception:
+                statistics["invalid"] += 1
+                logger.warning(
+                    "Invalid SatNOGS orbital record: %s",
+                    record.get("norad_cat_id"),
+                )
+
+        logger.info("SatNOGS orbital fallback: %s", statistics)
+
+        return satellites, statistics
+
+    def load_satellites(self):
+        satellites = {}
+        source_membership = {}
+        source_counts = {}
+
+        for source in self.SOURCES:
+            cache_path = self._cache_path(source)
+
+            if not cache_path.exists():
+                source_counts[source] = 0
+                continue
+
+            loaded_from_source = 0
+
+            try:
+                with cache_path.open(
+                    "r",
+                    encoding="utf-8-sig",
+                    newline="",
+                ) as file:
+                    reader = csv.DictReader(file)
+
+                    for row in reader:
+                        try:
+                            norad_id = int(row["NORAD_CAT_ID"])
+
+                            satellite = satellites.get(norad_id)
+
+                            if satellite is None:
+                                satellite = EarthSatellite.from_omm(
+                                    self.timescale,
+                                    row,
+                                )
+                                satellites[norad_id] = satellite
+
+                            source_membership.setdefault(
+                                norad_id,
+                                set(),
+                            ).add(source)
+
+                            loaded_from_source += 1
+
+                        except Exception:
+                            logger.debug(
+                                "Invalid record in %s: %s",
+                                source,
+                                row.get("OBJECT_NAME"),
+                                exc_info=True,
+                            )
+
+                source_counts[source] = loaded_from_source
+
+            except Exception:
+                logger.exception("Could not read catalog: %s", source)
+                source_counts[source] = 0
+
+        radio_classification = self.radio_catalog.classify(
+            satellites.keys()
+        )
+
+        self.radio_candidate_ids = radio_classification["candidate_ids"]
+
+        missing_orbital_ids = (
+            self.radio_candidate_ids - set(satellites.keys())
+        )
+
+        satnogs_satellites, satnogs_statistics = (
+            self._load_satnogs_orbital(missing_orbital_ids)
+        )
+
+        for norad_id, satellite in satnogs_satellites.items():
+            satellites[norad_id] = satellite
+            source_membership.setdefault(norad_id, set()).add(
+                "satnogs_orbital"
+            )
+
+        self.satnogs_orbital_statistics = satnogs_statistics
+        self.satellites = satellites
+        self.source_membership = source_membership
+
+        self.pass_candidate_ids = (
+            self.radio_candidate_ids & set(satellites.keys())
+        )
+
+        self.radio_classification = radio_classification
+
+        logger.info(
+            "Loaded %d unique satellites; %d pass candidates; "
+            "%d added from SatNOGS",
+            len(satellites),
+            len(self.pass_candidate_ids),
+            satnogs_statistics["loaded"],
+        )
+
+        logger.info(
+            "Loaded %d unique satellites; %d pass candidates",
+            len(satellites),
+            len(self.pass_candidate_ids),
+        )
+
+        return {
+            "total_unique": len(satellites),
+            "source_counts": source_counts,
+            "pass_candidates": len(self.pass_candidate_ids),
+            "radio_classification": radio_classification["statistics"],
+            "satnogs_orbital": satnogs_statistics,
+        }
+
+    def update(self, force=False):
+        download_results = self.download_catalogs(force=force)
+        load_results = self.load_satellites()
+
+        return {
+            "downloads": download_results,
+            "loaded": load_results,
+        }
+
+    def get_positions(self, at_time=None):
+        if not self.satellites:
+            raise RuntimeError("No satellites loaded. Run update() first.")
+
+        if at_time is None:
+            at_time = datetime.now(timezone.utc)
+
+        if at_time.tzinfo is None:
+            at_time = at_time.replace(tzinfo=timezone.utc)
+
+        skyfield_time = self.timescale.from_datetime(at_time)
+        positions = []
+
+        for norad_id, satellite in self.satellites.items():
+            try:
+                topocentric = (satellite - self.observer).at(skyfield_time)
+                altitude, azimuth, distance = topocentric.altaz()
+
+                positions.append({
+                    "name": satellite.name,
+                    "norad_id": norad_id,
+                    "azimuth_deg": round(azimuth.degrees, 2),
+                    "elevation_deg": round(altitude.degrees, 2),
+                    "distance_km": round(distance.km, 2),
+                    "above_horizon": altitude.degrees > 0,
+                    "sources": sorted(
+                        self.source_membership.get(norad_id, set())
+                    ),
+                })
+
+            except Exception:
+                logger.exception(
+                    "Position calculation failed: %s",
+                    satellite.name,
+                )
+
+        positions.sort(
+            key=lambda item: item["elevation_deg"],
+            reverse=True,
+        )
+        return positions
+
+    def find_passes(
+        self,
+        hours=24,
+        minimum_elevation=10,
+        sample_minutes=5,
+    ):
+        """Find passes after a coarse visibility screening."""
+
+        if not self.satellites:
+            raise RuntimeError("No satellites loaded. Run update() first.")
+
+        start_datetime = datetime.now(timezone.utc)
+        end_datetime = start_datetime + timedelta(hours=hours)
+
+        start_time = self.timescale.from_datetime(start_datetime)
+        end_time = self.timescale.from_datetime(end_datetime)
+
+        sample_count = max(
+            2,
+            int(hours * 60 / sample_minutes) + 1,
+        )
+
+        sample_datetimes = [
+            start_datetime + timedelta(minutes=index * sample_minutes)
+            for index in range(sample_count)
+        ]
+        sample_times = self.timescale.from_datetimes(sample_datetimes)
+
+        passes = []
+        candidate_ids = self.pass_candidate_ids
+
+        logger.info(
+            "Checking %d pass candidates over %d hours",
+            len(candidate_ids),
+            hours,
+        )
+
+        for index, norad_id in enumerate(candidate_ids, start=1):
+            satellite = self.satellites.get(norad_id)
+            if satellite is None:
+                continue
+
+            try:
+                # Fast vectorized screening before the expensive event search.
+                topocentric = (
+                    satellite - self.observer
+                ).at(sample_times)
+
+                sampled_altitudes = topocentric.altaz()[0].degrees
+
+                if max(sampled_altitudes) < minimum_elevation - 5:
+                    continue
+
+                times, events = satellite.find_events(
+                    self.observer,
+                    start_time,
+                    end_time,
+                    altitude_degrees=minimum_elevation,
+                )
+
+                current_pass = {}
+
+                for event_time, event in zip(times, events):
+                    event_datetime = event_time.utc_datetime()
+
+                    if event == 0:
+                        current_pass = {
+                            "satellite": satellite.name,
+                            "norad_id": norad_id,
+                            "rise": event_datetime.isoformat(),
+                            "sources": sorted(
+                                self.source_membership.get(
+                                    norad_id,
+                                    set(),
+                                )
+                            ),
+                        }
+
+                    elif event == 1 and current_pass:
+                        topocentric = (
+                            satellite - self.observer
+                        ).at(event_time)
+
+                        altitude = topocentric.altaz()[0]
+
+                        current_pass["max_elevation_deg"] = round(
+                            altitude.degrees,
+                            2,
+                        )
+
+                    elif event == 2 and current_pass:
+                        current_pass["set"] = event_datetime.isoformat()
+
+                        if "max_elevation_deg" in current_pass:
+                            passes.append(current_pass)
+
+                        current_pass = {}
+
+            except Exception:
+                logger.exception(
+                    "Pass calculation failed: %s",
+                    satellite.name,
+                )
+
+            if index % 50 == 0:
+                logger.info(
+                    "Pass screening progress: %d/%d",
+                    index,
+                    len(candidate_ids),
+                )
+
+        passes.sort(key=lambda item: item["rise"])
+        save_satellite_passes(passes)
+        return passes
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+    )
+
+    tracker = SatelliteTracker()
+    result = tracker.update()
+
+    print("\nCATALOG UPDATE")
+    for source, status in result["downloads"].items():
+        print(f"{source:<20} {status}")
+
+    print("\nSATELLITE COUNTS")
+    print("Unique satellites:", result["loaded"]["total_unique"])
+    print("Pass candidates:", result["loaded"]["pass_candidates"])
+
+    for source, count in result["loaded"]["source_counts"].items():
+        print(f"{source:<20} {count}")
+
+    print("\nTOP 20 SATELLITES")
+    for satellite in tracker.get_positions()[:20]:
+        print(
+            f"{satellite['name'][:28]:<28} "
+            f"NORAD: {satellite['norad_id']:<7} "
+            f"Az: {satellite['azimuth_deg']:>6.2f}° "
+            f"El: {satellite['elevation_deg']:>6.2f}° "
+            f"Distance: {satellite['distance_km']:>9.2f} km"
+        )
+
+    print("\nNEXT 24 HOURS - PASSES ABOVE 10 DEGREES")
+
+    upcoming_passes = tracker.find_passes(
+        hours=24,
+        minimum_elevation=10,
+        sample_minutes=5,
+    )
+
+    for satellite_pass in upcoming_passes[:30]:
+        print(
+            f"{satellite_pass['satellite']}: "
+            f"Rise {satellite_pass['rise']} | "
+            f"Max {satellite_pass['max_elevation_deg']}° | "
+            f"Set {satellite_pass['set']}"
+        )
+
+    print(f"\nTotal upcoming passes: {len(upcoming_passes)}")
+

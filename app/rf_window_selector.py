@@ -1,0 +1,171 @@
+from datetime import datetime, timezone
+
+
+DEFAULT_BANDWIDTH_HZ = 2_000_000
+
+
+class RFWindowSelector:
+
+    def __init__(
+        self,
+        bandwidth_hz=DEFAULT_BANDWIDTH_HZ,
+        lookahead_seconds=60,
+    ):
+        self.bandwidth_hz = int(bandwidth_hz)
+        self.lookahead_seconds = int(lookahead_seconds)
+
+        if self.bandwidth_hz <= 0:
+            raise ValueError("Bandwidth must be positive")
+
+        if self.lookahead_seconds < 0:
+            raise ValueError("Lookahead cannot be negative")
+
+    @staticmethod
+    def _parse_time(value):
+        result = datetime.fromisoformat(value)
+
+        if result.tzinfo is None:
+            result = result.replace(tzinfo=timezone.utc)
+
+        return result
+
+    def select(self, tasks, now=None):
+        if now is None:
+            now = datetime.now(timezone.utc)
+
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=timezone.utc)
+
+        horizon = now.timestamp() + self.lookahead_seconds
+        candidates = []
+
+        for task in tasks:
+            rise = self._parse_time(task["rise_at"])
+            set_time = self._parse_time(task["set_at"])
+
+            if set_time <= now:
+                continue
+
+            if rise.timestamp() > horizon:
+                continue
+
+            low = float(task["low_hz"])
+            high = float(task["high_hz"])
+
+            if high < low:
+                continue
+
+            if high - low > self.bandwidth_hz:
+                continue
+
+            candidates.append({
+                **task,
+                "_low": low,
+                "_high": high,
+                "_rise": rise,
+                "_set": set_time,
+            })
+
+        if not candidates:
+            return None
+
+        candidates.sort(
+            key=lambda item: (
+                item["_low"],
+                item["_high"],
+                item["_rise"],
+            )
+        )
+
+        best = None
+
+        for anchor in candidates:
+            window_low = anchor["_low"]
+            window_high = window_low + self.bandwidth_hz
+
+            selected = [
+                task
+                for task in candidates
+                if task["_low"] >= window_low
+                and task["_high"] <= window_high
+            ]
+
+            if not selected:
+                continue
+
+            # Tasks may be sequential. They do not need
+            # to share a common time intersection.
+            session_start = min(
+                task["_rise"] for task in selected
+            )
+
+            session_end = max(
+                task["_set"] for task in selected
+            )
+
+            if session_end <= session_start:
+                continue
+
+            score = self._score(selected, now)
+
+            if best is None or score > best["score"]:
+                best = {
+                    "low_hz": window_low,
+                    "high_hz": window_high,
+                    "center_frequency_hz": (
+                        window_low + self.bandwidth_hz / 2
+                    ),
+                    "bandwidth_hz": self.bandwidth_hz,
+                    "task_count": len(selected),
+                    "satellite_count": len({
+                        task["norad_id"]
+                        for task in selected
+                    }),
+                    "score": score,
+                    "common_start": session_start.isoformat(),
+                    "common_end": session_end.isoformat(),
+                    "common_duration_seconds": (
+                        session_end - session_start
+                    ).total_seconds(),
+                    "tasks": [
+                        {
+                            key: value
+                            for key, value in task.items()
+                            if not key.startswith("_")
+                        }
+                        for task in selected
+                    ],
+                }
+
+        return best
+
+    @staticmethod
+    def _score(tasks, now):
+        score = 0.0
+
+        for task in tasks:
+            rise = RFWindowSelector._parse_time(
+                task["rise_at"]
+            )
+            set_time = RFWindowSelector._parse_time(
+                task["set_at"]
+            )
+
+            if rise <= now < set_time:
+                score += 100
+            else:
+                seconds_until_rise = max(
+                    0,
+                    (rise - now).total_seconds(),
+                )
+
+                score += max(
+                    0,
+                    60 - seconds_until_rise,
+                )
+
+            score += float(
+                task.get("max_elevation_deg") or 0
+            ) * 0.1
+
+        return round(score, 3)

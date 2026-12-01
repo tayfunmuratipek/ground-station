@@ -1,0 +1,117 @@
+from datetime import datetime, timezone
+
+from app.database import get_listening_tasks_in_window
+from app.rf_window_selector import RFWindowSelector
+
+
+class RuntimePlanner:
+    def __init__(
+        self,
+        bandwidth_hz=2_000_000,
+        lookahead_seconds=600,
+        task_limit=500,
+    ):
+        self.bandwidth_hz = int(bandwidth_hz)
+        self.lookahead_seconds = int(lookahead_seconds)
+        self.task_limit = int(task_limit)
+
+        self.selector = RFWindowSelector(
+            bandwidth_hz=self.bandwidth_hz,
+            lookahead_seconds=self.lookahead_seconds,
+        )
+
+    def build_plan(self, now=None):
+        if now is None:
+            now = datetime.now(timezone.utc)
+
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=timezone.utc)
+
+        horizon = now.timestamp() + self.lookahead_seconds
+
+        end_at = datetime.fromtimestamp(
+            horizon,
+            tz=timezone.utc,
+        )
+
+        tasks = get_listening_tasks_in_window(
+            now,
+            end_at,
+            limit=self.task_limit,
+        )
+
+        selection = self.selector.select(
+            tasks,
+            now=now,
+        )
+
+        if selection is None:
+            return {
+                "status": "no_candidate",
+                "generated_at": now.isoformat(),
+                "lookahead_seconds": self.lookahead_seconds,
+                "candidate_count": len(tasks),
+                "session": None,
+            }
+
+        common_start = datetime.fromisoformat(
+            selection["common_start"]
+        )
+
+        common_end = datetime.fromisoformat(
+            selection["common_end"]
+        )
+
+        if common_start.tzinfo is None:
+            common_start = common_start.replace(
+                tzinfo=timezone.utc
+            )
+
+        if common_end.tzinfo is None:
+            common_end = common_end.replace(
+                tzinfo=timezone.utc
+            )
+
+        if common_end <= now:
+            return {
+                "status": "no_candidate",
+                "generated_at": now.isoformat(),
+                "lookahead_seconds": self.lookahead_seconds,
+                "candidate_count": len(tasks),
+                "session": None,
+            }
+
+        return {
+            "status": "planned",
+            "generated_at": now.isoformat(),
+            "lookahead_seconds": self.lookahead_seconds,
+            "candidate_count": len(tasks),
+            "session": {
+                "start_at": common_start.isoformat(),
+                "end_at": common_end.isoformat(),
+                "duration_seconds": (
+                    common_end - common_start
+                ).total_seconds(),
+                "center_frequency_hz": (
+                    selection["center_frequency_hz"]
+                ),
+                "low_hz": selection["low_hz"],
+                "high_hz": selection["high_hz"],
+                "bandwidth_hz": selection["bandwidth_hz"],
+                "task_count": selection["task_count"],
+                "satellite_count": selection["satellite_count"],
+                "score": selection["score"],
+                "tasks": [
+                    {
+                        "satellite_name": task["satellite_name"],
+                        "norad_id": task["norad_id"],
+                        "frequency_hz": task["center_frequency_hz"],
+                        "rise_at": task["rise_at"],
+                        "set_at": task["set_at"],
+                        "modes": task["modes"],
+                        "transmitters": task.get("transmitters", []),
+                    }
+                    for task in selection["tasks"]
+                ],
+            },
+        }

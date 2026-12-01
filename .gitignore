@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.backup*
+*.pre_database
+
+# Virtual environments
+.venv/
+venv/
+
+# Local configuration and secrets
+config/station.json
+.env
+.env.*
+
+# Databases and runtime data
+*.db
+*.sqlite
+*.sqlite3
+*.log
+logs/
+backups/
+
+# SDR recordings and generated binary data
+*.iq
+*.wav
+*.cfile

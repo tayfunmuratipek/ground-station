@@ -1,0 +1,282 @@
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+
+class DecoderRegistrationError(ValueError):
+    """Raised when a decoder registration is invalid."""
+
+
+@dataclass
+class DecoderDefinition:
+    name: str
+    protocols: set[str] = field(default_factory=set)
+    modulations: set[str] = field(default_factory=set)
+    data_formats: set[str] = field(default_factory=set)
+    supported_symbol_rates: set[int] = field(default_factory=set)
+    description: str = ""
+    available: bool = False
+    decoder: Callable | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+    fallback: bool = False
+    supported_norad_ids: set[int] | None = None
+
+class DecoderRegistry:
+
+    def __init__(self):
+        self._decoders: dict[str, DecoderDefinition] = {}
+
+    def register(self, definition: DecoderDefinition):
+        if not isinstance(definition, DecoderDefinition):
+            raise DecoderRegistrationError(
+                "definition must be a DecoderDefinition"
+            )
+
+        name = definition.name.strip().lower()
+
+        if not name:
+            raise DecoderRegistrationError(
+                "decoder name cannot be empty"
+            )
+
+        if name in self._decoders:
+            raise DecoderRegistrationError(
+                f"Decoder already registered: {name}"
+            )
+
+        if definition.available and not callable(definition.decoder):
+            raise DecoderRegistrationError(
+                "An available decoder must provide a callable"
+            )
+
+        if not isinstance(definition.metadata, dict):
+            raise DecoderRegistrationError(
+                "decoder metadata must be a dictionary"
+            )
+
+        normalized = DecoderDefinition(
+            name=name,
+            protocols={
+                str(value).strip().upper()
+                for value in definition.protocols
+                if str(value).strip()
+            },
+            modulations={
+                str(value).strip().upper()
+                for value in definition.modulations
+                if str(value).strip()
+            },
+            data_formats={
+                str(value).strip().upper()
+                for value in definition.data_formats
+                if str(value).strip()
+            },
+            supported_symbol_rates={
+                int(value)
+                for value in definition.supported_symbol_rates
+            },
+            description=str(definition.description),
+            available=bool(definition.available),
+            decoder=definition.decoder,
+            metadata=dict(definition.metadata),
+            fallback=bool(definition.fallback),
+            supported_norad_ids=(
+                None
+                if definition.supported_norad_ids is None
+                else {
+                    int(value)
+                    for value in definition.supported_norad_ids
+                }
+            ),
+        )
+
+        if any(
+            rate <= 0
+            for rate in normalized.supported_symbol_rates
+        ):
+            raise DecoderRegistrationError(
+                "Symbol rates must be positive"
+            )
+
+        self._decoders[name] = normalized
+        return name
+
+    def unregister(self, name):
+        normalized_name = str(name).strip().lower()
+
+        if normalized_name not in self._decoders:
+            return False
+
+        del self._decoders[normalized_name]
+        return True
+
+    def get(self, name):
+        return self._decoders.get(
+            str(name).strip().lower()
+        )
+
+    def list_decoders(self, available_only=False):
+        definitions = sorted(
+            self._decoders.values(),
+            key=lambda item: item.name,
+        )
+
+        if available_only:
+            definitions = [
+                item for item in definitions
+                if item.available
+            ]
+
+        return definitions
+
+    def _matches_capabilities(
+        self,
+        definition,
+        protocols,
+        modulations,
+        data_formats,
+        symbol_rate,
+    ):
+        if (
+            protocols
+            and not protocols.intersection(definition.protocols)
+        ):
+            return False
+
+        if (
+            modulations
+            and not modulations.intersection(definition.modulations)
+        ):
+            return False
+
+        if (
+            data_formats
+            and not data_formats.intersection(definition.data_formats)
+        ):
+            return False
+
+        if (
+            symbol_rate is not None
+            and definition.supported_symbol_rates
+            and int(symbol_rate)
+            not in definition.supported_symbol_rates
+        ):
+            return False
+
+        return True
+
+    def find_compatible(
+        self,
+        protocols=None,
+        modulations=None,
+        data_formats=None,
+        symbol_rate=None,
+        available_only=True,
+        include_fallback=True,
+        norad_id=None,
+    ):
+        normalized_norad_id = None
+
+        if norad_id is not None:
+            try:
+                normalized_norad_id = int(norad_id)
+            except (TypeError, ValueError):
+                return []
+
+            if normalized_norad_id <= 0:
+                return []
+
+        requested_protocols = {
+            str(value).strip().upper()
+            for value in (protocols or [])
+        }
+
+        requested_modulations = {
+            str(value).strip().upper()
+            for value in (modulations or [])
+        }
+
+        requested_formats = {
+            str(value).strip().upper()
+            for value in (data_formats or [])
+        }
+
+        normal_matches = []
+        fallback_matches = []
+
+        for definition in self._decoders.values():
+            if available_only and not definition.available:
+                continue
+
+            if definition.fallback:
+                if definition.supported_norad_ids is not None:
+                    if normalized_norad_id is None:
+                        continue
+                    if normalized_norad_id not in definition.supported_norad_ids:
+                        continue
+
+                if not include_fallback:
+                    continue
+
+                fallback_matches.append(definition)
+                continue
+
+            if self._matches_capabilities(
+                definition,
+                requested_protocols,
+                requested_modulations,
+                requested_formats,
+                symbol_rate,
+            ):
+                normal_matches.append(definition)
+
+        # Specific decoders always take precedence.
+        matches = normal_matches
+
+        # Use fallback decoders only when no specific decoder matches.
+        if not matches and include_fallback:
+            matches = fallback_matches
+
+        return sorted(
+            matches,
+            key=lambda item: item.name,
+        )
+
+    def describe(self):
+        definitions = self.list_decoders()
+
+        return {
+            "total": len(definitions),
+            "available": sum(
+                1 for item in definitions
+                if item.available
+            ),
+            "unavailable": sum(
+                1 for item in definitions
+                if not item.available
+            ),
+            "decoders": [
+                {
+                    "name": item.name,
+                    "protocols": sorted(item.protocols),
+                    "modulations": sorted(item.modulations),
+                    "data_formats": sorted(item.data_formats),
+                    "supported_symbol_rates": sorted(
+                        item.supported_symbol_rates
+                    ),
+                    "available": item.available,
+                    "description": item.description,
+                    "fallback": item.fallback,
+                    "supported_norad_ids": (
+                        sorted(item.supported_norad_ids)
+                        if item.supported_norad_ids is not None
+                        else None
+                    ),
+                    "supported_norad_count": (
+                        len(item.supported_norad_ids)
+                        if item.supported_norad_ids is not None
+                        else None
+                    ),
+                }
+                for item in definitions
+            ],
+        }
