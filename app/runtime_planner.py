@@ -106,8 +106,6 @@ class RuntimePlanner:
                         "satellite_name": task["satellite_name"],
                         "norad_id": task["norad_id"],
                         "frequency_hz": task["center_frequency_hz"],
-                        "low_hz": task["low_hz"],
-                        "high_hz": task["high_hz"],
                         "rise_at": task["rise_at"],
                         "set_at": task["set_at"],
                         "modes": task["modes"],

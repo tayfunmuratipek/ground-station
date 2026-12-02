@@ -54,7 +54,8 @@ class ListeningScheduler:
     def _load_tasks(self, now):
 
         connection = sqlite3.connect(
-            self.database_path
+            self.database_path,
+            timeout=30,
         )
 
         connection.row_factory = sqlite3.Row
@@ -81,8 +82,8 @@ class ListeningScheduler:
             ON p.norad_id = r.norad_id
         WHERE p.set_at >= ?
           AND r.status = 'active'
-          AND r.low_hz >= ?
-          AND r.high_hz <= ?
+          AND r.high_hz >= ?
+          AND r.low_hz <= ?
         ORDER BY p.rise_at
         """
 
@@ -99,9 +100,9 @@ class ListeningScheduler:
             connection.close()
 
         opportunities = {}
+        opportunities_by_norad = {}
 
         for row in rows:
-
             rise_at = self._normalize_datetime(
                 row["rise_at"]
             )
@@ -113,14 +114,63 @@ class ListeningScheduler:
             if set_at <= now:
                 continue
 
-            pass_key = (
-                row["norad_id"],
-                rise_at.strftime("%Y-%m-%dT%H:%M:%S"),
+            effective_low_hz = max(
+                int(row["low_hz"]),
+                MIN_FREQUENCY_HZ,
+            )
+            effective_high_hz = min(
+                int(row["high_hz"]),
+                MAX_FREQUENCY_HZ,
             )
 
+            if effective_low_hz > effective_high_hz:
+                continue
+
+            pass_key = None
+
+            for candidate_key in opportunities_by_norad.get(
+                row["norad_id"], []
+            ):
+                candidate = opportunities[candidate_key]
+                if candidate["norad_id"] != row["norad_id"]:
+                    continue
+
+                candidate_rise = self._normalize_datetime(
+                    candidate["rise_at"]
+                )
+                candidate_set = self._normalize_datetime(
+                    candidate["set_at"]
+                )
+
+                overlap_start = max(rise_at, candidate_rise)
+                overlap_end = min(set_at, candidate_set)
+
+                overlap_seconds = (
+                    overlap_end - overlap_start
+                ).total_seconds()
+
+                shorter_duration = min(
+                    (set_at - rise_at).total_seconds(),
+                    (candidate_set - candidate_rise).total_seconds(),
+                )
+
+                if (
+                    shorter_duration > 0
+                    and overlap_seconds / shorter_duration >= 0.5
+                ):
+                    pass_key = candidate_key
+                    break
+
+            if pass_key is None:
+                pass_key = (
+                    row["norad_id"],
+                    rise_at.isoformat(),
+                    set_at.isoformat(),
+                )
+
             frequency_key = (
-                int(row["low_hz"]),
-                int(row["high_hz"]),
+                effective_low_hz,
+                effective_high_hz,
             )
 
             if pass_key not in opportunities:
@@ -134,6 +184,10 @@ class ListeningScheduler:
                     ),
                     "frequencies": {},
                 }
+
+                opportunities_by_norad.setdefault(
+                    row["norad_id"], []
+                ).append(pass_key)
 
             opportunity = opportunities[pass_key]
 

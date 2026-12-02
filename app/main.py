@@ -10,7 +10,7 @@ from app.database import initialize_database
 from app.satellite_tracker import SatelliteTracker
 from app.listening_scheduler import ListeningScheduler
 from app.capture_executor import CaptureExecutor
-
+from app.retention import run_retention_report
 
 PROJECT_DIR = Path("/opt/ground-station")
 CONFIG_PATH = PROJECT_DIR / "config" / "station.json"
@@ -19,6 +19,7 @@ CATALOG_INTERVAL = 2 * 60 * 60
 PASS_INTERVAL = 30 * 60
 SCHEDULE_INTERVAL = 5 * 60
 CAPTURE_INTERVAL = 10
+RETENTION_INTERVAL = 24 * 60 * 60
 
 running = True
 
@@ -122,6 +123,7 @@ def start_ground_station():
     next_pass = now
     next_schedule = now
     next_capture = now
+    next_retention = now
 
     tracker_ready = False
 
@@ -175,11 +177,22 @@ def start_ground_station():
 
             next_capture = cycle_start + CAPTURE_INTERVAL
 
+        if running and cycle_start >= next_retention:
+            success = run_task(
+                "Retention cleanup",
+                lambda: run_retention_report(delete=True),
+            )
+
+            next_retention = cycle_start + (
+                RETENTION_INTERVAL if success else 300
+            )
+
         sleep_until = min(
             next_catalog,
             next_pass if tracker_ready else next_catalog,
             next_schedule,
             next_capture,
+            next_retention,
         )
 
         sleep_seconds = max(

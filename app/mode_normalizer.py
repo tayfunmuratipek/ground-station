@@ -204,7 +204,6 @@ def normalize_modes(modes: list[str]) -> dict[str, Any]:
     unknown_labels = []
     rate_only_labels = []
     fully_unknown_labels = []
-    recognized_labels = []
     missing_labels = []
 
     for item in normalized_labels:
@@ -219,9 +218,6 @@ def normalize_modes(modes: list[str]) -> dict[str, Any]:
             missing_labels.append(item["raw_label"])
         elif item["unknown"]:
             unknown_labels.append(item["raw_label"])
-
-        if item["has_signal_type"]:
-            recognized_labels.append(item["raw_label"])
 
         if item["has_rate_only"]:
             rate_only_labels.append(item["raw_label"])
@@ -247,7 +243,6 @@ def normalize_modes(modes: list[str]) -> dict[str, Any]:
         "rate_only_labels": rate_only_labels,
         "rate_only_count": len(rate_only_labels),
         "fully_unknown_labels": fully_unknown_labels,
-        "recognized_labels": recognized_labels,
     }
 
 

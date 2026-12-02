@@ -103,9 +103,6 @@ class DecoderPipeline:
             "capture_session_key": context.get(
                 "capture_session_key"
             ),
-            "capture_segment_id": context.get(
-                "capture_segment_id"
-            ),
             "metadata": {
                 "pipeline": "decoder_pipeline",
                 "error": str(error) if error else None,
@@ -262,9 +259,6 @@ class DecoderPipeline:
                 ),
                 "capture_session_key": normalized_context.get(
                     "capture_session_key"
-                ),
-                "capture_segment_id": normalized_context.get(
-                    "capture_segment_id"
                 ),
                 "metadata": {
                     **decoded_message.get("metadata", {}),
@@ -455,9 +449,6 @@ class DecoderPipeline:
                 "raw_file_path": normalized_context["raw_file_path"],
                 "capture_session_key": normalized_context.get(
                     "capture_session_key"
-                ),
-                "capture_segment_id": normalized_context.get(
-                    "capture_segment_id"
                 ),
                 "metadata": {
                     **decoded_message.get("metadata", {}),

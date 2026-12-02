@@ -119,15 +119,24 @@ class IQStorage:
             "sample_rate_hz": sample_rate,
         }
 
-    def _completed_storage_bytes(self):
+    def _completed_storage_bytes(self, exclude_path=None):
         total = 0
 
         if not self.base_dir.exists():
             return total
 
+        excluded = (
+            Path(exclude_path)
+            if exclude_path is not None
+            else None
+        )
+
         for pattern in ("*.iq", "*.iq.partial"):
             for path in self.base_dir.rglob(pattern):
                 try:
+                    if path == excluded:
+                        continue
+
                     if path.is_file():
                         total += path.stat().st_size
                 except OSError:
@@ -135,7 +144,7 @@ class IQStorage:
 
         return total
 
-    def get_storage_status(self):
+    def get_storage_status(self, exclude_path=None):
         usage = shutil.disk_usage(self.base_dir)
 
         return {
@@ -143,7 +152,9 @@ class IQStorage:
             "total_bytes": usage.total,
             "used_bytes": usage.used,
             "free_bytes": usage.free,
-            "recordings_bytes": self._completed_storage_bytes(),
+            "recordings_bytes": self._completed_storage_bytes(
+                exclude_path=exclude_path,
+            ),
             "max_storage_bytes": self.max_storage_bytes,
             "min_free_bytes": self.min_free_bytes,
         }
@@ -152,6 +163,7 @@ class IQStorage:
         self,
         expected_bytes,
         in_progress_bytes=0,
+        in_progress_path=None,
     ):
         expected_bytes = int(expected_bytes)
         in_progress_bytes = int(in_progress_bytes)
@@ -159,7 +171,9 @@ class IQStorage:
         if expected_bytes < 0 or in_progress_bytes < 0:
             raise ValueError("Storage byte counts cannot be negative")
 
-        status = self.get_storage_status()
+        status = self.get_storage_status(
+            exclude_path=in_progress_path,
+        )
 
         projected_recording_bytes = (
             status["recordings_bytes"]
@@ -250,7 +264,10 @@ class IQStorage:
         digest = hashlib.sha256()
         file_size = 0
 
-        self._check_storage_capacity(0)
+        self._check_storage_capacity(
+            0,
+            in_progress_path=partial_iq_path,
+        )
 
         try:
             with partial_iq_path.open("xb") as output:
@@ -288,6 +305,7 @@ class IQStorage:
                     self._check_storage_capacity(
                         len(chunk),
                         in_progress_bytes=file_size,
+                        in_progress_path=partial_iq_path,
                     )
 
                     output.write(chunk)

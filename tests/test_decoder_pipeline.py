@@ -61,7 +61,6 @@ class TestDecoderPipeline(unittest.TestCase):
                 "payload_hex": "010203",
             }
 
-        self.context["capture_segment_id"] = 123
         self.register_decoder(decoder)
 
         result = self.make_pipeline().process(
@@ -79,10 +78,6 @@ class TestDecoderPipeline(unittest.TestCase):
         self.assertEqual(
             self.saved_messages[0]["decoder"],
             "test-decoder",
-        )
-        self.assertEqual(
-            self.saved_messages[0]["capture_segment_id"],
-            123,
         )
 
     def test_multiple_decoded_messages(self):
@@ -325,7 +320,7 @@ class TestDecoderPipeline(unittest.TestCase):
                 message_saver=self.save_message,
                 iq_storage=storage,
             )
-            self.context["capture_segment_id"] = 456
+
             result = pipeline.process_recording(
                 recording["iq_file_path"],
                 self.context,
@@ -337,10 +332,6 @@ class TestDecoderPipeline(unittest.TestCase):
             self.assertEqual(
                 [len(chunk) for chunk in received_chunks],
                 [4, 4, 4, 4, 4],
-            )
-            self.assertEqual(
-                self.saved_messages[0]["capture_segment_id"],
-                456,
             )
 
     def test_streaming_recording_without_storage(self):

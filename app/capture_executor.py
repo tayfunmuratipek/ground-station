@@ -118,7 +118,7 @@ class CaptureExecutor:
         result["session"] = session
 
         if end_at <= start_at:
-            result["status"] = "expired"
+            result["status"] = "invalid"
             result["message"] = "Invalid listening session time range."
             return result
 
@@ -142,7 +142,7 @@ class CaptureExecutor:
 
         result["retry_claimed"] = False
 
-        if database_status == "failed" and not self.dry_run:
+        if database_status == "failed":
             if claim_capture_retry(session_key, now=now):
                 database_session = get_capture_session(
                     session_key
@@ -168,7 +168,10 @@ class CaptureExecutor:
                 "already_capturing",
                 "This session is already marked as capturing.",
             ),
-            "expired": ("expired", "This session has already expired."),
+            "expired": (
+                "expired",
+                "Listening session has already ended.",
+            ),
         }
 
         if database_status in terminal_statuses:
@@ -195,13 +198,15 @@ class CaptureExecutor:
             return result
 
         if now >= end_at:
-            if database_status in {"planned", "waiting"}:
-                update_capture_session_status(session_key, "expired")
-                database_status = "expired"
-                result["database_status"] = database_status
-
+            update_capture_session_status(
+                session_key,
+                "expired",
+            )
             result["status"] = "expired"
-            result["message"] = "Listening session has already ended."
+            result["database_status"] = "expired"
+            result["message"] = (
+                "Listening session has already ended."
+            )
             return result
 
         result["status"] = "ready"

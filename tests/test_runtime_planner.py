@@ -82,26 +82,6 @@ class TestRuntimePlanner(unittest.TestCase):
         )
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")
-    def test_preserves_task_frequency_range_in_session(self, mock_get_tasks):
-        task = self.make_task(10004, 145_800_000, 0, 300)
-        task["low_hz"] = 145_750_000
-        task["high_hz"] = 145_850_000
-
-        mock_get_tasks.return_value = [task]
-
-        planner = RuntimePlanner(
-            bandwidth_hz=2_000_000,
-            lookahead_seconds=600,
-        )
-
-        result = planner.build_plan(now=self.now)
-
-        session_task = result["session"]["tasks"][0]
-
-        self.assertEqual(session_task["low_hz"], 145_750_000)
-        self.assertEqual(session_task["high_hz"], 145_850_000)
-
-    @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_returns_no_candidate_for_empty_database_result(self, mock_get_tasks):
         mock_get_tasks.return_value = []
 

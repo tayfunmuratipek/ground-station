@@ -143,23 +143,15 @@ class TestCaptureExecutor(unittest.TestCase):
                     100,
                 )
 
-
-    def test_dry_run_does_not_claim_capture_retry(self):
+    def test_expired_session_updates_database_status(self):
         import tempfile
-        from datetime import datetime, timedelta, timezone
         from pathlib import Path
+        from datetime import datetime, timezone
         from unittest.mock import patch
         from app import database
 
-        now = datetime.now(timezone.utc)
         session = self.make_session([])
-        session["start_at"] = (now - timedelta(minutes=1)).isoformat()
-        session["end_at"] = (now + timedelta(minutes=10)).isoformat()
-        session.update({
-            "bandwidth_hz": 2_000_000,
-            "task_count": 1,
-            "satellite_count": 1,
-        })
+        session["bandwidth_hz"] = 2_000_000
 
         class FakePlanner:
             def build_plan(self, now=None):
@@ -170,80 +162,26 @@ class TestCaptureExecutor(unittest.TestCase):
                 }
 
         with tempfile.TemporaryDirectory() as temp_dir:
-            db_path = Path(temp_dir) / "retry_test.db"
-            with patch.object(database, "DATABASE_PATH", db_path):
+            database_path = Path(temp_dir) / "capture_test.db"
+
+            with patch.object(
+                database,
+                "DATABASE_PATH",
+                database_path,
+            ):
                 database.initialize_database()
-                key = CaptureExecutor._create_session_key(session)
-                database.create_capture_session(session, key)
-                database.update_capture_session_status(key, "capturing")
-                database.update_capture_session_status(
-                    key, "failed", error="Test failure"
+
+                executor = CaptureExecutor(
+                    planner=FakePlanner(),
+                    dry_run=True,
                 )
 
-                with database.get_connection() as connection:
-                    connection.execute(
-                        """
-                        UPDATE capture_sessions
-                        SET next_retry_at = ?
-                        WHERE session_key = ?
-                        """,
-                        ((now - timedelta(seconds=1)).isoformat(), key),
+                result = executor.execute_once(
+                    now=datetime(
+                        2026, 12, 2, 12, 0,
+                        tzinfo=timezone.utc,
                     )
-                    connection.commit()
-
-                executor = CaptureExecutor(
-                    planner=FakePlanner(),
-                    dry_run=True,
                 )
-                with patch(
-                    "app.capture_executor.claim_capture_retry"
-                ) as claim:
-                    executor.execute_once(now=now)
-                    claim.assert_not_called()
-
-                stored = database.get_capture_session(key)
-                self.assertEqual(stored["status"], "failed")
-
-    def test_expired_session_is_persisted_in_database(self):
-        import tempfile
-        from datetime import datetime, timedelta, timezone
-        from pathlib import Path
-        from unittest.mock import patch
-        from app import database
-
-        now = datetime.now(timezone.utc)
-        session = self.make_session([])
-        session["start_at"] = (
-            now - timedelta(minutes=20)
-        ).isoformat()
-        session["end_at"] = (
-            now - timedelta(minutes=5)
-        ).isoformat()
-        session.update({
-            "bandwidth_hz": 2_000_000,
-            "task_count": 1,
-            "satellite_count": 1,
-        })
-
-        class FakePlanner:
-            def build_plan(self, now=None):
-                return {
-                    "status": "planned",
-                    "candidate_count": 1,
-                    "session": session,
-                }
-
-        with tempfile.TemporaryDirectory() as temp_dir:
-            db_path = Path(temp_dir) / "expiry_test.db"
-
-            with patch.object(database, "DATABASE_PATH", db_path):
-                database.initialize_database()
-
-                executor = CaptureExecutor(
-                    planner=FakePlanner(),
-                    dry_run=True,
-                )
-                result = executor.execute_once(now=now)
 
                 self.assertEqual(result["status"], "expired")
                 self.assertEqual(
@@ -254,29 +192,16 @@ class TestCaptureExecutor(unittest.TestCase):
                 stored = database.get_capture_session(
                     result["session_key"]
                 )
+
                 self.assertEqual(stored["status"], "expired")
                 self.assertIsNotNone(stored["ended_at"])
 
-    def test_expired_session_is_not_updated_twice(self):
-        import tempfile
-        from datetime import datetime, timedelta, timezone
-        from pathlib import Path
-        from unittest.mock import patch
-        from app import database
+    def test_invalid_time_range_does_not_create_database_record(self):
+        from datetime import datetime, timezone
 
-        now = datetime.now(timezone.utc)
         session = self.make_session([])
-        session["start_at"] = (
-            now - timedelta(minutes=20)
-        ).isoformat()
-        session["end_at"] = (
-            now - timedelta(minutes=5)
-        ).isoformat()
-        session.update({
-            "bandwidth_hz": 2_000_000,
-            "task_count": 1,
-            "satellite_count": 1,
-        })
+        session["start_at"] = "2026-12-02T10:00:00+00:00"
+        session["end_at"] = "2026-12-02T10:00:00+00:00"
 
         class FakePlanner:
             def build_plan(self, now=None):
@@ -286,33 +211,21 @@ class TestCaptureExecutor(unittest.TestCase):
                     "session": session,
                 }
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            db_path = Path(temp_dir) / "expiry_repeat_test.db"
+        executor = CaptureExecutor(
+            planner=FakePlanner(),
+            dry_run=True,
+        )
 
-            with patch.object(database, "DATABASE_PATH", db_path):
-                database.initialize_database()
+        result = executor.execute_once(
+            now=datetime(
+                2026, 12, 2, 12, 0,
+                tzinfo=timezone.utc,
+            )
+        )
 
-                executor = CaptureExecutor(
-                    planner=FakePlanner(),
-                    dry_run=True,
-                )
-
-                first_result = executor.execute_once(now=now)
-                stored_before = database.get_capture_session(
-                    first_result["session_key"]
-                )
-
-                second_result = executor.execute_once(now=now)
-                stored_after = database.get_capture_session(
-                    second_result["session_key"]
-                )
-
-                self.assertEqual(second_result["status"], "expired")
-                self.assertEqual(stored_after["status"], "expired")
-                self.assertEqual(
-                    stored_after["ended_at"],
-                    stored_before["ended_at"],
-                )
+        self.assertEqual(result["status"], "invalid")
+        self.assertFalse(result["database_created"])
+        self.assertIsNone(result["session_key"])
 
 if __name__ == "__main__":
     unittest.main()

@@ -98,6 +98,30 @@ class TestIQStorage(unittest.TestCase):
         )
 
     @patch("app.iq_storage.shutil.disk_usage")
+    def test_active_recording_is_not_double_counted(
+        self,
+        disk_usage,
+    ):
+        disk_usage.return_value = self.mock_disk_usage()
+
+        chunks = [
+            b"a" * 40,
+            b"b" * 40,
+        ]
+
+        result = self.storage.write_recording(
+            iter(chunks),
+            self.metadata,
+            recording_id="doublecount001",
+        )
+
+        iq_path = Path(result["iq_file_path"])
+
+        self.assertTrue(iq_path.is_file())
+        self.assertEqual(iq_path.stat().st_size, 80)
+        self.assertEqual(result["file_size_bytes"], 80)
+
+    @patch("app.iq_storage.shutil.disk_usage")
     def test_cumulative_recording_budget(self, disk_usage):
         disk_usage.return_value = self.mock_disk_usage()
 

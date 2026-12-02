@@ -210,6 +210,158 @@ class ListeningSchedulerTransmitterTests(unittest.TestCase):
         self.assertEqual(len(schedule), 1)
         self.assertEqual(len(schedule[0]["transmitters"]), 1)
 
+    def test_duplicate_passes_are_merged_and_frequencies_preserved(self):
+        connection = sqlite3.connect(self.database_path)
+
+        # Insert a duplicate prediction of the same physical pass.
+        connection.execute(
+            """
+            INSERT INTO satellite_passes (
+                norad_id,
+                satellite_name,
+                rise_at,
+                set_at,
+                max_elevation_deg
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                12345,
+                "Test Satellite",
+                "2030-01-01T10:00:10+00:00",
+                "2030-01-01T11:00:10+00:00",
+                48.0,
+            ),
+        )
+
+        # Add a second, distinct frequency band.
+        connection.execute(
+            """
+            INSERT INTO radio_frequencies (
+                norad_id,
+                description,
+                low_hz,
+                high_hz,
+                source,
+                mode,
+                status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                12345,
+                "Second frequency band",
+                435000000,
+                435000000,
+                "satnogs",
+                "GMSK",
+                "active",
+            ),
+        )
+
+        connection.commit()
+        connection.close()
+
+        now = datetime(
+            2030, 1, 1, 9, 0,
+            tzinfo=timezone.utc,
+        )
+
+        schedule = self.scheduler._load_tasks(now)
+
+        self.assertEqual(len(schedule), 2)
+
+        frequency_bands = {
+            (task["low_hz"], task["high_hz"])
+            for task in schedule
+        }
+
+        self.assertEqual(
+            frequency_bands,
+            {
+                (145800000, 145800000),
+                (435000000, 435000000),
+            },
+        )
+
+        self.assertTrue(
+            all(
+                task["rise_at"] == "2030-01-01T10:00:00+00:00"
+                for task in schedule
+            )
+        )
+
+    def test_frequency_range_overlapping_lower_boundary(self):
+        connection = sqlite3.connect(self.database_path)
+
+        connection.execute(
+            """
+            INSERT INTO radio_frequencies (
+                norad_id, description, low_hz, high_hz,
+                source, mode, status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                12345,
+                "Lower boundary overlap",
+                400000,
+                600000,
+                "satnogs",
+                "UNKNOWN",
+                "active",
+            ),
+        )
+
+        connection.commit()
+        connection.close()
+
+        now = datetime(2030, 1, 1, 9, 0, tzinfo=timezone.utc)
+        schedule = self.scheduler._load_tasks(now)
+
+        self.assertTrue(
+            any(
+                task["low_hz"] == 500000
+                and task["high_hz"] == 600000
+                for task in schedule
+            )
+        )
+
+    def test_frequency_range_overlapping_upper_boundary(self):
+        connection = sqlite3.connect(self.database_path)
+
+        connection.execute(
+            """
+            INSERT INTO radio_frequencies (
+                norad_id, description, low_hz, high_hz,
+                source, mode, status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                12345,
+                "Upper boundary overlap",
+                1700000000,
+                1800000000,
+                "satnogs",
+                "UNKNOWN",
+                "active",
+            ),
+        )
+
+        connection.commit()
+        connection.close()
+
+        now = datetime(2030, 1, 1, 9, 0, tzinfo=timezone.utc)
+        schedule = self.scheduler._load_tasks(now)
+
+        self.assertTrue(
+            any(
+                task["low_hz"] == 1700000000
+                and task["high_hz"] == 1766000000
+                for task in schedule
+            )
+        )
 
 if __name__ == "__main__":
     unittest.main()
