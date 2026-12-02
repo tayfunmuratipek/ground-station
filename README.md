@@ -214,7 +214,9 @@ ground-station/
 │           └── YYYY-MM-DD.json
 ├── tests/
 ├── archive.html
-├── config.example.yaml
+├── config.example.json
+├── config.example.yaml  # Legacy example; not read by the backend
+├── requirements.txt
 ├── index.html
 ├── message.html
 └── README.md
@@ -235,10 +237,97 @@ The backend uses Python and external libraries, including:
 The application also uses Python standard-library modules for
 scheduling, logging, data processing, and storage.
 
-The exact runtime environment and installed dependencies must match the
-Raspberry Pi deployment. Do not assume that the public dashboard
-repository contains a complete Python dependency lockfile or an
-automated backend installer.
+## Backend requirements and installation
+
+### Supported baseline
+
+The backend has been verified on **64-bit Raspberry Pi OS / Debian 13 (Trixie), Python 3.13**. A Raspberry Pi 4 or newer with network access is recommended. Other Linux systems may work, but their Python and system-package versions have not all been tested.
+
+The public repository is sufficient for the application source. **No files from the private operational repository are required to install or initialize a fresh station.** The private repository is not part of this installation procedure.
+
+### Python dependencies
+
+Install the pinned dependencies from the repository root:
+
+```bash
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+`requirements.txt` pins the direct runtime libraries and their relevant transitive dependencies to the versions used by the Raspberry Pi deployment. SQLite and the remaining modules used by the backend are provided by Python's standard library.
+
+### Clean installation
+
+Run these commands on the Raspberry Pi. They assume that `/opt/ground-station` does not already contain another installation:
+
+```bash
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip
+sudo git clone https://github.com/tayfunmuratipek/ground-station.git /opt/ground-station
+sudo chown -R "$USER":"$USER" /opt/ground-station
+cd /opt/ground-station
+python3 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Create the private local station configuration from the public example:
+
+```bash
+mkdir -p config
+cp config.example.json config/station.json
+nano config/station.json
+```
+
+Set `location.latitude`, `location.longitude`, and `location.elevation_m` to the new station's actual coordinates and elevation. These values must be numeric, not `null`. Set the station name and hostname as appropriate. **Do not commit `config/station.json` or publish the real coordinates.** The file is ignored by `.gitignore`.
+
+### Required gr-satellites SatYAML catalog files
+
+The radio catalog loader requires the `.yml` SatYAML definitions from the upstream `gr-satellites` project. These metadata files are **not included in this repository** and must be installed separately. This step does not build or install GNU Radio or the `gr_satellites` decoder executable; the current backend's catalog/planning startup only needs the YAML definitions and the Python `PyYAML` dependency.
+
+```bash
+sudo mkdir -p /var/lib/ground-station/satellites/gr-satellites-satyaml
+git clone --depth 1 https://github.com/daniestevez/gr-satellites.git /tmp/gr-satellites
+sudo cp /tmp/gr-satellites/python/satyaml/*.yml /var/lib/ground-station/satellites/gr-satellites-satyaml/
+sudo chown -R "$USER":"$USER" /var/lib/ground-station
+find /var/lib/ground-station/satellites/gr-satellites-satyaml -maxdepth 1 -type f -name '*.yml' | wc -l
+```
+
+The final command should report a non-zero number of YAML files. The application raises an error during catalog updating if this directory is missing or contains no `.yml` files. Upstream documentation: [SatYAML files](https://gr-satellites.readthedocs.io/en/latest/satyaml.html).
+
+### First start and verification
+
+Start the backend from the repository root:
+
+```bash
+cd /opt/ground-station
+.venv/bin/python -m app.main
+```
+
+On its first successful run, the application creates the SQLite database and required configured directories, downloads/caches external satellite and radio catalogs, predicts passes, and generates the listening schedule. Internet access is required for the initial catalog downloads. Stop the foreground process with `Ctrl+C` after checking the startup logs.
+
+Run the automated test suite with the built-in `unittest` framework:
+
+```bash
+cd /opt/ground-station
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+### Files created locally
+
+A fresh installation creates operational state locally; it does not need a database, cache, schedule, logs, or backups copied from another station:
+
+- SQLite database: `/var/lib/ground-station/database/groundstation.db`
+- Satellite and radio catalog cache: `/var/lib/ground-station/satellites/`
+- Listening schedule: `/var/lib/ground-station/archive/listening_schedule.json`
+- IQ storage root: `/var/lib/ground-station/raw/` (used by the storage component; live SDR capture is not yet integrated)
+- Application log: `/opt/ground-station/logs/ground-station.log`
+
+The `storage` entries in `config/station.json` are created at startup. **Some runtime modules currently use the fixed paths listed above**, so changing those values alone does not relocate the database or scheduler output.
+
+### Optional GNU Radio / gr-satellites decoder installation
+
+Installing the SatYAML files above is sufficient for the current catalog and scheduling startup. It does **not** install the GNU Radio framework or the external `gr_satellites` decoder program. Those are separate system-level components needed for real decoding through the `gr-satellites` integration. The live SDR capture and end-to-end recording/decoder chain are not yet integrated into the main application, so installing the decoder is not required for the current dry-run backend. See the [upstream installation guide](https://gr-satellites.readthedocs.io/en/latest/installation.html) before attempting that separate installation.
 
 ### Station configuration
 
@@ -268,9 +357,9 @@ The configuration includes:
   `logging`                           Log level and log directory
   -----------------------------------------------------------------------
 
-Storage paths are configurable. The current deployment uses
-`/var/lib/ground-station` for operational data and
-`/opt/ground-station/logs` for application logs.
+The `storage` entries are created at startup, but several runtime modules
+currently use fixed paths. The database, satellite cache, schedule, and
+IQ storage paths are documented in the installation section above.
 
 The observer location is used for satellite position and pass
 calculations. Keep private operational configuration separate from
@@ -1138,7 +1227,9 @@ ground-station/
 │           └── YYYY-MM-DD.json
 ├── tests/
 ├── archive.html
-├── config.example.yaml
+├── config.example.json
+├── config.example.yaml  # Legacy example; not read by the backend
+├── requirements.txt
 ├── index.html
 ├── message.html
 └── README.md
@@ -1158,10 +1249,97 @@ Backend Python kullanır. Başlıca harici kütüphaneler:
 Uygulama ayrıca zamanlama, loglama, veri işleme ve depolama için Python
 standart kütüphanelerini kullanır.
 
-Çalışma ortamı ve kurulu bağımlılıklar Raspberry Pi kurulumuyla uyumlu
-olmalıdır. Herkese açık dashboard repository'sinin eksiksiz bir Python
-dependency lockfile veya otomatik backend kurulum aracı içerdiği
-varsayılmamalıdır.
+## Backend gereksinimleri ve kurulum
+
+### Desteklenen temel ortam
+
+Backend, **64-bit Raspberry Pi OS / Debian 13 (Trixie), Python 3.13** üzerinde doğrulanmıştır. Ağ bağlantısı olan Raspberry Pi 4 veya daha yeni bir cihaz önerilir. Diğer Linux sistemleri çalışabilir; ancak tüm Python ve sistem paketi sürümleri test edilmiş değildir.
+
+Uygulamayı kurmak ve ilk kez başlatmak için public repository tek başına yeterlidir. **Yeni bir istasyon kurulumu için private repository'deki hiçbir dosyaya ihtiyaç yoktur.** Bu kurulum adımlarında private repository kullanılmaz.
+
+### Python bağımlılıkları
+
+Repository ana dizininde sabitlenmiş bağımlılıkları yükleyin:
+
+```bash
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+`requirements.txt`, Raspberry Pi kurulumunda kullanılan doğrudan Python bağımlılıklarını ve ilgili alt bağımlılıkları sabit sürümlerde tanımlar. SQLite ve backend'in kullandığı diğer modüller Python standart kütüphanesinden gelir.
+
+### Temiz kurulum
+
+Aşağıdaki komutları Raspberry Pi üzerinde çalıştırın. Komutlar `/opt/ground-station` dizininin henüz başka bir kurulum içermediğini varsayar:
+
+```bash
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip
+sudo git clone https://github.com/tayfunmuratipek/ground-station.git /opt/ground-station
+sudo chown -R "$USER":"$USER" /opt/ground-station
+cd /opt/ground-station
+python3 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Public örnek dosyadan yerel ve özel istasyon yapılandırmasını oluşturun:
+
+```bash
+mkdir -p config
+cp config.example.json config/station.json
+nano config/station.json
+```
+
+`location.latitude`, `location.longitude` ve `location.elevation_m` alanlarını yeni istasyonun gerçek koordinatları ve rakımıyla değiştirin. Bu değerler `null` değil, sayısal olmalıdır. İstasyon adını ve hostname değerini de düzenleyin. **`config/station.json` dosyasını Git'e eklemeyin ve gerçek koordinatları yayınlamayın.** Bu dosya `.gitignore` içinde hariç tutulmuştur.
+
+### Gerekli gr-satellites SatYAML katalog dosyaları
+
+Radyo kataloğu yükleyicisi, upstream `gr-satellites` projesindeki `.yml` SatYAML tanımlarına ihtiyaç duyar. Bu metadata dosyaları **bu repository'ye dahil değildir** ve ayrıca kurulmalıdır. Bu adım GNU Radio'yu veya `gr_satellites` decoder çalıştırılabilir dosyasını derleyip kurmaz; mevcut backend'in katalog ve planlama başlangıcı için yalnızca YAML tanımları ve Python `PyYAML` bağımlılığı gerekir.
+
+```bash
+sudo mkdir -p /var/lib/ground-station/satellites/gr-satellites-satyaml
+git clone --depth 1 https://github.com/daniestevez/gr-satellites.git /tmp/gr-satellites
+sudo cp /tmp/gr-satellites/python/satyaml/*.yml /var/lib/ground-station/satellites/gr-satellites-satyaml/
+sudo chown -R "$USER":"$USER" /var/lib/ground-station
+find /var/lib/ground-station/satellites/gr-satellites-satyaml -maxdepth 1 -type f -name '*.yml' | wc -l
+```
+
+Son komut sıfırdan büyük bir YAML dosya sayısı göstermelidir. Bu dizin yoksa veya içinde `.yml` dosyası bulunmuyorsa uygulama katalog güncellemesi sırasında hata verir. Upstream dokümantasyonu: [SatYAML dosyaları](https://gr-satellites.readthedocs.io/en/latest/satyaml.html).
+
+### İlk çalıştırma ve doğrulama
+
+Backend'i repository ana dizininden başlatın:
+
+```bash
+cd /opt/ground-station
+.venv/bin/python -m app.main
+```
+
+İlk başarılı çalıştırmada uygulama SQLite veritabanını ve yapılandırılmış dizinleri oluşturur; harici uydu ve radyo kataloglarını indirip önbelleğe alır, geçiş tahminleri yapar ve dinleme programını üretir. İlk katalog indirmeleri için internet bağlantısı gerekir. Başlangıç loglarını kontrol ettikten sonra foreground işlemini `Ctrl+C` ile durdurabilirsiniz.
+
+Yerleşik `unittest` framework'üyle otomatik testleri çalıştırın:
+
+```bash
+cd /opt/ground-station
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+### Yerel olarak oluşturulan dosyalar
+
+Temiz kurulum operasyonel verileri yerel olarak oluşturur; başka bir istasyondan veritabanı, önbellek, dinleme programı, log veya yedek kopyalamanız gerekmez:
+
+- SQLite veritabanı: `/var/lib/ground-station/database/groundstation.db`
+- Uydu ve radyo katalog önbelleği: `/var/lib/ground-station/satellites/`
+- Dinleme programı: `/var/lib/ground-station/archive/listening_schedule.json`
+- IQ depolama ana dizini: `/var/lib/ground-station/raw/` (depolama bileşeni tarafından kullanılır; canlı SDR kaydı henüz entegre değildir)
+- Uygulama logu: `/opt/ground-station/logs/ground-station.log`
+
+`config/station.json` içindeki `storage` alanları başlangıçta oluşturulur. **Ancak bazı runtime modülleri şu anda yukarıda listelenen sabit yolları kullanır**; yalnızca bu yapılandırma değerlerini değiştirmek veritabanını veya scheduler çıktısını başka bir konuma taşımaz.
+
+### İsteğe bağlı GNU Radio / gr-satellites decoder kurulumu
+
+Yukarıdaki SatYAML dosyalarını kurmak mevcut katalog ve planlama başlangıcı için yeterlidir. Bu işlem GNU Radio framework'ünü veya harici `gr_satellites` decoder programını kurmaz. Bunlar `gr-satellites` entegrasyonuyla gerçek decoding yapmak için gereken ayrı sistem bileşenleridir. Canlı SDR kaydı ve uçtan uca kayıt/decoder hattı henüz ana uygulamaya entegre edilmediğinden, mevcut dry-run backend için decoder kurulumu zorunlu değildir. Ayrı kuruluma başlamadan önce [upstream kurulum rehberini](https://gr-satellites.readthedocs.io/en/latest/installation.html) inceleyin.
 
 ### İstasyon yapılandırması
 
@@ -1181,9 +1359,9 @@ Yapılandırma şu bölümleri içerir:
   `sdr`        Alıcı etkinleştirme durumu, cihaz tanımı ve driver durumu
   `logging`    Log seviyesi ve log dizini
 
-Depolama yolları yapılandırılabilir. Mevcut kurulum operasyonel veriler
-için `/var/lib/ground-station`, uygulama logları için
-`/opt/ground-station/logs` kullanır.
+`storage` alanları başlangıçta dizin oluşturmak için kullanılır; ancak bazı
+runtime modülleri şu anda sabit yollar kullanır. Veritabanı, uydu önbelleği,
+dinleme programı ve IQ depolama yolları yukarıdaki kurulum bölümünde açıklanmıştır.
 
 Gözlemci konumu uydu pozisyonu ve geçiş hesaplamalarında kullanılır.
 Özel operasyonel yapılandırmayı herkese açık web verilerinden ayrı

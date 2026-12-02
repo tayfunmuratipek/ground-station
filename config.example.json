@@ -1,0 +1,31 @@
+{
+  "station": {
+    "id": "GROUND-STATION-001",
+    "name": "My Ground Station",
+    "hostname": "raspberry-pi",
+    "timezone": "UTC",
+    "version": "0.2.0"
+  },
+  "location": {
+    "latitude": 0.0,
+    "longitude": 0.0,
+    "elevation_m": 0.0
+  },
+  "storage": {
+    "base": "/var/lib/ground-station",
+    "satellites": "/var/lib/ground-station/satellites",
+    "database": "/var/lib/ground-station/database",
+    "archive": "/var/lib/ground-station/archive",
+    "raw": "/var/lib/ground-station/raw",
+    "logs": "/opt/ground-station/logs"
+  },
+  "sdr": {
+    "enabled": false,
+    "device": "RTL-SDR Blog V4L",
+    "driver": "pending_hardware"
+  },
+  "logging": {
+    "level": "INFO",
+    "directory": "/opt/ground-station/logs"
+  }
+}
