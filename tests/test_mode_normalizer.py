@@ -199,6 +199,20 @@ class TestModeNormalizer(unittest.TestCase):
             ["4k8", "UNRECOGNIZED-MODE"],
         )
 
+    def test_identifies_recognized_labels_in_mixed_modes(self):
+        result = normalize_modes([
+            "GMSK",
+            "AX.25",
+            "SSTV",
+            "9k6",
+            "UNRECOGNIZED-MODE",
+        ])
+
+        self.assertEqual(
+            result["recognized_labels"],
+            ["GMSK", "AX.25", "SSTV"],
+        )
+
     def test_handles_empty_mode_list(self):
         result = normalize_modes([])
 

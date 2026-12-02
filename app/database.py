@@ -1,21 +1,31 @@
 import hashlib
 import json
 import sqlite3
-
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-
 
 DATABASE_PATH = Path(
     "/var/lib/ground-station/database/groundstation.db"
 )
 
 
+@contextmanager
 def get_connection():
-    connection = sqlite3.connect(DATABASE_PATH)
+    connection = sqlite3.connect(
+        DATABASE_PATH,
+        timeout=30,
+    )
     connection.row_factory = sqlite3.Row
-    return connection
 
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 def _task_key(task):
     identity = [
@@ -49,6 +59,132 @@ def _normalize_timestamp(value):
 
     return parsed.astimezone(timezone.utc).isoformat()
 
+def _migrate_capture_sessions_expired(connection):
+    table = connection.execute("""
+        SELECT sql
+        FROM sqlite_master
+        WHERE type = 'table'
+          AND name = 'capture_sessions'
+    """).fetchone()
+
+    if table is None:
+        return
+
+    if "'expired'" in (table["sql"] or ""):
+        return
+
+    connection.execute("""
+        CREATE TABLE capture_sessions_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_key TEXT NOT NULL UNIQUE,
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (
+                    status IN (
+                        'planned',
+                        'waiting',
+                        'capturing',
+                        'completed',
+                        'failed',
+                        'cancelled',
+                        'expired'
+                    )
+                ),
+            started_at TEXT,
+            ended_at TEXT,
+            planned_start_at TEXT NOT NULL,
+            planned_end_at TEXT NOT NULL,
+            center_frequency_hz REAL NOT NULL,
+            low_hz REAL NOT NULL,
+            high_hz REAL NOT NULL,
+            bandwidth_hz INTEGER NOT NULL,
+            sample_rate_hz INTEGER,
+            device_name TEXT,
+            gain_db REAL,
+            iq_file_path TEXT,
+            file_size_bytes INTEGER,
+            task_count INTEGER NOT NULL DEFAULT 0,
+            satellite_count INTEGER NOT NULL DEFAULT 0,
+            error_message TEXT,
+            metadata TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            max_attempts INTEGER NOT NULL DEFAULT 3,
+            next_retry_at TEXT,
+            CHECK (planned_end_at > planned_start_at),
+            CHECK (high_hz >= low_hz),
+            CHECK (bandwidth_hz > 0)
+        )
+    """)
+
+    columns = [
+        row["name"]
+        for row in connection.execute(
+            "PRAGMA table_info(capture_sessions)"
+        ).fetchall()
+    ]
+
+    required_columns = {
+        "id",
+        "session_key",
+        "status",
+        "started_at",
+        "ended_at",
+        "planned_start_at",
+        "planned_end_at",
+        "center_frequency_hz",
+        "low_hz",
+        "high_hz",
+        "bandwidth_hz",
+        "sample_rate_hz",
+        "device_name",
+        "gain_db",
+        "iq_file_path",
+        "file_size_bytes",
+        "task_count",
+        "satellite_count",
+        "error_message",
+        "metadata",
+        "created_at",
+        "updated_at",
+        "attempts",
+        "max_attempts",
+        "next_retry_at",
+    }
+
+    missing = required_columns - set(columns)
+    if missing:
+        raise RuntimeError(
+            "Cannot migrate capture_sessions; missing columns: "
+            + ", ".join(sorted(missing))
+        )
+
+    column_sql = ", ".join(f'"{name}"' for name in columns)
+
+    connection.execute(
+        f"""
+        INSERT INTO capture_sessions_new ({column_sql})
+        SELECT {column_sql}
+        FROM capture_sessions
+        """
+    )
+
+    connection.execute("DROP TABLE capture_sessions")
+
+    connection.execute("""
+        ALTER TABLE capture_sessions_new
+        RENAME TO capture_sessions
+    """)
+
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_capture_sessions_status
+        ON capture_sessions(status, planned_start_at)
+    """)
+
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_capture_sessions_started
+        ON capture_sessions(started_at)
+    """)
 
 def initialize_database():
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -403,7 +539,7 @@ def initialize_database():
         for column_name, migration_sql in migrations.items():
             if column_name not in capture_session_columns:
                 connection.execute(migration_sql)
-
+        _migrate_capture_sessions_expired(connection)
         message_columns = {
             row["name"]
             for row in connection.execute(
@@ -909,12 +1045,23 @@ def create_capture_segment(
     if not session_key:
         raise ValueError("Capture session key is required")
 
-    if int(segment_index) < 1:
+    if segment_index is not None and int(segment_index) < 1:
         raise ValueError("Segment index must be greater than zero")
 
     metadata_json = json.dumps(metadata or {})
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        if segment_index is None:
+            row = connection.execute("""
+                SELECT COALESCE(MAX(segment_index), 0) + 1
+                FROM capture_segments
+                WHERE capture_session_key = ?
+            """, (str(session_key),)).fetchone()
+
+            segment_index = row[0]
+
         cursor = connection.execute("""
             INSERT INTO capture_segments (
                 capture_session_key,
@@ -926,7 +1073,17 @@ def create_capture_segment(
                 gain_db,
                 metadata
             )
-            VALUES (?, ?, 'planned', ?, ?, ?, ?, ?)
+            SELECT ?, ?, 'planned', ?, ?, ?, ?, ?
+            WHERE EXISTS (
+                SELECT 1
+                FROM capture_sessions
+                WHERE session_key = ?
+                  AND status IN (
+                      'planned',
+                      'waiting',
+                      'capturing'
+                  )
+            )
         """, (
             str(session_key),
             int(segment_index),
@@ -935,11 +1092,16 @@ def create_capture_segment(
             device_name,
             gain_db,
             metadata_json,
+            str(session_key),
         ))
 
-        connection.commit()
-        return cursor.lastrowid
+        if cursor.rowcount != 1:
+            raise ValueError(
+                "Capture session does not exist or "
+                "is not accepting new segments"
+            )
 
+        return cursor.lastrowid
 
 def get_capture_segment(segment_id):
     with get_connection() as connection:
@@ -1037,7 +1199,7 @@ def update_capture_segment_status(
             if ended_at is None:
                 ended_at = now
 
-        connection.execute("""
+        cursor = connection.execute("""
             UPDATE capture_segments
             SET
                 status = ?,
@@ -1054,6 +1216,7 @@ def update_capture_segment_status(
                 error_message = ?,
                 updated_at = ?
             WHERE id = ?
+              AND status = ?
         """, (
             status,
             started_at,
@@ -1067,10 +1230,10 @@ def update_capture_segment_status(
             error,
             now,
             int(segment_id),
+            current_status,
         ))
 
-        connection.commit()
-        return True
+        return cursor.rowcount == 1
 
 def update_capture_session_status(
     session_key,
@@ -1089,20 +1252,25 @@ def update_capture_session_status(
         "completed",
         "failed",
         "cancelled",
+        "expired",
     }
 
     if status not in allowed_statuses:
         raise ValueError(f"Invalid capture session status: {status}")
 
     transitions = {
-        "planned": {"waiting", "capturing", "failed", "cancelled"},
-        "waiting": {"capturing", "failed", "cancelled"},
+        "planned": {
+            "waiting", "capturing", "failed", "cancelled", "expired"
+        },
+        "waiting": {
+            "capturing", "failed", "cancelled", "expired"
+        },
         "capturing": {"completed", "failed"},
         "completed": set(),
         "failed": set(),
         "cancelled": set(),
+        "expired": set(),
     }
-
     with get_connection() as connection:
         row = connection.execute("""
             SELECT status
@@ -1139,7 +1307,9 @@ def update_capture_session_status(
                     ELSE started_at
                 END,
                 ended_at = CASE
-                    WHEN ? IN ('completed', 'failed', 'cancelled')
+                    WHEN ? IN (
+                        'completed', 'failed', 'cancelled', 'expired'
+                    )
                     THEN ?
                     ELSE ended_at
                 END,

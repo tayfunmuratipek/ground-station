@@ -168,6 +168,7 @@ class CaptureExecutor:
                 "already_capturing",
                 "This session is already marked as capturing.",
             ),
+            "expired": ("expired", "This session has already expired."),
         }
 
         if database_status in terminal_statuses:
@@ -194,10 +195,13 @@ class CaptureExecutor:
             return result
 
         if now >= end_at:
+            if database_status in {"planned", "waiting"}:
+                update_capture_session_status(session_key, "expired")
+                database_status = "expired"
+                result["database_status"] = database_status
+
             result["status"] = "expired"
-            result["message"] = (
-                "Listening session has already ended."
-            )
+            result["message"] = "Listening session has already ended."
             return result
 
         result["status"] = "ready"

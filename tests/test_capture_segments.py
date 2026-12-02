@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-
+from concurrent.futures import ThreadPoolExecutor
 from app import database
 
 
@@ -132,6 +132,30 @@ class CaptureSegmentDatabaseTests(unittest.TestCase):
             [first_id, second_id],
         )
 
+    def test_create_capture_segment_allocates_next_index(self):
+        session_key = self._create_test_session()
+
+        first_id = database.create_capture_segment(
+            session_key,
+            segment_index=1,
+        )
+        second_id = database.create_capture_segment(
+            session_key,
+            segment_index=2,
+        )
+        third_id = database.create_capture_segment(
+            session_key,
+            segment_index=None,
+        )
+
+        first = database.get_capture_segment(first_id)
+        second = database.get_capture_segment(second_id)
+        third = database.get_capture_segment(third_id)
+
+        self.assertEqual(first["segment_index"], 1)
+        self.assertEqual(second["segment_index"], 2)
+        self.assertEqual(third["segment_index"], 3)
+
     def test_get_capture_segment_returns_none_for_unknown_id(self):
         segment = database.get_capture_segment(999999)
 
@@ -197,6 +221,29 @@ class CaptureSegmentDatabaseTests(unittest.TestCase):
                 segment_id,
                 "unknown",
             )
+    def test_concurrent_segment_creation_allocates_unique_indexes(self):
+        session_key = self._create_test_session()
+
+        def create_segment(_):
+            return database.create_capture_segment(
+                session_key,
+                segment_index=None,
+            )
+
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            segment_ids = list(executor.map(create_segment, range(8)))
+
+        segments = [
+            database.get_capture_segment(segment_id)
+            for segment_id in segment_ids
+        ]
+
+        indexes = sorted(
+            segment["segment_index"]
+            for segment in segments
+        )
+
+        self.assertEqual(indexes, list(range(1, 9)))
 
 if __name__ == "__main__":
     unittest.main()
