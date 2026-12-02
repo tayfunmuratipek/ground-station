@@ -1,4 +1,7 @@
 # Ground Station
+[🇹🇷 Türkçe dokümantasyon için tıklayın](#türkçe-dokümantasyon)
+
+A multi-satellite ground station project designed to track satellite passes, maintain radio-frequency information, plan listening opportunities...
 
 A multi-satellite ground station project designed to track satellite
 passes, maintain radio-frequency information, plan listening
@@ -916,7 +919,8 @@ operational satellite receiver.
 
 ------------------------------------------------------------------------
 
-# Ground Station --- Türkçe Dokümantasyon
+# Ground Station 
+## Türkçe Dokümantasyon
 
 Çoklu uydu takibi, uydu geçişlerinin hesaplanması, radyo frekans
 bilgilerinin yönetilmesi, dinleme fırsatlarının planlanması ve herkese
