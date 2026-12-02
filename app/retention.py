@@ -292,7 +292,10 @@ def run_retention_report(now=None, delete=False):
                 """,
                 (capture_cutoff,),
             )
-            deleted["capture_segments"] = cursor.rowcount
+
+            deleted["capture_segments"] = connection.execute(
+                "SELECT changes()"
+            ).fetchone()[0]
 
             # Delete eligible sessions after their segments.
             cursor = connection.execute(
@@ -305,7 +308,10 @@ def run_retention_report(now=None, delete=False):
                 """,
                 (capture_cutoff,),
             )
-            deleted["capture_sessions"] = cursor.rowcount
+
+            deleted["capture_sessions"] = connection.execute(
+                "SELECT changes()"
+            ).fetchone()[0]
 
             report["deleted"] = deleted
 
