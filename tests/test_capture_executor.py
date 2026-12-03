@@ -126,7 +126,7 @@ class TestCaptureExecutor(unittest.TestCase):
                     )
                 )
 
-                self.assertEqual(result["status"], "ready")
+                self.assertEqual(result["status"], "capturing")
                 self.assertTrue(result["database_created"])
 
                 stored = database.get_capture_session(
@@ -299,7 +299,7 @@ class TestCaptureExecutor(unittest.TestCase):
                     )
                 )
 
-                self.assertEqual(result["status"], "ready")
+                self.assertEqual(result["status"], "capturing")
 
                 with database.get_connection() as connection:
                     row = connection.execute("""

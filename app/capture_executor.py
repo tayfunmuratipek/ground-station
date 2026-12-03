@@ -1,7 +1,8 @@
 import hashlib
 import json
-from datetime import datetime, timezone
 
+from datetime import datetime, timezone
+from app.capture_pipeline import CapturePipeline
 from app.database import (
     create_capture_session,
     get_capture_session,
@@ -10,6 +11,8 @@ from app.database import (
 )
 
 from app.runtime_planner import RuntimePlanner
+from app.capture_segment_planner import CaptureSegmentPlanner
+from app.capture_segment_manager import CaptureSegmentManager
 
 
 class CaptureExecutor:
@@ -17,16 +20,30 @@ class CaptureExecutor:
     Coordinates listening sessions.
 
     Current implementation is dry-run only.
-    It records planned sessions in the database but does not
-    communicate with an SDR or modify listening task statuses.
+    It persists capture sessions and their planned IQ segments.
+
+    It does not communicate with SDR hardware, generate IQ data,
+    or modify listening task statuses.
     """
 
     def __init__(
         self,
         planner=None,
+        segment_planner=None,
+        segment_manager=None,
         dry_run=True,
+        pipeline=None,
     ):
         self.planner = planner or RuntimePlanner()
+        self.segment_planner = (
+            segment_planner or CaptureSegmentPlanner()
+        )
+        self.segment_manager = (
+            segment_manager or CaptureSegmentManager()
+        )
+        self.pipeline = pipeline or CapturePipeline(
+            segment_manager=self.segment_manager,
+        )
         self.dry_run = bool(dry_run)
 
         if not self.dry_run:
@@ -86,6 +103,90 @@ class CaptureExecutor:
             serialized.encode("utf-8")
         ).hexdigest()
 
+    def _ensure_segment_plan(self, session_key, session):
+        """
+        Persist the planned segments for a capture session.
+
+        Existing segments are validated and preserved.
+        Missing trailing segments are created.
+        No IQ recording is performed here.
+        """
+
+        plan = self.segment_planner.plan_segments(session)
+
+        planned_segments = plan["segments"]
+        existing_segments = self.segment_manager.get_segments(
+            session_key
+        )
+
+        if len(existing_segments) > len(planned_segments):
+            raise RuntimeError(
+                "Stored segment count exceeds the current plan."
+            )
+
+        for index, existing in enumerate(existing_segments):
+            expected = planned_segments[index]
+            metadata = existing.get("metadata") or {}
+
+            if (
+                metadata.get("planned_start_at")
+                != expected["start_at"]
+                or metadata.get("planned_end_at")
+                != expected["end_at"]
+            ):
+                raise RuntimeError(
+                    "Existing segment metadata does not match "
+                    f"the current plan at index {index + 1}."
+                )
+
+        created_segments = []
+
+        for segment in planned_segments[len(existing_segments):]:
+            metadata = {
+                "segment_index": segment["segment_index"],
+                "planned_start_at": segment["start_at"],
+                "planned_end_at": segment["end_at"],
+                "duration_seconds": segment["duration_seconds"],
+                "low_hz": segment["low_hz"],
+                "high_hz": segment["high_hz"],
+                "bandwidth_hz": segment["bandwidth_hz"],
+                "tasks": segment["tasks"],
+                "transmitters": segment["transmitters"],
+                "capture_mode": "dry_run",
+            }
+
+            created = self.segment_manager.create_next_segment(
+                session_key=session_key,
+                center_frequency_hz=(
+                    segment["center_frequency_hz"]
+                ),
+                metadata=metadata,
+                segment_index=segment["segment_index"],
+            )
+
+            if created is None:
+                raise RuntimeError(
+                    "Unable to create planned capture segment."
+                )
+
+            created_segments.append(created)
+
+        stored_segments = self.segment_manager.get_segments(
+            session_key
+        )
+
+        if len(stored_segments) != len(planned_segments):
+            raise RuntimeError(
+                "Stored segment count does not match the plan."
+            )
+
+        return {
+            "segment_count": len(planned_segments),
+            "created_count": len(created_segments),
+            "segments": stored_segments,
+            "plan": plan,
+        }
+
     def execute_once(self, now=None):
         if now is None:
             now = datetime.now(timezone.utc)
@@ -103,13 +204,18 @@ class CaptureExecutor:
             "session": None,
             "session_key": None,
             "database_created": False,
+            "segment_plan_created": False,
+            "segment_count": 0,
+            "segments_created": 0,
         }
 
         session = plan.get("session")
 
         if session is None:
             result["status"] = "idle"
-            result["message"] = "No suitable listening session."
+            result["message"] = (
+                "No suitable listening session."
+            )
             return result
 
         start_at = self._parse_time(session["start_at"])
@@ -119,7 +225,9 @@ class CaptureExecutor:
 
         if end_at <= start_at:
             result["status"] = "invalid"
-            result["message"] = "Invalid listening session time range."
+            result["message"] = (
+                "Invalid listening session time range."
+            )
             return result
 
         session_key = self._create_session_key(session)
@@ -134,12 +242,12 @@ class CaptureExecutor:
 
         if database_session is None:
             raise RuntimeError(
-                "Capture session could not be retrieved after creation."
+                "Capture session could not be retrieved "
+                "after creation."
             )
 
         database_status = database_session["status"]
         result["database_status"] = database_status
-
         result["retry_claimed"] = False
 
         if database_status == "failed":
@@ -148,6 +256,7 @@ class CaptureExecutor:
                     session_key
                 )
                 database_status = database_session["status"]
+
                 result["database_status"] = database_status
                 result["retry_claimed"] = True
 
@@ -158,15 +267,12 @@ class CaptureExecutor:
             ),
             "failed": (
                 "failed",
-                "This session previously failed. Manual retry is required.",
+                "This session previously failed. "
+                "Manual retry is required.",
             ),
             "cancelled": (
                 "cancelled",
                 "This session has been cancelled.",
-            ),
-            "capturing": (
-                "already_capturing",
-                "This session is already marked as capturing.",
             ),
             "expired": (
                 "expired",
@@ -179,6 +285,54 @@ class CaptureExecutor:
                 terminal_statuses[database_status]
             )
             return result
+
+        if now >= end_at:
+            for segment in self.segment_manager.get_segments(
+                session_key
+            ):
+                if segment.get("status") == "planned":
+                    self.segment_manager.cancel_segment(
+                        segment["id"],
+                        error="Capture session time window ended.",
+                        ended_at=now.isoformat(),
+                    )
+
+            final_status = (
+                "failed"
+                if database_status == "capturing"
+                else "expired"
+            )
+
+            final_error = (
+                "Capture session ended before all segments completed."
+                if final_status == "failed"
+                else "Capture session time window expired before capture started."
+            )
+
+            update_capture_session_status(
+                session_key,
+                final_status,
+                error=final_error,
+            )
+
+            result["status"] = final_status
+            result["database_status"] = final_status
+            result["message"] = final_error
+            return result
+
+        segment_result = self._ensure_segment_plan(
+            session_key,
+            session,
+        )
+
+        result["segment_plan_created"] = True
+        result["segment_count"] = (
+            segment_result["segment_count"]
+        )
+        result["segments_created"] = (
+            segment_result["created_count"]
+        )
+        result["segments"] = segment_result["segments"]
 
         if now < start_at:
             if database_status == "planned":
@@ -193,30 +347,102 @@ class CaptureExecutor:
                 2,
             )
             result["message"] = (
-                "Listening session is scheduled for the future."
+                "Listening session and capture segments "
+                "are scheduled for the future."
             )
             return result
 
-        if now >= end_at:
+        if database_status in {"planned", "waiting"}:
             update_capture_session_status(
                 session_key,
-                "expired",
+                "capturing",
             )
-            result["status"] = "expired"
-            result["database_status"] = "expired"
+
+        result["database_status"] = "capturing"
+
+        try:
+            pipeline_result = self.pipeline.process_due_segments(
+                session_key=session_key,
+                now=now,
+            )
+        except Exception as exc:
+            update_capture_session_status(
+                session_key,
+                "failed",
+                error=str(exc),
+            )
+
+            result["status"] = "failed"
+            result["database_status"] = "failed"
+            result["error"] = str(exc)
             result["message"] = (
-                "Listening session has already ended."
+                "Capture pipeline failed."
             )
             return result
 
-        result["status"] = "ready"
+        segments = self.segment_manager.get_segments(
+            session_key
+        )
+
+        failed_segments = [
+            segment
+            for segment in segments
+            if segment.get("status") == "failed"
+        ]
+
+        if failed_segments:
+            error_message = (
+                "One or more capture segments failed."
+            )
+
+            update_capture_session_status(
+                session_key,
+                "failed",
+                error=error_message,
+            )
+
+            result["status"] = "failed"
+            result["database_status"] = "failed"
+            result["failed_segments"] = len(failed_segments)
+            result["message"] = error_message
+            return result
+
+        completed_count = sum(
+            1
+            for segment in segments
+            if segment.get("status") == "completed"
+        )
+
+        pending_count = sum(
+            1
+            for segment in segments
+            if segment.get("status") == "planned"
+        )
+
+        if segments and completed_count == len(segments):
+            update_capture_session_status(
+                session_key,
+                "completed",
+            )
+
+            result["status"] = "completed"
+            result["database_status"] = "completed"
+            result["message"] = (
+                "All capture segments have been completed."
+            )
+        else:
+            result["status"] = "capturing"
+            result["database_status"] = "capturing"
+            result["message"] = (
+                "Capture session is active."
+            )
+
+        result["pipeline"] = pipeline_result
+        result["segments_completed"] = completed_count
+        result["segments_pending"] = pending_count
         result["remaining_seconds"] = round(
             (end_at - now).total_seconds(),
             2,
-        )
-        result["message"] = (
-            "Session is currently eligible for capture. "
-            "SDR hardware is not connected."
         )
 
         return result
