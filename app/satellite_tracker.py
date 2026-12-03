@@ -9,6 +9,7 @@ from pathlib import Path
 import requests
 from skyfield.api import EarthSatellite, load, wgs84
 from app.database import save_satellite_passes
+from app.doppler import calculate_doppler_from_state
 from app.radio_catalog import RadioCatalog
 
 logger = logging.getLogger(__name__)
@@ -463,6 +464,57 @@ class SatelliteTracker:
             reverse=True,
         )
         return positions
+
+    def get_doppler(
+        self,
+        norad_id,
+        transmit_frequency_hz,
+        at_time=None,
+    ):
+        """
+        Calculate satellite Doppler correction for a ground station.
+
+        Returns Doppler shift, observed frequency and radial velocity.
+        """
+        if not self.satellites:
+            raise RuntimeError("No satellites loaded. Run update() first.")
+
+        satellite = self.satellites.get(norad_id)
+
+        if satellite is None:
+            raise KeyError(f"Satellite not found: {norad_id}")
+
+        if at_time is None:
+            at_time = datetime.now(timezone.utc)
+
+        if at_time.tzinfo is None:
+            at_time = at_time.replace(tzinfo=timezone.utc)
+
+        skyfield_time = self.timescale.from_datetime(at_time)
+
+        topocentric = (satellite - self.observer).at(skyfield_time)
+
+        position_m = tuple(
+            component * 1000.0
+            for component in topocentric.position.km
+        )
+
+        velocity_m_s = tuple(
+            component * 1000.0
+            for component in topocentric.velocity.km_per_s
+        )
+
+        result = calculate_doppler_from_state(
+            position_m,
+            velocity_m_s,
+            transmit_frequency_hz,
+        )
+
+        result["norad_id"] = norad_id
+        result["satellite_name"] = satellite.name
+        result["timestamp"] = at_time.isoformat()
+
+        return result
 
     def find_passes(
         self,

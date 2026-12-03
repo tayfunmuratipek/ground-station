@@ -311,6 +311,7 @@ class RadioCatalog:
             low_hz,
             high_hz,
             source,
+            frequency_type,
             mode=None,
             status=None,
             description=None,
@@ -319,7 +320,6 @@ class RadioCatalog:
             framing=None,
             transmitter_name=None,
         ):
-
             known_ids.add(norad_id)
             downlink_ids.add(norad_id)
 
@@ -334,6 +334,7 @@ class RadioCatalog:
             ).append({
                 "low_hz": int(low_hz),
                 "high_hz": int(high_hz),
+                "frequency_type": frequency_type,
                 "source": source,
                 "mode": mode,
                 "status": status,
@@ -343,6 +344,7 @@ class RadioCatalog:
                 "framing": framing,
                 "transmitter_name": transmitter_name,
             })
+
             if self._is_in_band(low_hz, high_hz):
                 in_band_ids.add(norad_id)
 
@@ -367,11 +369,14 @@ class RadioCatalog:
             if low is None and high is None:
                 continue
 
-            if low is None:
-                low = high
-
-            if high is None:
-                high = low
+            if low is None or high is None:
+                frequency_type = "incomplete"
+                if low is None:
+                    low = high
+                else:
+                    high = low
+            else:
+                frequency_type = "range"
 
             if low > high:
                 low, high = high, low
@@ -384,6 +389,7 @@ class RadioCatalog:
                 mode=record.get("mode"),
                 status=record.get("status"),
                 description=record.get("description"),
+                frequency_type=frequency_type,
             )
 
         # AMSAT frequencies are expressed in MHz.
@@ -412,6 +418,7 @@ class RadioCatalog:
                     low_hz=frequency_hz,
                     high_hz=frequency_hz,
                     source="amsat",
+                    frequency_type="exact",
                     mode=record.get("mode"),
                     status=record.get("status"),
                     description=record.get("name"),
@@ -444,6 +451,7 @@ class RadioCatalog:
                 low_hz=record["frequency_hz"],
                 high_hz=record["frequency_hz"],
                 source="gr_satellites",
+                frequency_type="exact",
                 mode=mode,
                 status="definition",
                 description="%s: %s" % (

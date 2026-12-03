@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 
 from app.database import initialize_database
 from app.satellite_tracker import SatelliteTracker
+from app.frequency_tracker import FrequencyTracker
+from app.runtime_planner import RuntimePlanner
 from app.listening_scheduler import ListeningScheduler
 from app.capture_executor import CaptureExecutor
 from app.retention import run_retention_report
@@ -112,8 +114,14 @@ def start_ground_station():
 
     tracker = SatelliteTracker(config_path=str(CONFIG_PATH))
     scheduler = ListeningScheduler()
-    executor = CaptureExecutor(dry_run=True)
 
+    frequency_tracker = FrequencyTracker(tracker)
+    planner = RuntimePlanner(frequency_tracker=frequency_tracker)
+
+    executor = CaptureExecutor(
+        planner=planner,
+        dry_run=True,
+    )
     logging.info("Ground Station components initialized")
     logging.info("Operating mode: DRY RUN")
 

@@ -10,10 +10,12 @@ class RuntimePlanner:
         bandwidth_hz=2_000_000,
         lookahead_seconds=600,
         task_limit=500,
+        frequency_tracker=None,
     ):
         self.bandwidth_hz = int(bandwidth_hz)
         self.lookahead_seconds = int(lookahead_seconds)
         self.task_limit = int(task_limit)
+        self.frequency_tracker = frequency_tracker
 
         self.selector = RFWindowSelector(
             bandwidth_hz=self.bandwidth_hz,
@@ -26,6 +28,8 @@ class RuntimePlanner:
 
         if now.tzinfo is None:
             now = now.replace(tzinfo=timezone.utc)
+
+        now = now.astimezone(timezone.utc)
 
         horizon = now.timestamp() + self.lookahead_seconds
 
@@ -81,6 +85,14 @@ class RuntimePlanner:
                 "session": None,
             }
 
+        selected_tasks = selection["tasks"]
+
+        if self.frequency_tracker is not None:
+            selected_tasks = self.frequency_tracker.track_tasks(
+                selected_tasks,
+                at_time=now,
+            )
+
         return {
             "status": "planned",
             "generated_at": now.isoformat(),
@@ -103,15 +115,21 @@ class RuntimePlanner:
                 "score": selection["score"],
                 "tasks": [
                     {
+                        "task_key": task["task_key"],
                         "satellite_name": task["satellite_name"],
                         "norad_id": task["norad_id"],
                         "frequency_hz": task["center_frequency_hz"],
+                        "low_hz": task["low_hz"],
+                        "high_hz": task["high_hz"],
                         "rise_at": task["rise_at"],
                         "set_at": task["set_at"],
                         "modes": task["modes"],
-                        "transmitters": task.get("transmitters", []),
+                        "transmitters": task.get(
+                            "transmitters",
+                            [],
+                        ),
                     }
-                    for task in selection["tasks"]
+                    for task in selected_tasks
                 ],
             },
         }

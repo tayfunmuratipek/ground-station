@@ -1,0 +1,176 @@
+"""
+Per-transmitter Doppler frequency tracking.
+
+Only transmitters with an explicitly known exact carrier frequency
+are eligible for Doppler correction. Frequency ranges and incomplete
+records are preserved without inferring a nominal carrier.
+"""
+
+from datetime import datetime, timezone
+
+
+class FrequencyTracker:
+    def __init__(self, satellite_tracker):
+        if satellite_tracker is None:
+            raise ValueError("satellite_tracker is required.")
+
+        self.satellite_tracker = satellite_tracker
+
+    @staticmethod
+    def _normalize_time(at_time):
+        if at_time is None:
+            return datetime.now(timezone.utc)
+
+        if at_time.tzinfo is None:
+            return at_time.replace(tzinfo=timezone.utc)
+
+        return at_time.astimezone(timezone.utc)
+
+    def track_transmitters(
+        self,
+        norad_id,
+        transmitters,
+        at_time=None,
+        calculation_cache=None,
+    ):
+        """
+        Apply Doppler tracking to eligible transmitters.
+
+        Returns new dictionaries without modifying the input records.
+        """
+        results = []
+        at_time = self._normalize_time(at_time)
+
+        if calculation_cache is None:
+            calculation_cache = {}
+
+        for transmitter in transmitters or []:
+            tracked = dict(transmitter)
+
+            frequency_type = (
+                tracked.get("frequency_type") or "range"
+            ).lower()
+
+            if frequency_type != "exact":
+                tracked.update({
+                    "nominal_frequency_hz": None,
+                    "doppler_shift_hz": None,
+                    "observed_frequency_hz": None,
+                    "correction_frequency_hz": None,
+                    "radial_velocity_m_s": None,
+                    "doppler_timestamp": None,
+                    "tracking_status": "not_trackable",
+                    "tracking_reason": (
+                        "Frequency record is not an exact carrier."
+                    ),
+                })
+                results.append(tracked)
+                continue
+
+            try:
+                nominal_frequency_hz = float(
+                    tracked["low_hz"]
+                )
+
+                if nominal_frequency_hz <= 0:
+                    raise ValueError(
+                        "Nominal frequency must be positive."
+                    )
+
+                cache_key = (
+                    int(norad_id),
+                    nominal_frequency_hz,
+                    at_time.isoformat(),
+                )
+
+                if cache_key not in calculation_cache:
+                    calculation_cache[cache_key] = (
+                        self.satellite_tracker.get_doppler(
+                            norad_id=norad_id,
+                            transmit_frequency_hz=(
+                                nominal_frequency_hz
+                            ),
+                            at_time=at_time,
+                        )
+                    )
+
+                doppler_result = calculation_cache[cache_key]
+
+                tracked.update({
+                    "nominal_frequency_hz": (
+                        nominal_frequency_hz
+                    ),
+                    "doppler_shift_hz": (
+                        doppler_result["doppler_shift_hz"]
+                    ),
+                    "observed_frequency_hz": (
+                        doppler_result["observed_frequency_hz"]
+                    ),
+                    "correction_frequency_hz": (
+                        doppler_result["correction_frequency_hz"]
+                    ),
+                    "radial_velocity_m_s": (
+                        doppler_result["radial_velocity_m_s"]
+                    ),
+                    "doppler_timestamp": (
+                        doppler_result["timestamp"]
+                    ),
+                    "tracking_status": "tracked",
+                    "tracking_reason": None,
+                })
+
+            except (KeyError, TypeError, ValueError, RuntimeError) as error:
+                tracked.update({
+                    "nominal_frequency_hz": tracked.get("low_hz"),
+                    "doppler_shift_hz": None,
+                    "observed_frequency_hz": None,
+                    "correction_frequency_hz": None,
+                    "radial_velocity_m_s": None,
+                    "doppler_timestamp": None,
+                    "tracking_status": "error",
+                    "tracking_reason": str(error),
+                })
+
+            except Exception as error:
+                tracked.update({
+                    "nominal_frequency_hz": tracked.get("low_hz"),
+                    "doppler_shift_hz": None,
+                    "observed_frequency_hz": None,
+                    "correction_frequency_hz": None,
+                    "radial_velocity_m_s": None,
+                    "doppler_timestamp": None,
+                    "tracking_status": "error",
+                    "tracking_reason": (
+                        f"Unexpected Doppler error: {error}"
+                    ),
+                })
+
+            results.append(tracked)
+
+        return results
+
+    def track_tasks(self, tasks, at_time=None):
+        """
+        Apply transmitter tracking to a list of listening tasks.
+
+        Doppler calculations are shared across all tasks in this plan.
+        """
+        at_time = self._normalize_time(at_time)
+        calculation_cache = {}
+        tracked_tasks = []
+
+        for task in tasks:
+            tracked_task = dict(task)
+
+            tracked_task["transmitters"] = (
+                self.track_transmitters(
+                    norad_id=task["norad_id"],
+                    transmitters=task.get("transmitters", []),
+                    at_time=at_time,
+                    calculation_cache=calculation_cache,
+                )
+            )
+
+            tracked_tasks.append(tracked_task)
+
+        return tracked_tasks

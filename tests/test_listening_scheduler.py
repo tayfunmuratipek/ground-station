@@ -35,6 +35,7 @@ class ListeningSchedulerTransmitterTests(unittest.TestCase):
                 source TEXT NOT NULL,
                 mode TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT '',
+                frequency_type TEXT NOT NULL DEFAULT 'range',
                 modulation TEXT,
                 baudrate INTEGER,
                 framing TEXT,
@@ -149,11 +150,25 @@ class ListeningSchedulerTransmitterTests(unittest.TestCase):
                 {
                     "source": "gr_satellites",
                     "description": "Telemetry",
+                    "low_hz": 145800000,
+                    "high_hz": 145800000,
+                    "frequency_type": "range",
                     "modulation": "GMSK",
                     "baudrate": 9600,
                     "framing": "AX.25",
                     "transmitter_name": "Telemetry",
-                }
+                },
+                {
+                    "source": "satnogs",
+                    "description": "Unstructured frequency record",
+                    "low_hz": 145800000,
+                    "high_hz": 145800000,
+                    "frequency_type": "range",
+                    "modulation": None,
+                    "baudrate": None,
+                    "framing": None,
+                    "transmitter_name": None,
+                },
             ],
         )
 
@@ -208,7 +223,7 @@ class ListeningSchedulerTransmitterTests(unittest.TestCase):
         schedule = self.scheduler._load_tasks(now)
 
         self.assertEqual(len(schedule), 1)
-        self.assertEqual(len(schedule[0]["transmitters"]), 1)
+        self.assertEqual(len(schedule[0]["transmitters"]), 2)
 
     def test_duplicate_passes_are_merged_and_frequencies_preserved(self):
         connection = sqlite3.connect(self.database_path)

@@ -227,5 +227,90 @@ class TestCaptureExecutor(unittest.TestCase):
         self.assertFalse(result["database_created"])
         self.assertIsNone(result["session_key"])
 
+    def test_dry_run_does_not_activate_listening_tasks(self):
+        import tempfile
+        from pathlib import Path
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        from app import database
+
+        task_key = "dry-run-active-protection"
+
+        session = self.make_session([])
+        session["tasks"][0]["task_key"] = task_key
+        session.update({
+            "bandwidth_hz": 2_000_000,
+            "task_count": 1,
+            "satellite_count": 1,
+            "score": 100,
+        })
+
+        class FakePlanner:
+            def build_plan(self, now=None):
+                return {
+                    "status": "planned",
+                    "candidate_count": 1,
+                    "session": session,
+                }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "capture_test.db"
+
+            with patch.object(
+                database,
+                "DATABASE_PATH",
+                database_path,
+            ):
+                database.initialize_database()
+
+                with database.get_connection() as connection:
+                    connection.execute("""
+                        INSERT INTO listening_tasks (
+                            task_key,
+                            norad_id,
+                            satellite_name,
+                            rise_at,
+                            set_at,
+                            low_hz,
+                            high_hz,
+                            center_frequency_hz
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (
+                        task_key,
+                        10001,
+                        "Test Satellite",
+                        "2026-12-01T12:00:00+00:00",
+                        "2026-12-01T12:10:00+00:00",
+                        145800000,
+                        145800000,
+                        145800000,
+                    ))
+
+                executor = CaptureExecutor(
+                    planner=FakePlanner(),
+                    dry_run=True,
+                )
+
+                result = executor.execute_once(
+                    now=datetime(
+                        2026, 12, 1, 12, 5,
+                        tzinfo=timezone.utc,
+                    )
+                )
+
+                self.assertEqual(result["status"], "ready")
+
+                with database.get_connection() as connection:
+                    row = connection.execute("""
+                        SELECT status, attempts, started_at
+                        FROM listening_tasks
+                        WHERE task_key = ?
+                    """, (task_key,)).fetchone()
+
+                self.assertEqual(row["status"], "pending")
+                self.assertEqual(row["attempts"], 0)
+                self.assertIsNone(row["started_at"])
+
 if __name__ == "__main__":
     unittest.main()

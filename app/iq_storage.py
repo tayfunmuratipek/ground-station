@@ -416,6 +416,37 @@ class IQStorage:
                 "Recording file size does not match metadata"
             )
 
+        expected_sha256 = metadata.get("sha256")
+
+        if (
+            not isinstance(expected_sha256, str)
+            or len(expected_sha256) != 64
+        ):
+            raise IQStorageError(
+                "Recording SHA-256 metadata is missing or invalid"
+            )
+
+        hasher = hashlib.sha256()
+
+        try:
+            with iq_path.open("rb") as source:
+                while True:
+                    chunk = source.read(self.chunk_size)
+                    if not chunk:
+                        break
+                    hasher.update(chunk)
+        except OSError as exc:
+            raise IQStorageError(
+                f"Unable to verify recording checksum: {exc}"
+            ) from exc
+
+        actual_sha256 = hasher.hexdigest()
+
+        if actual_sha256 != expected_sha256:
+            raise IQStorageError(
+                "Recording SHA-256 checksum does not match metadata"
+            )
+
         return {
             "iq_file_path": str(iq_path),
             "metadata_file_path": str(metadata_path),

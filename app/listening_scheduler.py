@@ -76,6 +76,7 @@ class ListeningScheduler:
             r.baudrate,
             r.framing,
             r.transmitter_name,
+            r.frequency_type,
             r.status
         FROM satellite_passes p
         JOIN radio_frequencies r
@@ -224,6 +225,9 @@ class ListeningScheduler:
             transmitter = {
                 "source": row["source"],
                 "description": row["description"],
+                "low_hz": row["low_hz"],
+                "high_hz": row["high_hz"],
+                "frequency_type": row["frequency_type"],
                 "modulation": row["modulation"],
                 "baudrate": row["baudrate"],
                 "framing": row["framing"],

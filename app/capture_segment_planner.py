@@ -1,0 +1,148 @@
+from datetime import datetime, timedelta, timezone
+
+
+DEFAULT_SEGMENT_DURATION_SECONDS = 60
+
+
+class CaptureSegmentPlanner:
+    """Splits an RF capture session into consecutive IQ segments."""
+
+    def __init__(
+        self,
+        segment_duration_seconds=DEFAULT_SEGMENT_DURATION_SECONDS,
+    ):
+        self.segment_duration_seconds = int(
+            segment_duration_seconds
+        )
+
+        if self.segment_duration_seconds <= 0:
+            raise ValueError(
+                "Segment duration must be positive"
+            )
+
+    @staticmethod
+    def _parse_time(value, field_name):
+        if not isinstance(value, str) or not value:
+            raise ValueError(
+                f"{field_name} must be a non-empty ISO timestamp"
+            )
+
+        try:
+            result = datetime.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid {field_name} timestamp"
+            ) from exc
+
+        if result.tzinfo is None:
+            result = result.replace(tzinfo=timezone.utc)
+
+        return result.astimezone(timezone.utc)
+
+    def plan_segments(self, session):
+        if not isinstance(session, dict):
+            raise TypeError("Session must be a dictionary")
+
+        start_at = self._parse_time(
+            session.get("start_at"),
+            "start_at",
+        )
+        end_at = self._parse_time(
+            session.get("end_at"),
+            "end_at",
+        )
+
+        if end_at <= start_at:
+            raise ValueError(
+                "Session end must be after session start"
+            )
+
+        tasks = session.get("tasks", [])
+
+        if not isinstance(tasks, list):
+            raise TypeError("Session tasks must be a list")
+
+        parsed_tasks = []
+
+        for task in tasks:
+            if not isinstance(task, dict):
+                raise TypeError("Each task must be a dictionary")
+
+            rise_at = self._parse_time(
+                task.get("rise_at"),
+                "task rise_at",
+            )
+            set_at = self._parse_time(
+                task.get("set_at"),
+                "task set_at",
+            )
+
+            if set_at <= rise_at:
+                raise ValueError(
+                    "Task set_at must be after rise_at"
+                )
+
+            parsed_tasks.append(
+                (task, rise_at, set_at)
+            )
+
+        segments = []
+        segment_start = start_at
+        segment_index = 1
+
+        while segment_start < end_at:
+            segment_end = min(
+                segment_start + timedelta(
+                    seconds=self.segment_duration_seconds
+                ),
+                end_at,
+            )
+
+            overlapping_tasks = [
+                task
+                for task, rise_at, set_at in parsed_tasks
+                if rise_at < segment_end
+                and set_at > segment_start
+            ]
+
+            segment_transmitters = []
+
+            for task in overlapping_tasks:
+                for transmitter in task.get("transmitters", []):
+                    segment_transmitters.append({
+                        "norad_id": task.get("norad_id"),
+                        "satellite_name": task.get("satellite_name"),
+                        **transmitter,
+                    })
+
+            segment = {
+                "segment_index": segment_index,
+                "start_at": segment_start.isoformat(),
+                "end_at": segment_end.isoformat(),
+                "duration_seconds": (
+                    segment_end - segment_start
+                ).total_seconds(),
+                "center_frequency_hz": (
+                    session["center_frequency_hz"]
+                ),
+                "low_hz": session["low_hz"],
+                "high_hz": session["high_hz"],
+                "bandwidth_hz": session["bandwidth_hz"],
+                "tasks": overlapping_tasks,
+                "transmitters": segment_transmitters,
+            }
+
+            segments.append(segment)
+
+            segment_start = segment_end
+            segment_index += 1
+
+        return {
+            "session_start_at": start_at.isoformat(),
+            "session_end_at": end_at.isoformat(),
+            "segment_duration_seconds": (
+                self.segment_duration_seconds
+            ),
+            "segment_count": len(segments),
+            "segments": segments,
+        }

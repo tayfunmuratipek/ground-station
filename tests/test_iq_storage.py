@@ -391,5 +391,30 @@ class TestIQStorage(unittest.TestCase):
         with self.assertRaises(IQStorageError):
             self.storage.read_recording(iq_path)
 
+    @patch("app.iq_storage.shutil.disk_usage")
+    def test_read_recording_checksum_mismatch(self, disk_usage):
+        disk_usage.return_value = self.mock_disk_usage()
+
+        data = b"original-data"
+
+        written = self.storage.write_recording(
+            data,
+            self.metadata,
+            recording_id="checksummismatch001",
+        )
+
+        iq_path = Path(written["iq_file_path"])
+
+        # Change the content without changing the file size.
+        iq_path.write_bytes(b"modified-data")
+
+        self.assertEqual(iq_path.stat().st_size, len(data))
+
+        with self.assertRaisesRegex(
+            IQStorageError,
+            "SHA-256 checksum does not match",
+        ):
+            self.storage.read_recording(iq_path)
+
 if __name__ == "__main__":
     unittest.main()

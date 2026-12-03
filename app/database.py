@@ -326,6 +326,9 @@ def initialize_database():
             "transmitter_name": (
                 "ALTER TABLE radio_frequencies ADD COLUMN transmitter_name TEXT"
             ),
+            "frequency_type": (
+                "ALTER TABLE radio_frequencies ADD COLUMN frequency_type TEXT NOT NULL DEFAULT 'range'"
+            ),
         }
 
         for column_name, migration_sql in radio_frequency_migrations.items():
@@ -710,6 +713,7 @@ def save_radio_frequencies(frequency_details):
                     frequency["source"],
                     frequency.get("mode") or "",
                     frequency.get("status") or "",
+                    frequency.get("frequency_type") or "range",
                 )
                 identity_values = (
                     int(norad_id),
@@ -739,12 +743,13 @@ def save_radio_frequencies(frequency_details):
                         source,
                         mode,
                         status,
+                        frequency_type,
                         modulation,
                         baudrate,
                         framing,
                         transmitter_name
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
                     ON CONFLICT(
                         norad_id,
@@ -755,6 +760,7 @@ def save_radio_frequencies(frequency_details):
                         status
                     )
                     DO UPDATE SET
+                        frequency_type = excluded.frequency_type,
                         description = COALESCE(
                             NULLIF(excluded.description, ''),
                             radio_frequencies.description
@@ -956,7 +962,6 @@ def skip_expired_listening_tasks(now=None):
         connection.commit()
         return cursor.rowcount
 
-
 def update_listening_task_status(task_key, status, error=None):
     allowed_statuses = {
         "pending",
@@ -1002,10 +1007,6 @@ def update_listening_task_status(task_key, status, error=None):
             connection.execute("""
                 UPDATE listening_tasks
                 SET status = ?,
-                    attempts = attempts + CASE
-                        WHEN ? = 'capturing' THEN 1
-                        ELSE 0
-                    END,
                     attempts = attempts + 1,
                     started_at = CURRENT_TIMESTAMP,
                     completed_at = NULL,
@@ -1051,8 +1052,6 @@ def update_listening_task_status(task_key, status, error=None):
                     updated_at = CURRENT_TIMESTAMP
                 WHERE task_key = ?
             """, (status, task_key))
-
-        connection.commit()
 
     return True
 
