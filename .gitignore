@@ -25,3 +25,19 @@ backups/
 *.iq
 *.wav
 *.cfile
+
+# Database files, backups and SQLite sidecars
+*.db*
+*.sqlite*
+*.sqlite3*
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# Local station configuration
+/config/station.json

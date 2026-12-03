@@ -120,6 +120,104 @@ class TestCaptureRetry(unittest.TestCase):
             database.schedule_capture_retry(self.session_key)
         )
 
+    def test_claim_retry_resets_failed_segments_only(self):
+        now = datetime.now(timezone.utc)
+        planned_end = now + timedelta(minutes=10)
+
+        failed_metadata = (
+            '{"planned_end_at": "'
+            + planned_end.isoformat()
+            + '"}'
+        )
+
+        completed_metadata = failed_metadata
+
+        with database.get_connection() as connection:
+            connection.execute("""
+                INSERT INTO capture_segments (
+                    capture_session_key,
+                    segment_index,
+                    status,
+                    started_at,
+                    ended_at,
+                    iq_file_path,
+                    file_size_bytes,
+                    error_message,
+                    metadata
+                )
+                VALUES (?, 1, 'failed', ?, ?, ?, ?, ?, ?)
+            """, (
+                self.session_key,
+                now.isoformat(),
+                now.isoformat(),
+                "/tmp/failed.iq",
+                1024,
+                "Simulated capture failure",
+                failed_metadata,
+            ))
+
+            connection.execute("""
+                INSERT INTO capture_segments (
+                    capture_session_key,
+                    segment_index,
+                    status,
+                    started_at,
+                    ended_at,
+                    iq_file_path,
+                    file_size_bytes,
+                    metadata
+                )
+                VALUES (?, 2, 'completed', ?, ?, ?, ?, ?)
+            """, (
+                self.session_key,
+                now.isoformat(),
+                now.isoformat(),
+                "/tmp/completed.iq",
+                2048,
+                completed_metadata,
+            ))
+
+            connection.commit()
+
+        self.assertTrue(
+            database.schedule_capture_retry(self.session_key)
+        )
+
+        stored = database.get_capture_session(self.session_key)
+        retry_at = datetime.fromisoformat(
+            stored["next_retry_at"]
+        )
+
+        self.assertTrue(
+            database.claim_capture_retry(
+                self.session_key,
+                now=retry_at + timedelta(seconds=1),
+            )
+        )
+
+        segments = database.get_capture_segments(
+            self.session_key
+        )
+
+        failed_segment = segments[0]
+        completed_segment = segments[1]
+
+        self.assertEqual(failed_segment["status"], "planned")
+        self.assertIsNone(failed_segment["started_at"])
+        self.assertIsNone(failed_segment["ended_at"])
+        self.assertIsNone(failed_segment["iq_file_path"])
+        self.assertIsNone(failed_segment["file_size_bytes"])
+        self.assertIsNone(failed_segment["error_message"])
+
+        self.assertEqual(completed_segment["status"], "completed")
+        self.assertEqual(
+            completed_segment["iq_file_path"],
+            "/tmp/completed.iq",
+        )
+        self.assertEqual(
+            completed_segment["file_size_bytes"],
+            2048,
+        )
 
 if __name__ == "__main__":
     unittest.main()

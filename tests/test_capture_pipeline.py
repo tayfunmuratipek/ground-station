@@ -689,5 +689,94 @@ class TestCapturePipeline(unittest.TestCase):
 
         self.assertEqual(segments, [])
 
+    def test_late_segment_capture_is_limited_to_remaining_window(self):
+        class DurationTrackingSource:
+            captured_duration = None
+
+            def __init__(self, **kwargs):
+                self.metadata = {
+                    "norad_id": 999999,
+                    "satellite_name": "TEST-SATELLITE",
+                    "center_frequency_hz": 145_800_000,
+                    "sample_rate_hz": 48_000,
+                    "sample_format": "ci8_interleaved",
+                    "device_name": "Duration Tracking Source",
+                    "source_type": "simulated",
+                }
+
+            def get_metadata(self):
+                return self.metadata
+
+            def read_chunks(self, duration_seconds=1.0):
+                DurationTrackingSource.captured_duration = (
+                    duration_seconds
+                )
+                return iter([b"\x00\x01" * 100])
+
+        pipeline = CapturePipeline(
+            iq_storage=self.storage,
+            source_factory=DurationTrackingSource,
+        )
+
+        segment = pipeline.segment_manager.create_next_segment(
+            session_key=self.session_key,
+            metadata={
+                "duration_seconds": 60,
+                "planned_start_at": "2026-12-03T08:00:00+00:00",
+                "planned_end_at": "2026-12-03T08:01:00+00:00",
+                "capture_mode": "scheduled",
+            },
+            segment_index=1,
+        )
+
+        result = pipeline.process_due_segments(
+            session_key=self.session_key,
+            now=datetime(
+                2026, 12, 3, 8, 0, 20,
+                tzinfo=timezone.utc,
+            ),
+        )
+
+        self.assertEqual(result["segments_processed"], 1)
+        self.assertEqual(
+            DurationTrackingSource.captured_duration,
+            40,
+        )
+        self.assertEqual(
+            result["results"][0]["segment"]["status"],
+            "completed",
+        )
+
+    def test_expired_segment_is_cancelled_not_left_planned(self):
+        segment = self.pipeline.segment_manager.create_next_segment(
+            session_key=self.session_key,
+            metadata={
+                "duration_seconds": 60,
+                "planned_start_at": "2026-12-03T08:00:00+00:00",
+                "planned_end_at": "2026-12-03T08:01:00+00:00",
+                "capture_mode": "scheduled",
+            },
+            segment_index=1,
+        )
+
+        result = self.pipeline.process_due_segments(
+            session_key=self.session_key,
+            now=datetime(
+                2026, 12, 3, 8, 1, 5,
+                tzinfo=timezone.utc,
+            ),
+        )
+
+        stored_segment = self.pipeline.segment_manager.get_segments(
+            self.session_key
+        )[0]
+
+        self.assertEqual(result["segments_expired"], 1)
+        self.assertEqual(stored_segment["status"], "cancelled")
+        self.assertEqual(
+            stored_segment["error_message"],
+            "Capture segment time window expired before recording.",
+        )
+
 if __name__ == "__main__":
     unittest.main()

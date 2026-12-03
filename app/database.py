@@ -1279,10 +1279,16 @@ def get_recent_capture_sessions(limit=20):
 
     return sessions
 
-def schedule_capture_retry(session_key):
+def schedule_capture_retry(session_key, now=None):
     from datetime import timedelta
 
-    now = datetime.now(timezone.utc)
+    if now is None:
+        now = datetime.now(timezone.utc)
+
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+
+    now = now.astimezone(timezone.utc)
     now_iso = now.isoformat()
 
     with get_connection() as connection:
@@ -1374,12 +1380,49 @@ def get_retryable_capture_sessions(now=None, limit=20):
 def claim_capture_retry(session_key, now=None):
     if now is None:
         now = datetime.now(timezone.utc)
+
     if now.tzinfo is None:
         now = now.replace(tzinfo=timezone.utc)
 
+    now = now.astimezone(timezone.utc)
     now_iso = now.isoformat()
 
     with get_connection() as connection:
+        failed_rows = connection.execute("""
+            SELECT id, metadata
+            FROM capture_segments
+            WHERE capture_session_key = ?
+              AND status = 'failed'
+            ORDER BY segment_index ASC
+        """, (str(session_key),)).fetchall()
+
+        retryable_segments = []
+        expired_segments = []
+
+        for row in failed_rows:
+            metadata = json.loads(row["metadata"])
+            planned_end = metadata.get("planned_end_at")
+
+            if not planned_end:
+                continue
+
+            planned_end_at = datetime.fromisoformat(
+                planned_end
+            )
+
+            if planned_end_at.tzinfo is None:
+                planned_end_at = planned_end_at.replace(
+                    tzinfo=timezone.utc
+                )
+
+            if planned_end_at.astimezone(timezone.utc) > now:
+                retryable_segments.append(row["id"])
+            else:
+                expired_segments.append(row["id"])
+
+        if failed_rows and not retryable_segments:
+            return False
+
         cursor = connection.execute("""
             UPDATE capture_sessions
             SET status = 'planned',
@@ -1396,9 +1439,41 @@ def claim_capture_retry(session_key, now=None):
               AND julianday(planned_end_at) > julianday(?)
         """, (str(session_key), now_iso, now_iso))
 
+        if cursor.rowcount != 1:
+            return False
+
+        for segment_id in retryable_segments:
+            connection.execute("""
+                UPDATE capture_segments
+                SET status = 'planned',
+                    started_at = NULL,
+                    ended_at = NULL,
+                    iq_file_path = NULL,
+                    file_size_bytes = NULL,
+                    error_message = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                  AND status = 'failed'
+            """, (segment_id,))
+
+        for segment_id in expired_segments:
+            connection.execute("""
+                UPDATE capture_segments
+                SET status = 'cancelled',
+                    ended_at = ?,
+                    error_message = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                  AND status = 'failed'
+            """, (
+                now_iso,
+                "Capture segment time window expired before retry could start.",
+                segment_id,
+            ))
+
         connection.commit()
 
-    return cursor.rowcount == 1
+    return True
 
 def create_capture_segment(
     session_key,

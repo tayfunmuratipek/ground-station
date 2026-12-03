@@ -70,6 +70,43 @@ class TestCaptureExecutor(unittest.TestCase):
 
         self.assertNotEqual(first_key, second_key)
 
+
+    def test_session_key_ignores_dynamic_doppler_updates(self):
+        first_transmitters = [
+            {
+                "source": "gr_satellites",
+                "modulation": "GMSK",
+                "baudrate": 9600,
+                "transmitter_name": "Telemetry",
+                "doppler_shift_hz": 125.5,
+                "observed_frequency_hz": 145_800_125.5,
+                "doppler_timestamp": "2026-12-03T10:00:00+00:00",
+                "tracking_status": "tracked",
+            }
+        ]
+
+        second_transmitters = [
+            {
+                "source": "gr_satellites",
+                "modulation": "GMSK",
+                "baudrate": 9600,
+                "transmitter_name": "Telemetry",
+                "doppler_shift_hz": -850.25,
+                "observed_frequency_hz": 145_799_149.75,
+                "doppler_timestamp": "2026-12-03T10:00:10+00:00",
+                "tracking_status": "tracked",
+            }
+        ]
+
+        first_key = CaptureExecutor._create_session_key(
+            self.make_session(first_transmitters)
+        )
+        second_key = CaptureExecutor._create_session_key(
+            self.make_session(second_transmitters)
+        )
+
+        self.assertEqual(first_key, second_key)
+
     def test_execute_once_persists_transmitter_metadata(self):
         import tempfile
         from pathlib import Path

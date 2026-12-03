@@ -385,7 +385,11 @@ class TestCapturePipelineSegments(unittest.TestCase):
         segments = self.manager.get_segments(self.session_key)
 
         self.assertEqual(len(segments), 1)
-        self.assertEqual(segments[0]["status"], "planned")
+        self.assertEqual(segments[0]["status"], "cancelled")
+        self.assertEqual(
+            segments[0]["error_message"],
+            "Capture segment time window expired before recording.",
+        )
 
         iq_files = list(
             (self.root / "raw").rglob("*.iq")

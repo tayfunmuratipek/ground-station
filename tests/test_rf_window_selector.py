@@ -42,6 +42,34 @@ class TestRFWindowSelector(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result["task_count"], 1)
 
+    def test_rf_window_is_centered_on_carrier_frequency(self):
+        carrier_hz = 145_800_000
+
+        task = self.make_task(
+            10001,
+            carrier_hz,
+            carrier_hz,
+        )
+
+        result = self.selector.select(
+            [task],
+            now=self.now,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(
+            result["center_frequency_hz"],
+            carrier_hz,
+        )
+        self.assertEqual(
+            result["low_hz"],
+            carrier_hz - 1_000_000,
+        )
+        self.assertEqual(
+            result["high_hz"],
+            carrier_hz + 1_000_000,
+        )
+
     def test_groups_frequencies_inside_same_window(self):
         tasks = [
             self.make_task(10001, 145_800_000, 145_800_000),

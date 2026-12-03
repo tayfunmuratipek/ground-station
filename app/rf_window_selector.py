@@ -80,8 +80,17 @@ class RFWindowSelector:
         best = None
 
         for anchor in candidates:
-            window_low = anchor["_low"]
-            window_high = window_low + self.bandwidth_hz
+            anchor_center = (
+                anchor["_low"] + anchor["_high"]
+            ) / 2
+
+            window_low = (
+                anchor_center - self.bandwidth_hz / 2
+            )
+
+            window_high = (
+                anchor_center + self.bandwidth_hz / 2
+            )
 
             selected = [
                 task

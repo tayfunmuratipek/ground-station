@@ -2,7 +2,7 @@
 import tempfile
 import unittest
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -248,6 +248,83 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
 
         self.run_with_database(run_test)
 
+    def test_executor_schedules_and_claims_retry_after_pipeline_exception(self):
+
+        def run_test(temp_dir):
+            executor, manager, storage = self.make_executor(
+                temp_dir
+            )
+
+            original_process = (
+                executor.pipeline.process_due_segments
+            )
+
+            first_attempt_at = datetime(
+                2026, 12, 3, 10, 0, 1,
+                tzinfo=timezone.utc,
+            )
+
+            with patch.object(
+                executor.pipeline,
+                "process_due_segments",
+                side_effect=[
+                    RuntimeError("Simulated pipeline failure"),
+                    original_process,
+                ],
+            ) as pipeline_mock:
+
+                failed = executor.execute_once(
+                    now=first_attempt_at
+                )
+
+                self.assertEqual(failed["status"], "failed")
+                self.assertTrue(failed["retry_scheduled"])
+
+                session_key = failed["session_key"]
+                stored = database.get_capture_session(
+                    session_key
+                )
+
+                self.assertEqual(stored["status"], "failed")
+                self.assertIsNotNone(stored["next_retry_at"])
+                self.assertEqual(stored["attempts"], 1)
+
+                retry_at = datetime.fromisoformat(
+                    stored["next_retry_at"]
+                )
+
+                self.assertEqual(
+                    retry_at,
+                    first_attempt_at + timedelta(seconds=30),
+                )
+
+                retry_result = executor.execute_once(
+                    now=retry_at + timedelta(seconds=1)
+                )
+
+                self.assertTrue(
+                    retry_result["retry_claimed"]
+                )
+                self.assertEqual(
+                    retry_result["database_status"],
+                    "capturing",
+                )
+                self.assertEqual(
+                    retry_result["status"],
+                    "capturing",
+                )
+
+                stored = database.get_capture_session(
+                    session_key
+                )
+
+                self.assertEqual(stored["status"], "capturing")
+                self.assertEqual(stored["attempts"], 2)
+                self.assertIsNone(stored["next_retry_at"])
+
+                self.assertEqual(pipeline_mock.call_count, 2)
+
+        self.run_with_database(run_test)
 
 if __name__ == "__main__":
     unittest.main()

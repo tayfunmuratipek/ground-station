@@ -8,6 +8,7 @@ from app.database import (
     get_capture_session,
     update_capture_session_status,
     claim_capture_retry,
+    schedule_capture_retry,
 )
 
 from app.runtime_planner import RuntimePlanner
@@ -61,8 +62,23 @@ class CaptureExecutor:
 
         return result
 
+
     @staticmethod
     def _create_session_key(session):
+        dynamic_transmitter_fields = {
+            "doppler_shift_hz",
+            "observed_frequency_hz",
+            "doppler_timestamp",
+            "tracking_status",
+        }
+
+        def stable_transmitter(transmitter):
+            return {
+                key: value
+                for key, value in transmitter.items()
+                if key not in dynamic_transmitter_fields
+            }
+
         identity = {
             "start_at": session["start_at"],
             "end_at": session["end_at"],
@@ -78,7 +94,12 @@ class CaptureExecutor:
                     task.get("high_hz"),
                     json.dumps(
                         sorted(
-                            task.get("transmitters", []),
+                            [
+                                stable_transmitter(transmitter)
+                                for transmitter in task.get(
+                                    "transmitters", []
+                                )
+                            ],
                             key=lambda transmitter: json.dumps(
                                 transmitter,
                                 sort_keys=True,
@@ -366,10 +387,16 @@ class CaptureExecutor:
                 now=now,
             )
         except Exception as exc:
+
             update_capture_session_status(
                 session_key,
                 "failed",
                 error=str(exc),
+            )
+
+            result["retry_scheduled"] = schedule_capture_retry(
+                session_key,
+                now=now,
             )
 
             result["status"] = "failed"
@@ -399,6 +426,11 @@ class CaptureExecutor:
                 session_key,
                 "failed",
                 error=error_message,
+            )
+
+            result["retry_scheduled"] = schedule_capture_retry(
+                session_key,
+                now=now,
             )
 
             result["status"] = "failed"

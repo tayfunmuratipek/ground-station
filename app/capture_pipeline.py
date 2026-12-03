@@ -157,6 +157,7 @@ class CapturePipeline:
         session_key,
         segment,
         source_options=None,
+        capture_now=None,
     ):
         segment_id = segment["id"]
         segment_metadata = dict(segment.get("metadata") or {})
@@ -191,7 +192,49 @@ class CapturePipeline:
                 f"Segment {segment_id} has no planned start time"
             )
 
-        started_at = IQStorage._utc_datetime(planned_start)
+        planned_start_at = IQStorage._utc_datetime(
+            planned_start
+        )
+
+        started_at = planned_start_at
+        capture_duration_seconds = duration_seconds
+
+        if capture_now is not None:
+            if capture_now.tzinfo is None:
+                capture_now = capture_now.replace(
+                    tzinfo=timezone.utc
+                )
+
+            capture_now = capture_now.astimezone(timezone.utc)
+
+            planned_end = segment_metadata.get(
+                "planned_end_at"
+            )
+
+            if not planned_end:
+                raise ValueError(
+                    f"Segment {segment_id} has no planned end time"
+                )
+
+            planned_end_at = IQStorage._utc_datetime(
+                planned_end
+            )
+
+            remaining_seconds = (
+                planned_end_at - capture_now
+            ).total_seconds()
+
+            if remaining_seconds <= 0:
+                raise ValueError(
+                    f"Segment {segment_id} has expired"
+                )
+
+            capture_duration_seconds = min(
+                duration_seconds,
+                remaining_seconds,
+            )
+
+            started_at = capture_now
 
         options = self._segment_source_options(
             segment,
@@ -232,7 +275,7 @@ class CapturePipeline:
 
             recording = self.iq_storage.write_recording(
                 iq_data=source.read_chunks(
-                    duration_seconds=duration_seconds,
+                    duration_seconds=capture_duration_seconds,
                 ),
                 metadata=metadata,
                 started_at=started_at,
@@ -330,7 +373,14 @@ class CapturePipeline:
             if now < start_at:
                 waiting_count += 1
             elif now >= end_at:
-                expired_count += 1
+                cancelled_segment = self.segment_manager.cancel_segment(
+                    segment["id"],
+                    error="Capture segment time window expired before recording.",
+                    ended_at=now.isoformat(),
+                )
+
+                if cancelled_segment:
+                    expired_count += 1
             else:
                 due_segments.append(segment)
 
@@ -346,6 +396,7 @@ class CapturePipeline:
                     session_key=session_key,
                     segment=segment,
                     source_options=source_options,
+                    capture_now=now,
                 )
             )
 
