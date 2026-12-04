@@ -312,9 +312,13 @@ class IQStorage:
                     digest.update(chunk)
                     file_size += len(chunk)
 
+                if file_size <= 0:
+                    raise IQStorageError(
+                        "IQ recording contains no samples"
+                    )
+
                 output.flush()
                 os.fsync(output.fileno())
-
             completed_at = datetime.now(timezone.utc)
 
             recording_metadata = {
@@ -410,6 +414,11 @@ class IQStorage:
             )
 
         actual_size = iq_path.stat().st_size
+
+        if actual_size <= 0:
+            raise IQStorageError(
+                "IQ recording contains no samples"
+            )
 
         if metadata.get("file_size_bytes") != actual_size:
             raise IQStorageError(

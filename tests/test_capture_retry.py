@@ -120,6 +120,69 @@ class TestCaptureRetry(unittest.TestCase):
             database.schedule_capture_retry(self.session_key)
         )
 
+    def test_expired_failed_segments_are_cancelled_when_no_retryable_segments_remain(self):
+        now = datetime.now(timezone.utc)
+        expired_end = now - timedelta(minutes=1)
+
+        metadata = (
+            '{"planned_end_at": "'
+            + expired_end.isoformat()
+            + '"}'
+        )
+
+        with database.get_connection() as connection:
+            connection.execute("""
+                INSERT INTO capture_segments (
+                    capture_session_key,
+                    segment_index,
+                    status,
+                    error_message,
+                    metadata
+                )
+                VALUES (?, 1, 'failed', ?, ?)
+            """, (
+                self.session_key,
+                "Simulated capture failure",
+                metadata,
+            ))
+            connection.commit()
+
+        self.assertTrue(
+            database.schedule_capture_retry(
+                self.session_key,
+                now=now,
+            )
+        )
+
+        stored = database.get_capture_session(self.session_key)
+        retry_at = datetime.fromisoformat(
+            stored["next_retry_at"]
+        )
+
+        claim_time = retry_at + timedelta(seconds=1)
+
+        self.assertFalse(
+            database.claim_capture_retry(
+                self.session_key,
+                now=claim_time,
+            )
+        )
+
+        stored = database.get_capture_session(self.session_key)
+        self.assertEqual(stored["status"], "failed")
+
+        segments = database.get_capture_segments(
+            self.session_key
+        )
+
+        self.assertEqual(len(segments), 1)
+        self.assertEqual(segments[0]["status"], "cancelled")
+        self.assertIsNotNone(segments[0]["ended_at"])
+        self.assertEqual(
+            segments[0]["error_message"],
+            "Capture segment time window expired before retry could start.",
+        )
+
     def test_claim_retry_resets_failed_segments_only(self):
         now = datetime.now(timezone.utc)
         planned_end = now + timedelta(minutes=10)

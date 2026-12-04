@@ -40,6 +40,20 @@ class TestIQStorage(unittest.TestCase):
         )
 
     @patch("app.iq_storage.shutil.disk_usage")
+    def test_write_recording_rejects_empty_iq(self, disk_usage):
+        disk_usage.return_value = self.mock_disk_usage()
+
+        with self.assertRaisesRegex(
+            IQStorageError,
+            "IQ recording contains no samples",
+        ):
+            self.storage.write_recording(
+                b"",
+                self.metadata,
+                recording_id="empty001",
+            )
+
+    @patch("app.iq_storage.shutil.disk_usage")
     def test_write_recording(self, disk_usage):
         disk_usage.return_value = self.mock_disk_usage()
 
@@ -374,6 +388,25 @@ class TestIQStorage(unittest.TestCase):
 
         with self.assertRaises(IQStorageError):
             self.storage.read_recording(missing_path)
+
+    @patch("app.iq_storage.shutil.disk_usage")
+    def test_read_recording_rejects_empty_iq(self, disk_usage):
+        disk_usage.return_value = self.mock_disk_usage()
+
+        written = self.storage.write_recording(
+            b"valid-iq-data",
+            self.metadata,
+            recording_id="emptyread001",
+        )
+
+        iq_path = Path(written["iq_file_path"])
+        iq_path.write_bytes(b"")
+
+        with self.assertRaisesRegex(
+            IQStorageError,
+            "IQ recording contains no samples",
+        ):
+            self.storage.read_recording(iq_path)
 
     @patch("app.iq_storage.shutil.disk_usage")
     def test_read_recording_size_mismatch(self, disk_usage):

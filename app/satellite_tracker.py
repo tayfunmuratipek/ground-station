@@ -578,6 +578,22 @@ class SatelliteTracker:
 
                 current_pass = {}
 
+                # If the satellite is already above the elevation
+                # threshold when the search starts, its rise event
+                # occurred before this search window.
+                if sampled_altitudes[0] >= minimum_elevation:
+                    current_pass = {
+                        "satellite": satellite.name,
+                        "norad_id": norad_id,
+                        "rise": start_datetime.isoformat(),
+                        "sources": sorted(
+                            self.source_membership.get(
+                                norad_id,
+                                set(),
+                            )
+                        ),
+                    }
+
                 for event_time, event in zip(times, events):
                     event_datetime = event_time.utc_datetime()
 

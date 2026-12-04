@@ -305,6 +305,11 @@ class RadioCatalog:
 
         source_membership = {}
         frequency_details = {}
+        valid_source_records = {
+            "satnogs": 0,
+            "amsat": 0,
+            "gr_satellites": len(gr_satellites_records),
+        }
 
         def add_frequency(
             norad_id,
@@ -357,8 +362,11 @@ class RadioCatalog:
             except (KeyError, TypeError, ValueError):
                 continue
 
-            known_ids.add(norad_id)
+            if norad_id <= 0:
+                continue
 
+            valid_source_records["satnogs"] += 1
+            known_ids.add(norad_id)
             low = self._frequency(
                 record.get("downlink_low")
             )
@@ -399,8 +407,11 @@ class RadioCatalog:
             except (KeyError, TypeError, ValueError):
                 continue
 
-            known_ids.add(norad_id)
+            if norad_id <= 0:
+                continue
 
+            valid_source_records["amsat"] += 1
+            known_ids.add(norad_id)
             frequencies = (
                 self._parse_amsat_frequency(
                     record.get("downlink", "")
@@ -524,7 +535,14 @@ class RadioCatalog:
             result["statistics"],
         )
 
-        saved = save_radio_frequencies(frequency_details)
+        saved = save_radio_frequencies(
+            frequency_details,
+            reconcile_sources={
+                source
+                for source, count in valid_source_records.items()
+                if count > 0
+            },
+        )
 
         logger.info(
             "Radio frequencies saved to database: %d",

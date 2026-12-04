@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app import database
-
+from datetime import datetime
 
 class RadioFrequencyDatabaseTests(unittest.TestCase):
 
@@ -567,19 +567,19 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         self.assertIsNone(reset["completed_at"])
         self.assertIsNone(reset["last_error"])
 
-    def test_listening_task_rejects_invalid_transition(self):
+    def test_listening_task_allows_pending_to_completed(self):
         task_key = "status-test-invalid"
         self._create_listening_task_for_status_test(task_key)
 
-        with self.assertRaises(ValueError):
-            database.update_listening_task_status(
-                task_key,
-                "completed",
-            )
+        database.update_listening_task_status(
+            task_key,
+            "completed",
+        )
 
         stored = self._get_listening_task_status_row(task_key)
-        self.assertEqual(stored["status"], "pending")
-        self.assertEqual(stored["attempts"], 0)
+
+        self.assertEqual(stored["status"], "completed")
+        self.assertIsNotNone(stored["completed_at"])
 
     def test_listening_task_rejects_unknown_task(self):
         with self.assertRaises(KeyError):
@@ -841,6 +841,192 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
 
         segment = database.get_capture_segment(segment_id)
         self.assertEqual(segment["status"], "completed")
+
+    def test_radio_frequency_reconciliation_removes_stale_status_and_rows(self):
+        original = {
+            12345: [
+                {
+                    "low_hz": 145800000,
+                    "high_hz": 145800000,
+                    "source": "satnogs",
+                    "mode": "FM",
+                    "status": "active",
+                },
+                {
+                    "low_hz": 145900000,
+                    "high_hz": 145900000,
+                    "source": "satnogs",
+                    "mode": "GMSK",
+                    "status": "active",
+                },
+                {
+                    "low_hz": 146000000,
+                    "high_hz": 146000000,
+                    "source": "amsat",
+                    "mode": "FM",
+                    "status": "active",
+                },
+            ]
+        }
+
+        database.save_radio_frequencies(original)
+
+        updated = {
+            12345: [
+                {
+                    "low_hz": 145800000,
+                    "high_hz": 145800000,
+                    "source": "satnogs",
+                    "mode": "FM",
+                    "status": "inactive",
+                },
+                {
+                    "low_hz": 146000000,
+                    "high_hz": 146000000,
+                    "source": "amsat",
+                    "mode": "FM",
+                    "status": "active",
+                },
+            ]
+        }
+
+        database.save_radio_frequencies(
+            updated,
+            reconcile_sources={"satnogs"},
+        )
+
+        with database.get_connection() as connection:
+            rows = connection.execute("""
+                SELECT source, low_hz, mode, status
+                FROM radio_frequencies
+                WHERE norad_id = ?
+                ORDER BY source, low_hz
+            """, (12345,)).fetchall()
+
+        records = {
+            (
+                row["source"],
+                row["low_hz"],
+                row["mode"],
+                row["status"],
+            )
+            for row in rows
+        }
+
+        self.assertIn(
+            ("satnogs", 145800000.0, "FM", "inactive"),
+            records,
+        )
+
+        self.assertNotIn(
+            ("satnogs", 145800000.0, "FM", "active"),
+            records,
+        )
+
+        self.assertNotIn(
+            ("satnogs", 145900000.0, "GMSK", "active"),
+            records,
+        )
+
+        self.assertIn(
+            ("amsat", 146000000.0, "FM", "active"),
+            records,
+        )
+
+    def test_radio_frequency_reconciliation_handles_empty_source_snapshot(self):
+        original = {
+            12345: [
+                {
+                    "low_hz": 145800000,
+                    "high_hz": 145800000,
+                    "source": "satnogs",
+                    "mode": "FM",
+                    "status": "active",
+                },
+                {
+                    "low_hz": 146000000,
+                    "high_hz": 146000000,
+                    "source": "amsat",
+                    "mode": "FM",
+                    "status": "active",
+                },
+            ]
+        }
+
+        database.save_radio_frequencies(original)
+
+        database.save_radio_frequencies(
+            {},
+            reconcile_sources={"satnogs"},
+        )
+
+        with database.get_connection() as connection:
+            rows = connection.execute("""
+                SELECT source
+                FROM radio_frequencies
+                WHERE norad_id = ?
+            """, (12345,)).fetchall()
+
+        sources = {row["source"] for row in rows}
+
+        self.assertNotIn("satnogs", sources)
+        self.assertIn("amsat", sources)
+
+    def test_active_capture_task_keys_excludes_terminal_sessions(self):
+        session_template = {
+            "start_at": "2026-12-01T12:00:00+00:00",
+            "end_at": "2026-12-01T12:10:00+00:00",
+            "center_frequency_hz": 145800000,
+            "low_hz": 145000000,
+            "high_hz": 146000000,
+            "bandwidth_hz": 2000000,
+            "task_count": 1,
+            "satellite_count": 1,
+        }
+
+        statuses = {
+            "waiting": "waiting",
+            "capturing": "capturing",
+            "completed": "completed",
+        }
+
+        for task_key, final_status in statuses.items():
+            session = {
+                **session_template,
+                "tasks": [{"task_key": task_key}],
+            }
+
+            created = database.create_capture_session(
+                session,
+                f"session-{task_key}",
+            )
+            self.assertTrue(created)
+
+            if final_status in {"capturing", "completed"}:
+                database.update_capture_session_status(
+                    f"session-{task_key}",
+                    "capturing",
+                )
+
+            if final_status == "completed":
+                database.update_capture_session_status(
+                    f"session-{task_key}",
+                    "completed",
+                )
+            elif final_status == "waiting":
+                database.update_capture_session_status(
+                    f"session-{task_key}",
+                    "waiting",
+                )
+
+            task_keys = database.get_active_capture_task_keys(
+                now=datetime.fromisoformat("2026-12-01T12:05:00+00:00"),
+            )
+
+        self.assertEqual(
+            task_keys,
+            {"waiting", "capturing"},
+        )
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@ from app.database import (
     create_capture_session,
     get_capture_session,
     update_capture_session_status,
+    update_listening_task_status,
     claim_capture_retry,
     schedule_capture_retry,
 )
@@ -22,10 +23,25 @@ class CaptureExecutor:
 
     Current implementation is dry-run only.
     It persists capture sessions and their planned IQ segments.
-
-    It does not communicate with SDR hardware, generate IQ data,
-    or modify listening task statuses.
     """
+
+    @staticmethod
+    def _update_session_task_status(session, status):
+        tasks = session.get("tasks", [])
+
+        for task in tasks:
+            task_key = task.get("task_key")
+
+            if not task_key:
+                continue
+
+            try:
+                update_listening_task_status(
+                    task_key,
+                    status,
+                )
+            except KeyError:
+                continue
 
     def __init__(
         self,
@@ -62,6 +78,47 @@ class CaptureExecutor:
 
         return result
 
+    def _process_dry_run_segments(self, session_key, now):
+        segments = self.segment_manager.get_segments(session_key)
+        processed = 0
+
+        for segment in segments:
+            if segment.get("status") != "planned":
+                continue
+
+            metadata = segment.get("metadata") or {}
+            planned_start = metadata.get("planned_start_at")
+            planned_end = metadata.get("planned_end_at")
+
+            if not planned_start or not planned_end:
+                continue
+
+            start_at = self._parse_time(planned_start)
+            end_at = self._parse_time(planned_end)
+
+            if now < end_at:
+                continue
+
+            started = self.segment_manager.start_segment(
+                segment["id"],
+                started_at=planned_start,
+            )
+
+            if not started:
+                continue
+
+            completed = self.segment_manager.complete_segment(
+                segment["id"],
+                ended_at=planned_end,
+            )
+
+            if completed:
+                processed += 1
+
+        return {
+            "mode": "dry_run",
+            "segments_processed": processed,
+        }
 
     @staticmethod
     def _create_session_key(session):
@@ -307,7 +364,7 @@ class CaptureExecutor:
             )
             return result
 
-        if now >= end_at:
+        if now > end_at and database_status != "capturing":
             for segment in self.segment_manager.get_segments(
                 session_key
             ):
@@ -382,10 +439,16 @@ class CaptureExecutor:
         result["database_status"] = "capturing"
 
         try:
-            pipeline_result = self.pipeline.process_due_segments(
-                session_key=session_key,
-                now=now,
-            )
+            if self.dry_run:
+                pipeline_result = self._process_dry_run_segments(
+                    session_key,
+                    now,
+                )
+            else:
+                pipeline_result = self.pipeline.process_due_segments(
+                    session_key=session_key,
+                    now=now,
+                )
         except Exception as exc:
 
             update_capture_session_status(
@@ -439,6 +502,41 @@ class CaptureExecutor:
             result["message"] = error_message
             return result
 
+        if now > end_at:
+            for segment in segments:
+                if segment.get("status") == "planned":
+                    self.segment_manager.cancel_segment(
+                        segment["id"],
+                        error="Capture session time window ended.",
+                        ended_at=now.isoformat(),
+                    )
+
+            segments = self.segment_manager.get_segments(
+                session_key
+            )
+
+            completed_count = sum(
+                1
+                for segment in segments
+                if segment.get("status") == "completed"
+            )
+
+            if completed_count < len(segments):
+                final_error = (
+                    "Capture session ended before all segments completed."
+                )
+
+                update_capture_session_status(
+                    session_key,
+                    "failed",
+                    error=final_error,
+                )
+
+                result["status"] = "failed"
+                result["database_status"] = "failed"
+                result["message"] = final_error
+                return result
+
         completed_count = sum(
             1
             for segment in segments
@@ -454,6 +552,10 @@ class CaptureExecutor:
         if segments and completed_count == len(segments):
             update_capture_session_status(
                 session_key,
+                "completed",
+            )
+            self._update_session_task_status(
+                session,
                 "completed",
             )
 

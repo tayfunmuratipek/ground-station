@@ -485,9 +485,87 @@ class TestRadioCatalogClassification(unittest.TestCase):
         )
 
         save_mock.assert_called_once_with(
-            result["frequency_details"]
+            result["frequency_details"],
+            reconcile_sources={
+                "satnogs",
+                "amsat",
+                "gr_satellites",
+            },
         )
 
+    def test_reconciles_only_sources_with_valid_records(self):
+        satnogs_records = [
+            {"norad_cat_id": "invalid", "downlink_low": "145950000"},
+            {"norad_cat_id": 100, "downlink_low": None, "downlink_high": None},
+        ]
+        amsat_records = [
+            {"norad_id": "invalid", "downlink": "145.950"},
+        ]
+        gr_satellites_records = []
+
+        with (
+            patch.object(
+                self.catalog,
+                "_load_satnogs_records",
+                return_value=satnogs_records,
+            ),
+            patch.object(
+                self.catalog,
+                "_load_amsat_records",
+                return_value=amsat_records,
+            ),
+            patch.object(
+                self.catalog,
+                "_load_gr_satellites_records",
+                return_value=gr_satellites_records,
+            ),
+            patch(
+                "app.radio_catalog.save_radio_frequencies",
+                return_value=0,
+            ) as save_mock,
+        ):
+            self.catalog.classify([100])
+
+        save_mock.assert_called_once()
+        self.assertEqual(
+            save_mock.call_args.kwargs["reconcile_sources"],
+            {"satnogs"},
+        )
+
+    def test_reconciles_valid_source_without_downlink_frequency(self):
+        with (
+            patch.object(
+                self.catalog,
+                "_load_satnogs_records",
+                return_value=[
+                    {
+                        "norad_cat_id": 300,
+                        "downlink_low": None,
+                        "downlink_high": None,
+                    },
+                ],
+            ),
+            patch.object(
+                self.catalog,
+                "_load_amsat_records",
+                return_value=[],
+            ),
+            patch.object(
+                self.catalog,
+                "_load_gr_satellites_records",
+                return_value=[],
+            ),
+            patch(
+                "app.radio_catalog.save_radio_frequencies",
+                return_value=0,
+            ) as save_mock,
+        ):
+            self.catalog.classify([300])
+
+        self.assertEqual(
+            save_mock.call_args.kwargs["reconcile_sources"],
+            {"satnogs"},
+        )
 
 if __name__ == "__main__":
     unittest.main()

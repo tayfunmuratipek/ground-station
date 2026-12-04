@@ -12,6 +12,17 @@ class TestRuntimePlanner(unittest.TestCase):
             tzinfo=timezone.utc,
         )
 
+        self.active_task_keys_patcher = patch(
+            "app.runtime_planner.get_active_capture_task_keys",
+            return_value=set(),
+        )
+        self.mock_active_task_keys = (
+            self.active_task_keys_patcher.start()
+        )
+        self.addCleanup(
+            self.active_task_keys_patcher.stop
+        )
+
     def make_task(self, norad_id, frequency, rise, set_offset):
         return {
             "task_key": f"task-{norad_id}-{rise}-{set_offset}",
@@ -163,6 +174,21 @@ class TestRuntimePlanner(unittest.TestCase):
             145_799_900.0,
         )
 
+        planned_task = result["session"]["tasks"][0]
+
+        self.assertEqual(
+            planned_task["nominal_frequency_hz"],
+            145_800_000,
+        )
+        self.assertEqual(
+            planned_task["tuning_frequency_hz"],
+            145_800_000,
+        )
+        self.assertEqual(
+            planned_task["transmitters"][0]["tuning_frequency_hz"],
+            145_799_900.0,
+        )
+
     @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_preserves_untrackable_frequency_metadata(
         self,
@@ -218,6 +244,83 @@ class TestRuntimePlanner(unittest.TestCase):
         )
         self.assertIsNone(
             transmitter["correction_frequency_hz"]
+        )
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_excludes_tasks_reserved_by_active_sessions(
+        self,
+        mock_get_tasks,
+    ):
+        reserved_task = self.make_task(
+            10006, 145_800_000, 0, 300
+        )
+        available_task = self.make_task(
+            10007, 145_900_000, 360, 660
+        )
+
+        mock_get_tasks.return_value = [
+            reserved_task,
+            available_task,
+        ]
+
+        self.mock_active_task_keys.return_value = {
+            reserved_task["task_key"]
+        }
+
+        planner = RuntimePlanner(
+            bandwidth_hz=2_000_000,
+            lookahead_seconds=600,
+        )
+
+        result = planner.build_plan(now=self.now)
+
+        self.assertEqual(result["status"], "planned")
+        self.assertEqual(result["candidate_count"], 2)
+        self.assertEqual(
+            result["available_candidate_count"],
+            1,
+        )
+        self.assertEqual(
+            [
+                task["task_key"]
+                for task in result["session"]["tasks"]
+            ],
+            [available_task["task_key"]],
+        )
+
+        self.mock_active_task_keys.assert_called_once_with(
+            now=self.now,
+        )
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_returns_no_candidate_when_all_tasks_are_reserved(
+        self,
+        mock_get_tasks,
+    ):
+        tasks = [
+            self.make_task(10008, 145_800_000, 0, 300),
+            self.make_task(10009, 145_900_000, 360, 660),
+        ]
+
+        mock_get_tasks.return_value = tasks
+
+        self.mock_active_task_keys.return_value = {
+            task["task_key"] for task in tasks
+        }
+
+        planner = RuntimePlanner(
+            bandwidth_hz=2_000_000,
+            lookahead_seconds=600,
+        )
+
+        result = planner.build_plan(now=self.now)
+
+        self.assertEqual(result["status"], "no_candidate")
+        self.assertIsNone(result["session"])
+        self.assertEqual(result["candidate_count"], 2)
+        self.assertEqual(
+            result["available_candidate_count"],
+            0,
         )
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")

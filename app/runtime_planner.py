@@ -1,6 +1,9 @@
 from datetime import datetime, timezone
 
-from app.database import get_listening_tasks_in_window
+from app.database import (
+    get_active_capture_task_keys,
+    get_listening_tasks_in_window,
+)
 from app.rf_window_selector import RFWindowSelector
 
 
@@ -44,6 +47,18 @@ class RuntimePlanner:
             limit=self.task_limit,
         )
 
+        candidate_count = len(tasks)
+
+        active_task_keys = get_active_capture_task_keys(now=now)
+
+        tasks = [
+            task
+            for task in tasks
+            if task["task_key"] not in active_task_keys
+        ]
+
+        available_candidate_count = len(tasks)
+
         selection = self.selector.select(
             tasks,
             now=now,
@@ -54,8 +69,9 @@ class RuntimePlanner:
                 "status": "no_candidate",
                 "generated_at": now.isoformat(),
                 "lookahead_seconds": self.lookahead_seconds,
-                "candidate_count": len(tasks),
+                "candidate_count": candidate_count,
                 "session": None,
+                "available_candidate_count": available_candidate_count,
             }
 
         common_start = datetime.fromisoformat(
@@ -81,8 +97,9 @@ class RuntimePlanner:
                 "status": "no_candidate",
                 "generated_at": now.isoformat(),
                 "lookahead_seconds": self.lookahead_seconds,
-                "candidate_count": len(tasks),
+                "candidate_count": candidate_count,
                 "session": None,
+                "available_candidate_count": available_candidate_count,
             }
 
         selected_tasks = selection["tasks"]
@@ -97,7 +114,7 @@ class RuntimePlanner:
             "status": "planned",
             "generated_at": now.isoformat(),
             "lookahead_seconds": self.lookahead_seconds,
-            "candidate_count": len(tasks),
+            "candidate_count": candidate_count,
             "session": {
                 "start_at": common_start.isoformat(),
                 "end_at": common_end.isoformat(),
@@ -119,17 +136,37 @@ class RuntimePlanner:
                         "satellite_name": task["satellite_name"],
                         "norad_id": task["norad_id"],
                         "frequency_hz": task["center_frequency_hz"],
+                        "nominal_frequency_hz": task["center_frequency_hz"],
+                        "tuning_frequency_hz": task["center_frequency_hz"],
                         "low_hz": task["low_hz"],
                         "high_hz": task["high_hz"],
+                        "transmitters": [
+                            {
+                                **transmitter,
+                                **(
+                                    {
+                                        "tuning_frequency_hz": (
+                                            transmitter["correction_frequency_hz"]
+                                            if transmitter.get("tracking_status") == "tracked"
+                                            else transmitter["nominal_frequency_hz"]
+                                        )
+                                    }
+                                    if (
+                                        transmitter.get("correction_frequency_hz") is not None
+                                        if transmitter.get("tracking_status") == "tracked"
+                                        else transmitter.get("nominal_frequency_hz") is not None
+                                    )
+                                    else {}
+                                ),
+                            }
+                            for transmitter in task.get("transmitters", [])
+                        ],
                         "rise_at": task["rise_at"],
                         "set_at": task["set_at"],
                         "modes": task["modes"],
-                        "transmitters": task.get(
-                            "transmitters",
-                            [],
-                        ),
                     }
                     for task in selected_tasks
                 ],
             },
+            "available_candidate_count": available_candidate_count,
         }

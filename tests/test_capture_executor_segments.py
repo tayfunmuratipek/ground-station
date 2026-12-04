@@ -65,12 +65,15 @@ class TestCaptureExecutorSegments(unittest.TestCase):
             ],
         }
 
-    def run_with_database(self, session, now):
+    def run_with_database(
+        self,
+        session,
+        now,
+        include_unrelated_task=False,
+    ):
         temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(temp_dir.cleanup)
-
         database_path = Path(temp_dir.name) / "capture_test.db"
-
         database_patch = patch.object(
             database,
             "DATABASE_PATH",
@@ -78,15 +81,70 @@ class TestCaptureExecutorSegments(unittest.TestCase):
         )
         database_patch.start()
         self.addCleanup(database_patch.stop)
-
         database.initialize_database()
+
+        task_rows = []
+
+        for task in session.get("tasks", []):
+            task_rows.append(task)
+
+        if include_unrelated_task:
+            task_rows.append({
+                "task_key": "unrelated-test-task",
+                "norad_id": 20002,
+                "satellite_name": "Unrelated Satellite",
+                "rise_at": session["start_at"],
+                "set_at": session["end_at"],
+                "low_hz": 435_000_000,
+                "high_hz": 436_000_000,
+                "center_frequency_hz": 435_500_000,
+            })
+
+        with database.get_connection() as connection:
+            for task in task_rows:
+                connection.execute(
+                    """
+                    INSERT INTO listening_tasks (
+                        task_key,
+                        norad_id,
+                        satellite_name,
+                        rise_at,
+                        set_at,
+                        low_hz,
+                        high_hz,
+                        center_frequency_hz
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        task["task_key"],
+                        task["norad_id"],
+                        task["satellite_name"],
+                        task["rise_at"],
+                        task["set_at"],
+                        task["low_hz"],
+                        task["high_hz"],
+                        task.get(
+                            "center_frequency_hz",
+                            (
+                                task["low_hz"]
+                                + task["high_hz"]
+                            ) / 2,
+                        ),
+                    ),
+                )
 
         executor = CaptureExecutor(
             planner=FakePlanner(session),
             dry_run=True,
         )
 
-        result = executor.execute_once(now=now)
+        with patch.object(
+            executor.pipeline,
+            "process_due_segments",
+        ) as process_due_segments:
+            result = executor.execute_once(now=now)
+            process_due_segments.assert_not_called()
 
         return executor, result
 
@@ -124,6 +182,9 @@ class TestCaptureExecutorSegments(unittest.TestCase):
                 segment["status"],
                 {"planned", "completed"},
             )
+
+            self.assertIsNone(segment.get("iq_file_path"))
+            self.assertIsNone(segment.get("file_size_bytes"))
 
         metadata = segments[0]["metadata"]
 
@@ -222,6 +283,100 @@ class TestCaptureExecutorSegments(unittest.TestCase):
         for segment in segments:
             self.assertEqual(segment["status"], "planned")
 
+    def test_session_updates_only_linked_task_lifecycle(self):
+        session = self.make_session(
+            "2026-12-01T12:00:00+00:00",
+            "2026-12-01T12:02:00+00:00",
+        )
+
+        executor, result = self.run_with_database(
+            session,
+            datetime(
+                2026, 12, 1, 12, 0, 30,
+                tzinfo=timezone.utc,
+            ),
+            include_unrelated_task=True,
+        )
+
+        self.assertEqual(result["status"], "capturing")
+
+        with database.get_connection() as connection:
+            linked = connection.execute(
+                """
+                SELECT status
+                FROM listening_tasks
+                WHERE task_key = ?
+                """,
+                ("segment-test-task",),
+            ).fetchone()
+
+            unrelated = connection.execute(
+                """
+                SELECT status
+                FROM listening_tasks
+                WHERE task_key = ?
+                """,
+                ("unrelated-test-task",),
+            ).fetchone()
+
+        self.assertEqual(linked["status"], "pending")
+        self.assertEqual(unrelated["status"], "pending")
+
+        segments = database.get_capture_segments(
+            result["session_key"]
+        )
+
+        for segment in segments:
+            if segment["status"] == "planned":
+                database.update_capture_segment_status(
+                    segment["id"],
+                    "recording",
+                )
+                database.update_capture_segment_status(
+                    segment["id"],
+                    "completed",
+                )
+
+        with patch.object(
+            executor.pipeline,
+            "process_due_segments",
+            return_value={},
+        ):
+            completed_result = executor.execute_once(
+                now=datetime(
+                    2026, 12, 1, 12, 1, 50,
+                    tzinfo=timezone.utc,
+                )
+            )
+
+        self.assertEqual(
+            completed_result["status"],
+            "completed",
+        )
+
+        with database.get_connection() as connection:
+            linked = connection.execute(
+                """
+                SELECT status, completed_at
+                FROM listening_tasks
+                WHERE task_key = ?
+                """,
+                ("segment-test-task",),
+            ).fetchone()
+
+            unrelated = connection.execute(
+                """
+                SELECT status, completed_at
+                FROM listening_tasks
+                WHERE task_key = ?
+                """,
+                ("unrelated-test-task",),
+            ).fetchone()
+
+        self.assertEqual(linked["status"], "completed")
+        self.assertIsNotNone(linked["completed_at"])
+        self.assertEqual(unrelated["status"], "pending")
+        self.assertIsNone(unrelated["completed_at"])
 
 if __name__ == "__main__":
     unittest.main()

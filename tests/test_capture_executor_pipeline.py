@@ -122,7 +122,6 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
                 [segment["status"] for segment in segments],
                 ["planned", "planned"],
             )
-
             self.assertEqual(
                 list(storage.base_dir.rglob("*.iq")),
                 [],
@@ -136,24 +135,21 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
             )
 
             self.assertEqual(active["status"], "capturing")
-            self.assertEqual(active["segments_completed"], 1)
-            self.assertEqual(active["segments_pending"], 1)
-
+            self.assertEqual(active["segments_completed"], 0)
+            self.assertEqual(active["segments_pending"], 2)
             segments = manager.get_segments(session_key)
-
             self.assertEqual(
                 [segment["status"] for segment in segments],
-                ["completed", "planned"],
+                ["planned", "planned"],
             )
-
             self.assertEqual(
                 len(list(storage.base_dir.rglob("*.iq"))),
-                1,
+                0,
             )
 
             completed = executor.execute_once(
                 now=datetime(
-                    2026, 12, 3, 10, 1, 30,
+                    2026, 12, 3, 10, 2, 1,
                     tzinfo=timezone.utc,
                 )
             )
@@ -182,7 +178,7 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
 
             self.assertEqual(
                 len(list(storage.base_dir.rglob("*.iq"))),
-                2,
+                0,
             )
 
         self.run_with_database(run_test)
@@ -209,16 +205,23 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
 
             self.assertEqual(
                 [segment["status"] for segment in segments],
-                ["completed", "planned"],
+                ["planned", "planned"],
             )
 
-            expired = executor.execute_once(
-                now=datetime(
-                    2026, 12, 3, 10, 2, 1,
-                    tzinfo=timezone.utc,
+            with patch.object(
+                executor,
+                "_process_dry_run_segments",
+                return_value={
+                    "mode": "dry_run",
+                    "segments_processed": 0,
+                },
+            ):
+                expired = executor.execute_once(
+                    now=datetime(
+                        2026, 12, 3, 10, 2, 1,
+                        tzinfo=timezone.utc,
+                    )
                 )
-            )
-
             self.assertEqual(expired["status"], "failed")
             self.assertEqual(
                 expired["database_status"],
@@ -229,7 +232,7 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
 
             self.assertEqual(
                 [segment["status"] for segment in segments],
-                ["completed", "cancelled"],
+                ["cancelled", "cancelled"],
             )
 
             stored_session = database.get_capture_session(
@@ -243,7 +246,7 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
 
             self.assertEqual(
                 len(list(storage.base_dir.rglob("*.iq"))),
-                1,
+                0,
             )
 
         self.run_with_database(run_test)
@@ -256,7 +259,7 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
             )
 
             original_process = (
-                executor.pipeline.process_due_segments
+                executor._process_dry_run_segments
             )
 
             first_attempt_at = datetime(
@@ -265,13 +268,13 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
             )
 
             with patch.object(
-                executor.pipeline,
-                "process_due_segments",
+                executor,
+                "_process_dry_run_segments",
                 side_effect=[
-                    RuntimeError("Simulated pipeline failure"),
+                    RuntimeError("Simulated dry-run failure"),
                     original_process,
                 ],
-            ) as pipeline_mock:
+            ) as dry_run_mock:
 
                 failed = executor.execute_once(
                     now=first_attempt_at
@@ -279,8 +282,8 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
 
                 self.assertEqual(failed["status"], "failed")
                 self.assertTrue(failed["retry_scheduled"])
-
                 session_key = failed["session_key"]
+
                 stored = database.get_capture_session(
                     session_key
                 )
@@ -305,10 +308,12 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
                 self.assertTrue(
                     retry_result["retry_claimed"]
                 )
+
                 self.assertEqual(
                     retry_result["database_status"],
                     "capturing",
                 )
+
                 self.assertEqual(
                     retry_result["status"],
                     "capturing",
@@ -321,8 +326,7 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
                 self.assertEqual(stored["status"], "capturing")
                 self.assertEqual(stored["attempts"], 2)
                 self.assertIsNone(stored["next_retry_at"])
-
-                self.assertEqual(pipeline_mock.call_count, 2)
+                self.assertEqual(dry_run_mock.call_count, 2)
 
         self.run_with_database(run_test)
 

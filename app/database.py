@@ -556,6 +556,93 @@ def initialize_database():
 
         connection.commit()
 
+def _reconcile_pending_tasks_for_pass(
+    connection,
+    norad_id,
+    old_rise_at,
+    old_set_at,
+    new_rise_at,
+    new_set_at,
+    satellite_name,
+    max_elevation,
+):
+    pending_tasks = connection.execute("""
+        SELECT *
+        FROM listening_tasks
+        WHERE norad_id = ?
+          AND rise_at = ?
+          AND set_at = ?
+          AND status = 'pending'
+    """, (
+        norad_id,
+        old_rise_at,
+        old_set_at,
+    )).fetchall()
+
+    updated = 0
+    skipped = 0
+
+    for task in pending_tasks:
+        task_data = dict(task)
+
+        task_data["rise_at"] = new_rise_at
+        task_data["set_at"] = new_set_at
+
+        new_task_key = _task_key(task_data)
+
+        existing = connection.execute("""
+            SELECT id
+            FROM listening_tasks
+            WHERE task_key = ?
+              AND id != ?
+        """, (
+            new_task_key,
+            task["id"],
+        )).fetchone()
+
+        if existing:
+            connection.execute("""
+                UPDATE listening_tasks
+                SET
+                    status = 'skipped',
+                    last_error = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            """, (
+                "Superseded by an updated satellite pass",
+                task["id"],
+            ))
+
+            skipped += 1
+            continue
+
+        connection.execute("""
+            UPDATE listening_tasks
+            SET
+                task_key = ?,
+                rise_at = ?,
+                set_at = ?,
+                satellite_name = ?,
+                max_elevation_deg = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+              AND status = 'pending'
+        """, (
+            new_task_key,
+            new_rise_at,
+            new_set_at,
+            satellite_name,
+            max_elevation,
+            task["id"],
+        ))
+
+        updated += 1
+
+    return {
+        "updated": updated,
+        "skipped": skipped,
+    }
+
 def save_satellite_passes(passes):
     inserted = 0
 
@@ -655,22 +742,39 @@ def save_satellite_passes(passes):
                     set(existing_sources) | set(sources)
                 )
 
+                merged_max_elevation = max(
+                    max_elevation,
+                    float(best_match["max_elevation_deg"]),
+                )
+
                 connection.execute("""
                     UPDATE satellite_passes
                     SET
                         satellite_name = ?,
+                        rise_at = ?,
+                        set_at = ?,
                         max_elevation_deg = ?,
                         sources = ?
                     WHERE id = ?
                 """, (
                     satellite_name,
-                    max(
-                        max_elevation,
-                        float(best_match["max_elevation_deg"]),
-                    ),
+                    rise_at,
+                    set_at,
+                    merged_max_elevation,
                     json.dumps(merged_sources),
                     best_match["id"],
                 ))
+
+                _reconcile_pending_tasks_for_pass(
+                    connection=connection,
+                    norad_id=norad_id,
+                    old_rise_at=best_match["rise_at"],
+                    old_set_at=best_match["set_at"],
+                    new_rise_at=rise_at,
+                    new_set_at=set_at,
+                    satellite_name=satellite_name,
+                    max_elevation=merged_max_elevation,
+                )
 
                 continue
 
@@ -699,30 +803,43 @@ def save_satellite_passes(passes):
 
     return inserted
 
-def save_radio_frequencies(frequency_details):
+def save_radio_frequencies(
+    frequency_details,
+    reconcile_sources=None,
+):
     inserted = 0
+    incoming_by_source = {}
 
     with get_connection() as connection:
         for norad_id, frequencies in frequency_details.items():
             for frequency in frequencies:
+                source = frequency["source"]
+
+                identity_values = (
+                    int(norad_id),
+                    float(frequency["low_hz"]),
+                    float(frequency["high_hz"]),
+                    source,
+                    frequency.get("mode") or "",
+                    frequency.get("status") or "",
+                )
+
+                incoming_by_source.setdefault(
+                    source,
+                    set(),
+                ).add(identity_values)
+
                 values = (
                     int(norad_id),
                     frequency.get("description") or "",
                     float(frequency["low_hz"]),
                     float(frequency["high_hz"]),
-                    frequency["source"],
+                    source,
                     frequency.get("mode") or "",
                     frequency.get("status") or "",
                     frequency.get("frequency_type") or "range",
                 )
-                identity_values = (
-                    int(norad_id),
-                    float(frequency["low_hz"]),
-                    float(frequency["high_hz"]),
-                    frequency["source"],
-                    frequency.get("mode") or "",
-                    frequency.get("status") or "",
-                )
+
                 existing = connection.execute("""
                     SELECT id
                     FROM radio_frequencies
@@ -795,10 +912,46 @@ def save_radio_frequencies(frequency_details):
                 if existing is None:
                     inserted += 1
 
+        # Remove stale rows only for sources whose snapshots
+        # were successfully loaded and explicitly reconciled.
+        for source in reconcile_sources or ():
+            existing_rows = connection.execute("""
+                SELECT
+                    id,
+                    norad_id,
+                    low_hz,
+                    high_hz,
+                    source,
+                    mode,
+                    status
+                FROM radio_frequencies
+                WHERE source = ?
+            """, (source,)).fetchall()
+
+            current_identities = incoming_by_source.get(
+                source,
+                set(),
+            )
+
+            for row in existing_rows:
+                identity = (
+                    int(row["norad_id"]),
+                    float(row["low_hz"]),
+                    float(row["high_hz"]),
+                    row["source"],
+                    row["mode"] or "",
+                    row["status"] or "",
+                )
+
+                if identity not in current_identities:
+                    connection.execute("""
+                        DELETE FROM radio_frequencies
+                        WHERE id = ?
+                    """, (row["id"],))
+
         connection.commit()
 
     return inserted
-
 
 def save_listening_tasks(tasks, database_path=DATABASE_PATH):
     inserted = 0
@@ -987,7 +1140,7 @@ def update_listening_task_status(task_key, status, error=None):
         current_status = row["status"]
 
         transitions = {
-            "pending": {"active", "failed", "skipped"},
+            "pending": {"active", "completed", "failed", "skipped"},
             "active": {"completed", "failed"},
             "failed": {"pending"},
             "completed": set(),
@@ -1144,6 +1297,41 @@ def get_capture_session(session_key):
     session["metadata"] = json.loads(session["metadata"])
     return session
 
+def get_active_capture_task_keys(now=None):
+    if now is None:
+        now = datetime.now(timezone.utc)
+
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+
+    now_text = now.astimezone(timezone.utc).isoformat()
+
+    active_statuses = (
+        "planned",
+        "waiting",
+        "capturing",
+    )
+
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT metadata
+            FROM capture_sessions
+            WHERE status IN (?, ?, ?)
+              AND planned_end_at > ?
+        """, (*active_statuses, now_text)).fetchall()
+
+    task_keys = set()
+
+    for row in rows:
+        metadata = json.loads(row["metadata"] or "{}")
+
+        for task in metadata.get("tasks", []):
+            task_key = task.get("task_key")
+
+            if task_key:
+                task_keys.add(str(task_key))
+
+    return task_keys
 
 def update_capture_session_status(
     session_key,
@@ -1421,6 +1609,39 @@ def claim_capture_retry(session_key, now=None):
                 expired_segments.append(row["id"])
 
         if failed_rows and not retryable_segments:
+            retry_is_due = connection.execute("""
+                SELECT 1
+                FROM capture_sessions
+                WHERE session_key = ?
+                  AND status = 'failed'
+                  AND next_retry_at IS NOT NULL
+                  AND next_retry_at <= ?
+                  AND attempts < max_attempts
+                  AND julianday(planned_end_at) > julianday(?)
+            """, (
+                str(session_key),
+                now_iso,
+                now_iso,
+            )).fetchone()
+
+            if retry_is_due:
+                for segment_id in expired_segments:
+                    connection.execute("""
+                        UPDATE capture_segments
+                        SET status = 'cancelled',
+                            ended_at = ?,
+                            error_message = ?,
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                          AND status = 'failed'
+                    """, (
+                        now_iso,
+                        "Capture segment time window expired before retry could start.",
+                        segment_id,
+                    ))
+
+                connection.commit()
+
             return False
 
         cursor = connection.execute("""
