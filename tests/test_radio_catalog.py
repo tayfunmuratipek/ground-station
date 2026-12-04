@@ -154,6 +154,53 @@ class TestRadioCatalogLoading(unittest.TestCase):
             session=self.session,
         )
 
+    def test_load_gr_satellites_supports_yml_and_yaml(self):
+        directory = Path(self.temp_dir.name)
+
+        yml_file = directory / "satellite-one.yml"
+        yaml_file = directory / "satellite-two.yaml"
+
+        yml_file.write_text(
+            """
+norad: 12345
+name: SATELLITE-ONE
+transmitters:
+  beacon:
+    frequency: 145950000
+""",
+            encoding="utf-8",
+        )
+
+        yaml_file.write_text(
+            """
+norad: 67890
+name: SATELLITE-TWO
+transmitters:
+  telemetry:
+    frequency: 436500000
+""",
+            encoding="utf-8",
+        )
+
+        with patch.object(
+            self.catalog,
+            "GR_SATELLITES_DIR",
+            self.temp_dir.name,
+        ):
+            records = self.catalog._load_gr_satellites_records()
+
+        self.assertEqual(len(records), 2)
+
+        self.assertEqual(
+            {record["norad_id"] for record in records},
+            {12345, 67890},
+        )
+
+        self.assertEqual(
+            {record["frequency_hz"] for record in records},
+            {145950000.0, 436500000.0},
+        )
+
     def test_fresh_cache_is_used_without_network(self):
         cache = self.catalog.satnogs_cache_path
         cache.write_text('[{"norad_cat_id": 123}]')

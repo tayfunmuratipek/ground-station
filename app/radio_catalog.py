@@ -167,7 +167,10 @@ class RadioCatalog:
             )
 
         records = []
-        yaml_files = sorted(directory.glob("*.yml"))
+        yaml_files = sorted(
+            list(directory.glob("*.yml"))
+            + list(directory.glob("*.yaml"))
+        )
 
         if not yaml_files:
             raise RuntimeError(

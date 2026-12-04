@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from datetime import datetime, timezone
 
-from app.database import initialize_database
+from app.database import initialize_database, configure_database
 from app.satellite_tracker import SatelliteTracker
 from app.frequency_tracker import FrequencyTracker
 from app.runtime_planner import RuntimePlanner
@@ -101,6 +101,13 @@ def start_ground_station():
     logging.info("====================================")
 
     prepare_storage(config)
+
+    database_path = (
+        Path(config["storage"]["database_dir"])
+        / "groundstation.db"
+    )
+    configure_database(database_path)
+
     initialize_database()
     logging.info("Database initialized successfully")
 
@@ -113,7 +120,13 @@ def start_ground_station():
         logging.info("SDR disabled - hardware not connected")
 
     tracker = SatelliteTracker(config_path=str(CONFIG_PATH))
-    scheduler = ListeningScheduler()
+    scheduler = ListeningScheduler(
+        database_path=database_path,
+        output_path=(
+            Path(config["storage"]["archive_dir"])
+            / "listening_schedule.json"
+        ),
+    )
 
     frequency_tracker = FrequencyTracker(tracker)
     planner = RuntimePlanner(frequency_tracker=frequency_tracker)

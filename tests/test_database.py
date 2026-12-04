@@ -107,6 +107,66 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         self.database_patch.stop()
         self.temp_dir.cleanup()
 
+    def test_foreign_keys_are_enabled_on_every_connection(self):
+        with database.get_connection() as connection:
+            result = connection.execute(
+                "PRAGMA foreign_keys"
+            ).fetchone()[0]
+
+        self.assertEqual(result, 1)
+
+    def test_capture_segment_foreign_key_and_cascade_delete(self):
+        session_key = "foreign-key-cascade-test"
+        self._create_session_for_status_test(session_key)
+
+        segment_id = database.create_capture_segment(
+            session_key,
+            segment_index=1,
+        )
+
+        with database.get_connection() as connection:
+            segment = connection.execute(
+                """
+                SELECT id
+                FROM capture_segments
+                WHERE id = ?
+                """,
+                (segment_id,),
+            ).fetchone()
+
+        self.assertIsNotNone(segment)
+
+        with database.get_connection() as connection:
+            connection.execute(
+                "DELETE FROM capture_sessions WHERE session_key = ?",
+                (session_key,),
+            )
+
+        with database.get_connection() as connection:
+            remaining = connection.execute(
+                """
+                SELECT id
+                FROM capture_segments
+                WHERE id = ?
+                """,
+                (segment_id,),
+            ).fetchone()
+
+        self.assertIsNone(remaining)
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            with database.get_connection() as connection:
+                connection.execute(
+                    """
+                    INSERT INTO capture_segments (
+                        capture_session_key,
+                        segment_index
+                    )
+                    VALUES (?, ?)
+                    """,
+                    ("nonexistent-session", 1),
+                )
+
     def test_migration_adds_transmitter_metadata_columns(self):
         with database.get_connection() as connection:
             columns = {
@@ -484,6 +544,102 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
                 145800000,
                 145800000,
             ))
+
+    def test_complete_capture_session_with_tasks_is_atomic(self):
+        session_key = "atomic-completion-success"
+
+        self._create_session_for_status_test(session_key)
+
+        database.update_capture_session_status(
+            session_key,
+            "capturing",
+        )
+
+        self._create_listening_task_for_status_test(
+            "atomic-task-pending",
+        )
+        self._create_listening_task_for_status_test(
+            "atomic-task-active",
+        )
+
+        database.update_listening_task_status(
+            "atomic-task-active",
+            "active",
+        )
+
+        result = database.complete_capture_session_with_tasks(
+            session_key,
+            [
+                {"task_key": "atomic-task-pending"},
+                {"task_key": "atomic-task-active"},
+            ],
+        )
+
+        self.assertTrue(result)
+
+        stored_session = database.get_capture_session(
+            session_key,
+        )
+        self.assertEqual(stored_session["status"], "completed")
+        self.assertIsNotNone(stored_session["ended_at"])
+
+        for task_key in (
+            "atomic-task-pending",
+            "atomic-task-active",
+        ):
+            stored_task = self._get_listening_task_status_row(
+                task_key,
+            )
+            self.assertEqual(stored_task["status"], "completed")
+            self.assertIsNotNone(stored_task["completed_at"])
+
+    def test_complete_capture_session_rolls_back_on_invalid_task(self):
+        session_key = "atomic-completion-rollback"
+
+        self._create_session_for_status_test(session_key)
+
+        database.update_capture_session_status(
+            session_key,
+            "capturing",
+        )
+
+        self._create_listening_task_for_status_test(
+            "atomic-task-valid",
+        )
+        self._create_listening_task_for_status_test(
+            "atomic-task-skipped",
+        )
+
+        database.update_listening_task_status(
+            "atomic-task-skipped",
+            "skipped",
+        )
+
+        with self.assertRaises(ValueError):
+            database.complete_capture_session_with_tasks(
+                session_key,
+                [
+                    {"task_key": "atomic-task-valid"},
+                    {"task_key": "atomic-task-skipped"},
+                ],
+            )
+
+        stored_session = database.get_capture_session(
+            session_key,
+        )
+        self.assertEqual(stored_session["status"], "capturing")
+        self.assertIsNone(stored_session["ended_at"])
+
+        valid_task = self._get_listening_task_status_row(
+            "atomic-task-valid",
+        )
+        self.assertEqual(valid_task["status"], "pending")
+        self.assertIsNone(valid_task["completed_at"])
+
+        skipped_task = self._get_listening_task_status_row(
+            "atomic-task-skipped",
+        )
+        self.assertEqual(skipped_task["status"], "skipped")
 
     def _get_listening_task_status_row(self, task_key):
         with database.get_connection() as connection:

@@ -31,6 +31,7 @@ class TestDecoderPipeline(unittest.TestCase):
             "protocol": "AX25",
             "raw_file_path": "/tmp/test.iq",
             "capture_session_key": "test-session",
+            "capture_segment_id": 42,
         }
 
     def register_decoder(self, decoder):
@@ -78,6 +79,14 @@ class TestDecoderPipeline(unittest.TestCase):
         self.assertEqual(
             self.saved_messages[0]["decoder"],
             "test-decoder",
+        )
+        self.assertEqual(
+            self.saved_messages[0]["capture_session_key"],
+            "test-session",
+        )
+        self.assertEqual(
+            self.saved_messages[0]["capture_segment_id"],
+            42,
         )
 
     def test_multiple_decoded_messages(self):
@@ -165,6 +174,14 @@ class TestDecoderPipeline(unittest.TestCase):
         self.assertEqual(
             self.saved_messages[0]["decode_status"],
             "unsupported",
+        )
+        self.assertEqual(
+            self.saved_messages[0]["capture_session_key"],
+            "test-session",
+        )
+        self.assertEqual(
+            self.saved_messages[0]["capture_segment_id"],
+            42,
         )
 
     def test_fallback_rejects_unsupported_norad_id(self):
@@ -329,6 +346,14 @@ class TestDecoderPipeline(unittest.TestCase):
 
             self.assertEqual(result["status"], "decoded")
             self.assertEqual(result["messages_saved"], 1)
+            self.assertEqual(
+                self.saved_messages[0]["capture_session_key"],
+                "test-session",
+            )
+            self.assertEqual(
+                self.saved_messages[0]["capture_segment_id"],
+                42,
+            )
             self.assertEqual(
                 [len(chunk) for chunk in received_chunks],
                 [4, 4, 4, 4, 4],

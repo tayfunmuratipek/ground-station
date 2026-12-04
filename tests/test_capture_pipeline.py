@@ -173,6 +173,17 @@ class TestCapturePipeline(unittest.TestCase):
             segments[0]["iq_file_path"],
             recording["iq_file_path"],
         )
+        self.assertEqual(
+            segments[0]["metadata"]["iq_sha256"],
+            recording["sha256"],
+        )
+        self.assertEqual(
+            segments[0]["metadata"]["iq_metadata_file_path"],
+            recording["metadata_file_path"],
+        )
+        self.assertTrue(
+            segments[0]["metadata"]["iq_verified"],
+        )
 
     def test_session_metadata_is_preserved_in_segment_and_recording(self):
         session_metadata = {
@@ -326,11 +337,28 @@ class TestCapturePipeline(unittest.TestCase):
         )
 
         self.assertEqual(len(segments), 1)
-        self.assertEqual(segments[0]["status"], "failed")
+
+        segment = segments[0]
+
+        self.assertEqual(segment["status"], "failed")
         self.assertIn(
             "SHA-256 checksum does not match",
-            segments[0]["error_message"],
+            segment["error_message"],
         )
+
+        self.assertIsNotNone(segment["iq_file_path"])
+        self.assertTrue(Path(segment["iq_file_path"]).is_file())
+        self.assertGreater(segment["file_size_bytes"], 0)
+
+        self.assertIsInstance(segment["metadata"], dict)
+        self.assertEqual(
+            len(segment["metadata"]["iq_sha256"]),
+            64,
+        )
+        self.assertTrue(
+            segment["metadata"]["iq_metadata_file_path"]
+        )
+        self.assertFalse(segment["metadata"]["iq_verified"])
 
     def test_source_failure_marks_segment_failed(self):
         pipeline = CapturePipeline(

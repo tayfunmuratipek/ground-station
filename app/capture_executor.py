@@ -8,8 +8,10 @@ from app.database import (
     get_capture_session,
     update_capture_session_status,
     update_listening_task_status,
+    complete_capture_session_with_tasks,
     claim_capture_retry,
     schedule_capture_retry,
+    get_retryable_capture_sessions,
 )
 
 from app.runtime_planner import RuntimePlanner
@@ -25,24 +27,6 @@ class CaptureExecutor:
     It persists capture sessions and their planned IQ segments.
     """
 
-    @staticmethod
-    def _update_session_task_status(session, status):
-        tasks = session.get("tasks", [])
-
-        for task in tasks:
-            task_key = task.get("task_key")
-
-            if not task_key:
-                continue
-
-            try:
-                update_listening_task_status(
-                    task_key,
-                    status,
-                )
-            except KeyError:
-                continue
-
     def __init__(
         self,
         planner=None,
@@ -50,6 +34,7 @@ class CaptureExecutor:
         segment_manager=None,
         dry_run=True,
         pipeline=None,
+        iq_storage=None,
     ):
         self.planner = planner or RuntimePlanner()
         self.segment_planner = (
@@ -60,6 +45,7 @@ class CaptureExecutor:
         )
         self.pipeline = pipeline or CapturePipeline(
             segment_manager=self.segment_manager,
+            iq_storage=iq_storage,
         )
         self.dry_run = bool(dry_run)
 
@@ -125,8 +111,11 @@ class CaptureExecutor:
         dynamic_transmitter_fields = {
             "doppler_shift_hz",
             "observed_frequency_hz",
+            "correction_frequency_hz",
+            "radial_velocity_m_s",
             "doppler_timestamp",
             "tracking_status",
+            "tuning_frequency_hz",
         }
 
         def stable_transmitter(transmitter):
@@ -288,8 +277,43 @@ class CaptureExecutor:
         }
 
         session = plan.get("session")
+        retry_session_key = None
 
-        if session is None:
+        retryable_sessions = get_retryable_capture_sessions(
+            now=now,
+            limit=20,
+        )
+
+        if retryable_sessions:
+            retry_record = retryable_sessions[0]
+            retry_metadata = retry_record["metadata"]
+
+            session = {
+                "start_at": retry_record["planned_start_at"],
+                "end_at": retry_record["planned_end_at"],
+                "center_frequency_hz": retry_record[
+                    "center_frequency_hz"
+                ],
+                "low_hz": retry_record["low_hz"],
+                "high_hz": retry_record["high_hz"],
+                "bandwidth_hz": retry_record["bandwidth_hz"],
+                "task_count": retry_record["task_count"],
+                "satellite_count": retry_record["satellite_count"],
+                "tasks": retry_metadata.get("tasks", []),
+                "score": retry_metadata.get("score"),
+            }
+
+            retry_session_key = retry_record["session_key"]
+            result["retry_candidate"] = True
+
+        elif session is None:
+            result["status"] = "idle"
+            result["message"] = (
+                "No suitable listening session."
+            )
+            return result
+
+        elif session is None:
             result["status"] = "idle"
             result["message"] = (
                 "No suitable listening session."
@@ -298,7 +322,6 @@ class CaptureExecutor:
 
         start_at = self._parse_time(session["start_at"])
         end_at = self._parse_time(session["end_at"])
-
         result["session"] = session
 
         if end_at <= start_at:
@@ -308,13 +331,19 @@ class CaptureExecutor:
             )
             return result
 
-        session_key = self._create_session_key(session)
+        session_key = (
+            retry_session_key
+            if retry_session_key is not None
+            else self._create_session_key(session)
+        )
+
         result["session_key"] = session_key
 
-        result["database_created"] = create_capture_session(
-            session,
-            session_key,
-        )
+        if retry_session_key is None:
+            result["database_created"] = create_capture_session(
+                session,
+                session_key,
+            )
 
         database_session = get_capture_session(session_key)
 
@@ -550,13 +579,9 @@ class CaptureExecutor:
         )
 
         if segments and completed_count == len(segments):
-            update_capture_session_status(
+            complete_capture_session_with_tasks(
                 session_key,
-                "completed",
-            )
-            self._update_session_task_status(
-                session,
-                "completed",
+                session.get("tasks", []),
             )
 
             result["status"] = "completed"

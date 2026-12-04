@@ -83,6 +83,7 @@ class CaptureSegmentManager:
         ended_at=None,
         iq_file_path=None,
         file_size_bytes=None,
+        metadata=None,
     ):
         updated = update_capture_segment_status(
             segment_id,
@@ -90,11 +91,10 @@ class CaptureSegmentManager:
             ended_at=ended_at,
             iq_file_path=iq_file_path,
             file_size_bytes=file_size_bytes,
+            metadata=metadata,
         )
-
         if not updated:
             return False
-
         return get_capture_segment(segment_id)
 
     def fail_segment(
@@ -104,6 +104,7 @@ class CaptureSegmentManager:
         ended_at=None,
         iq_file_path=None,
         file_size_bytes=None,
+        metadata=None,
     ):
         updated = update_capture_segment_status(
             segment_id,
@@ -112,11 +113,10 @@ class CaptureSegmentManager:
             ended_at=ended_at,
             iq_file_path=iq_file_path,
             file_size_bytes=file_size_bytes,
+            metadata=metadata,
         )
-
         if not updated:
             return False
-
         return get_capture_segment(segment_id)
 
     def get_segments(self, session_key):

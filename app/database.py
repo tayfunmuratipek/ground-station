@@ -10,6 +10,14 @@ DATABASE_PATH = Path(
     "/var/lib/ground-station/database/groundstation.db"
 )
 
+def configure_database(database_path):
+    global DATABASE_PATH
+
+    if not database_path:
+        raise ValueError("Database path is required")
+
+    DATABASE_PATH = Path(database_path)
+
 @contextmanager
 def get_connection():
     connection = sqlite3.connect(
@@ -17,6 +25,7 @@ def get_connection():
         timeout=30,
     )
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
 
     try:
         with connection:
@@ -582,12 +591,54 @@ def _reconcile_pending_tasks_for_pass(
     updated = 0
     skipped = 0
 
+    def update_active_session_references(
+        old_task_key,
+        new_task_key,
+    ):
+        sessions = connection.execute("""
+            SELECT session_key, metadata
+            FROM capture_sessions
+            WHERE status IN ('planned', 'waiting', 'capturing')
+        """).fetchall()
+
+        for session in sessions:
+            try:
+                metadata = json.loads(session["metadata"] or "{}")
+            except (TypeError, ValueError):
+                continue
+
+            tasks = metadata.get("tasks", [])
+            changed = False
+
+            for session_task in tasks:
+                if session_task.get("task_key") != old_task_key:
+                    continue
+
+                session_task["task_key"] = new_task_key
+                session_task["rise_at"] = new_rise_at
+                session_task["set_at"] = new_set_at
+                session_task["satellite_name"] = satellite_name
+                session_task["max_elevation_deg"] = max_elevation
+                changed = True
+
+            if changed:
+                connection.execute("""
+                    UPDATE capture_sessions
+                    SET metadata = ?
+                    WHERE session_key = ?
+                """, (
+                    json.dumps(metadata),
+                    session["session_key"],
+                ))
+
     for task in pending_tasks:
         task_data = dict(task)
-
         task_data["rise_at"] = new_rise_at
         task_data["set_at"] = new_set_at
+        task_data["satellite_name"] = satellite_name
+        task_data["max_elevation_deg"] = max_elevation
 
+        old_task_key = str(task["task_key"])
         new_task_key = _task_key(task_data)
 
         existing = connection.execute("""
@@ -613,10 +664,15 @@ def _reconcile_pending_tasks_for_pass(
                 task["id"],
             ))
 
+            update_active_session_references(
+                old_task_key,
+                new_task_key,
+            )
+
             skipped += 1
             continue
 
-        connection.execute("""
+        result = connection.execute("""
             UPDATE listening_tasks
             SET
                 task_key = ?,
@@ -636,7 +692,12 @@ def _reconcile_pending_tasks_for_pass(
             task["id"],
         ))
 
-        updated += 1
+        if result.rowcount == 1:
+            update_active_session_references(
+                old_task_key,
+                new_task_key,
+            )
+            updated += 1
 
     return {
         "updated": updated,
@@ -1099,21 +1160,56 @@ def get_pending_listening_tasks(now=None, limit=100):
 
     return tasks
 
-
 def skip_expired_listening_tasks(now=None):
     now_text = _normalize_timestamp(now)
 
     with get_connection() as connection:
-        cursor = connection.execute("""
-            UPDATE listening_tasks
-            SET status = 'skipped',
-                updated_at = CURRENT_TIMESTAMP
+        active_sessions = connection.execute("""
+            SELECT metadata
+            FROM capture_sessions
+            WHERE status IN ('planned', 'waiting', 'capturing')
+              AND planned_end_at > ?
+        """, (now_text,)).fetchall()
+
+        protected_task_keys = set()
+
+        for session in active_sessions:
+            try:
+                metadata = json.loads(session["metadata"] or "{}")
+            except (TypeError, ValueError):
+                continue
+
+            for task in metadata.get("tasks", []):
+                task_key = task.get("task_key")
+                if task_key:
+                    protected_task_keys.add(str(task_key))
+
+        expired_tasks = connection.execute("""
+            SELECT id, task_key
+            FROM listening_tasks
             WHERE status = 'pending'
               AND set_at <= ?
-        """, (now_text,))
+        """, (now_text,)).fetchall()
+
+        skipped = 0
+
+        for task in expired_tasks:
+            if str(task["task_key"]) in protected_task_keys:
+                continue
+
+            cursor = connection.execute("""
+                UPDATE listening_tasks
+                SET
+                    status = 'skipped',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                  AND status = 'pending'
+            """, (task["id"],))
+
+            skipped += cursor.rowcount
 
         connection.commit()
-        return cursor.rowcount
+        return skipped
 
 def update_listening_task_status(task_key, status, error=None):
     allowed_statuses = {
@@ -1332,6 +1428,82 @@ def get_active_capture_task_keys(now=None):
                 task_keys.add(str(task_key))
 
     return task_keys
+
+def complete_capture_session_with_tasks(session_key, tasks):
+    task_keys = []
+
+    for task in tasks or []:
+        task_key = task.get("task_key")
+        if not task_key:
+            continue
+        task_keys.append(str(task_key))
+
+    completed_at = datetime.now(timezone.utc).isoformat()
+
+    with get_connection() as connection:
+        session = connection.execute("""
+            SELECT status
+            FROM capture_sessions
+            WHERE session_key = ?
+        """, (str(session_key),)).fetchone()
+
+        if session is None:
+            raise KeyError(
+                f"Capture session not found: {session_key}"
+            )
+
+        session_status = session["status"]
+
+        if session_status not in {"capturing", "completed"}:
+            raise ValueError(
+                f"Cannot complete capture session from "
+                f"status: {session_status}"
+            )
+
+        for task_key in task_keys:
+            task = connection.execute("""
+                SELECT status
+                FROM listening_tasks
+                WHERE task_key = ?
+            """, (task_key,)).fetchone()
+
+            if task is None:
+                raise KeyError(
+                    f"Listening task not found: {task_key}"
+                )
+
+            current_status = task["status"]
+
+            if current_status == "completed":
+                continue
+
+            if current_status not in {"pending", "active"}:
+                raise ValueError(
+                    f"Invalid task transition: "
+                    f"{current_status} -> completed "
+                    f"for task {task_key}"
+                )
+
+            connection.execute("""
+                UPDATE listening_tasks
+                SET status = 'completed',
+                    completed_at = ?,
+                    last_error = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE task_key = ?
+            """, (completed_at, task_key))
+
+        if session_status == "capturing":
+            connection.execute("""
+                UPDATE capture_sessions
+                SET status = 'completed',
+                    ended_at = ?,
+                    error_message = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE session_key = ?
+            """, (completed_at, str(session_key)))
+
+    return True
 
 def update_capture_session_status(
     session_key,
@@ -1801,7 +1973,6 @@ def get_capture_segments(session_key):
 
     return segments
 
-
 def update_capture_segment_status(
     segment_id,
     status,
@@ -1814,6 +1985,7 @@ def update_capture_segment_status(
     gain_db=None,
     iq_file_path=None,
     file_size_bytes=None,
+    metadata=None,
 ):
     allowed_statuses = {
         "planned",
@@ -1822,9 +1994,11 @@ def update_capture_segment_status(
         "failed",
         "cancelled",
     }
-
     if status not in allowed_statuses:
         raise ValueError(f"Invalid capture segment status: {status}")
+
+    if metadata is not None and not isinstance(metadata, dict):
+        raise TypeError("Segment metadata must be a dictionary")
 
     transitions = {
         "planned": {"recording", "failed", "cancelled"},
@@ -1836,7 +2010,7 @@ def update_capture_segment_status(
 
     with get_connection() as connection:
         row = connection.execute("""
-            SELECT status
+            SELECT status, metadata
             FROM capture_segments
             WHERE id = ?
         """, (int(segment_id),)).fetchone()
@@ -1854,6 +2028,10 @@ def update_capture_segment_status(
                 f"Invalid capture segment transition: "
                 f"{current_status} -> {status}"
             )
+
+        current_metadata = json.loads(row["metadata"] or "{}")
+        if metadata is not None:
+            current_metadata.update(metadata)
 
         now = datetime.now(timezone.utc).isoformat()
 
@@ -1878,6 +2056,7 @@ def update_capture_segment_status(
                 gain_db = COALESCE(?, gain_db),
                 iq_file_path = COALESCE(?, iq_file_path),
                 file_size_bytes = COALESCE(?, file_size_bytes),
+                metadata = ?,
                 error_message = ?,
                 updated_at = ?
             WHERE id = ?
@@ -1892,6 +2071,7 @@ def update_capture_segment_status(
             gain_db,
             iq_file_path,
             file_size_bytes,
+            json.dumps(current_metadata, sort_keys=True),
             error,
             now,
             int(segment_id),

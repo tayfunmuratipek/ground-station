@@ -259,6 +259,9 @@ class CapturePipeline:
             session_metadata,
         )
 
+        recording = None
+        verified = None
+
         try:
             started_segment = self.segment_manager.start_segment(
                 segment_id,
@@ -290,6 +293,13 @@ class CapturePipeline:
                 ended_at=datetime.now(timezone.utc).isoformat(),
                 iq_file_path=verified["iq_file_path"],
                 file_size_bytes=verified["file_size_bytes"],
+                metadata={
+                    "iq_sha256": verified["sha256"],
+                    "iq_metadata_file_path": verified.get(
+                        "metadata_file_path"
+                    ),
+                    "iq_verified": True,
+                },
             )
 
             if not completed_segment:
@@ -305,13 +315,29 @@ class CapturePipeline:
             }
 
         except Exception as exc:
+            file_info = verified or recording or {}
+
+            segment_metadata = {}
+
+            if file_info.get("sha256"):
+                segment_metadata["iq_sha256"] = file_info["sha256"]
+
+            if file_info.get("metadata_file_path"):
+                segment_metadata["iq_metadata_file_path"] = (
+                    file_info["metadata_file_path"]
+                )
+
+            segment_metadata["iq_verified"] = verified is not None
+
             self.segment_manager.fail_segment(
                 segment_id,
                 error=str(exc),
                 ended_at=datetime.now(timezone.utc).isoformat(),
+                iq_file_path=file_info.get("iq_file_path"),
+                file_size_bytes=file_info.get("file_size_bytes"),
+                metadata=segment_metadata,
             )
             raise
-
 
     def process_due_segments(
         self,
@@ -498,6 +524,8 @@ class CapturePipeline:
         )
 
         segment_id = segment["id"]
+        recording = None
+        verified = None
 
         try:
             started_segment = self.segment_manager.start_segment(
@@ -530,6 +558,13 @@ class CapturePipeline:
                 ended_at=datetime.now(timezone.utc).isoformat(),
                 iq_file_path=verified["iq_file_path"],
                 file_size_bytes=verified["file_size_bytes"],
+                metadata={
+                    "iq_sha256": verified["sha256"],
+                    "iq_metadata_file_path": verified.get(
+                        "metadata_file_path"
+                    ),
+                    "iq_verified": True,
+                },
             )
 
             if not completed_segment:
@@ -545,9 +580,26 @@ class CapturePipeline:
             }
 
         except Exception as exc:
+            file_info = verified or recording or {}
+
+            segment_metadata = {}
+
+            if file_info.get("sha256"):
+                segment_metadata["iq_sha256"] = file_info["sha256"]
+
+            if file_info.get("metadata_file_path"):
+                segment_metadata["iq_metadata_file_path"] = (
+                    file_info["metadata_file_path"]
+                )
+
+            segment_metadata["iq_verified"] = verified is not None
+
             self.segment_manager.fail_segment(
                 segment_id,
                 error=str(exc),
                 ended_at=datetime.now(timezone.utc).isoformat(),
+                iq_file_path=file_info.get("iq_file_path"),
+                file_size_bytes=file_info.get("file_size_bytes"),
+                metadata=segment_metadata,
             )
             raise

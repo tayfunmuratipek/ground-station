@@ -70,7 +70,7 @@ class ListeningSchedulerTransmitterTests(unittest.TestCase):
             145800000,
             "gr_satellites",
             "GMSK",
-            "active",
+            "definition",
             "GMSK",
             9600,
             "AX.25",

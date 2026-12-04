@@ -414,6 +414,52 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(counts["sessions"], 2)
         self.assertEqual(counts["messages"], 1)
 
+    def test_expired_pending_task_linked_to_active_session_is_protected(self):
+        self._insert_listening_task(
+            "protected_pending",
+            "pending",
+            self.old,
+        )
+        self._insert_listening_task(
+            "expired_pending",
+            "pending",
+            self.old,
+        )
+        self._insert_session(
+            "active_session",
+            status="capturing",
+        )
+
+        with database.get_connection() as connection:
+            connection.execute("""
+                UPDATE capture_sessions
+                SET
+                    planned_end_at = ?,
+                    metadata = ?
+                WHERE session_key = ?
+            """, (
+                (self.now + timedelta(minutes=10)).isoformat(),
+                '{"tasks": [{"task_key": "protected_pending"}]}',
+                "active_session",
+            ))
+
+        skipped = database.skip_expired_listening_tasks(
+            now=self.now,
+        )
+
+        with database.get_connection() as connection:
+            statuses = {
+                row["task_key"]: row["status"]
+                for row in connection.execute("""
+                    SELECT task_key, status
+                    FROM listening_tasks
+                """).fetchall()
+            }
+
+        self.assertEqual(skipped, 1)
+        self.assertEqual(statuses["protected_pending"], "pending")
+        self.assertEqual(statuses["expired_pending"], "skipped")
+
     def test_terminal_listening_tasks_are_deleted_but_pending_and_active_remain(self):
         self._insert_listening_task("completed", "completed", self.old)
         self._insert_listening_task("failed", "failed", self.old)

@@ -82,7 +82,7 @@ class ListeningScheduler:
         JOIN radio_frequencies r
             ON p.norad_id = r.norad_id
         WHERE p.set_at >= ?
-          AND r.status = 'active'
+          AND r.status IN ('active', 'definition')
           AND r.high_hz >= ?
           AND r.low_hz <= ?
         ORDER BY p.rise_at

@@ -50,6 +50,9 @@ class TestCaptureExecutor(unittest.TestCase):
                 "baudrate": 9600,
                 "framing": "AX.25",
                 "transmitter_name": "TX-1",
+                "correction_frequency_hz": 145_800_125.5,
+                "radial_velocity_m_s": -258.0,
+                "tuning_frequency_hz": 145_800_125.5,
             }
         ]
         second_transmitters = [
@@ -58,6 +61,9 @@ class TestCaptureExecutor(unittest.TestCase):
                 "baudrate": 4800,
                 "framing": "AX.25",
                 "transmitter_name": "TX-2",
+                "correction_frequency_hz": 145_799_149.75,
+                "radial_velocity_m_s": 1750.0,
+                "tuning_frequency_hz": 145_799_149.75,
             }
         ]
 
@@ -348,6 +354,186 @@ class TestCaptureExecutor(unittest.TestCase):
                 self.assertEqual(row["status"], "pending")
                 self.assertEqual(row["attempts"], 0)
                 self.assertIsNone(row["started_at"])
+
+    def test_execute_once_retries_due_session_without_new_plan(self):
+        import tempfile
+        from pathlib import Path
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        from app import database
+
+        now = datetime.now(timezone.utc)
+        retry_time = now + timedelta(seconds=31)
+
+        session = self.make_session([])
+        session.update({
+            "start_at": (now - timedelta(minutes=1)).isoformat(),
+            "end_at": (now + timedelta(minutes=10)).isoformat(),
+            "bandwidth_hz": 2_000_000,
+            "task_count": 1,
+            "satellite_count": 1,
+            "score": 100,
+        })
+        session["tasks"][0]["rise_at"] = session["start_at"]
+        session["tasks"][0]["set_at"] = session["end_at"]
+
+        class EmptyPlanner:
+            def build_plan(self, now=None):
+                return {
+                    "status": "idle",
+                    "candidate_count": 0,
+                    "session": None,
+                }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "capture_test.db"
+
+            with patch.object(
+                database,
+                "DATABASE_PATH",
+                database_path,
+            ):
+                database.initialize_database()
+
+                session_key = "independent-retry-session"
+
+                database.create_capture_session(
+                    session,
+                    session_key,
+                )
+                database.update_capture_session_status(
+                    session_key,
+                    "capturing",
+                )
+                database.update_capture_session_status(
+                    session_key,
+                    "failed",
+                    error="Initial capture failure",
+                )
+
+                self.assertTrue(
+                    database.schedule_capture_retry(
+                        session_key,
+                        now=now,
+                    )
+                )
+
+                executor = CaptureExecutor(
+                    planner=EmptyPlanner(),
+                    dry_run=True,
+                )
+
+                result = executor.execute_once(now=retry_time)
+
+                self.assertEqual(
+                    result["session_key"],
+                    session_key,
+                )
+                self.assertTrue(result["retry_claimed"])
+                self.assertEqual(result["status"], "capturing")
+
+                stored = database.get_capture_session(session_key)
+                self.assertEqual(stored["status"], "capturing")
+                self.assertEqual(stored["attempts"], 2)
+                self.assertIsNone(stored["next_retry_at"])
+
+    def test_due_retry_has_priority_over_new_planner_session(self):
+        import tempfile
+        from pathlib import Path
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        from app import database
+
+        now = datetime.now(timezone.utc)
+        retry_time = now + timedelta(seconds=31)
+
+        session = self.make_session([])
+        session.update({
+            "start_at": (now - timedelta(minutes=1)).isoformat(),
+            "end_at": (now + timedelta(minutes=10)).isoformat(),
+            "bandwidth_hz": 2_000_000,
+            "task_count": 1,
+            "satellite_count": 1,
+            "score": 100,
+        })
+        session["tasks"][0]["rise_at"] = session["start_at"]
+        session["tasks"][0]["set_at"] = session["end_at"]
+
+        new_session = self.make_session([])
+        new_session["start_at"] = (
+            now - timedelta(minutes=1)
+        ).isoformat()
+        new_session["end_at"] = (
+            now + timedelta(minutes=10)
+        ).isoformat()
+        new_session.update({
+            "bandwidth_hz": 2_000_000,
+            "task_count": 1,
+            "satellite_count": 1,
+            "score": 100,
+        })
+        new_session["tasks"][0]["norad_id"] = 99999
+        new_session["tasks"][0]["rise_at"] = new_session["start_at"]
+        new_session["tasks"][0]["set_at"] = new_session["end_at"]
+
+        class NewSessionPlanner:
+            def build_plan(self, now=None):
+                return {
+                    "status": "ready",
+                    "candidate_count": 1,
+                    "session": new_session,
+                }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "capture_test.db"
+
+            with patch.object(
+                database,
+                "DATABASE_PATH",
+                database_path,
+            ):
+                database.initialize_database()
+
+                session_key = "priority-retry-session"
+
+                database.create_capture_session(
+                    session,
+                    session_key,
+                )
+                database.update_capture_session_status(
+                    session_key,
+                    "capturing",
+                )
+                database.update_capture_session_status(
+                    session_key,
+                    "failed",
+                    error="Initial capture failure",
+                )
+
+                self.assertTrue(
+                    database.schedule_capture_retry(
+                        session_key,
+                        now=now,
+                    )
+                )
+
+                executor = CaptureExecutor(
+                    planner=NewSessionPlanner(),
+                    dry_run=True,
+                )
+
+                result = executor.execute_once(now=retry_time)
+
+                self.assertEqual(
+                    result["session_key"],
+                    session_key,
+                )
+                self.assertTrue(result["retry_claimed"])
+                self.assertEqual(result["status"], "capturing")
+
+                stored = database.get_capture_session(session_key)
+                self.assertEqual(stored["status"], "capturing")
+                self.assertEqual(stored["attempts"], 2)
 
 if __name__ == "__main__":
     unittest.main()
