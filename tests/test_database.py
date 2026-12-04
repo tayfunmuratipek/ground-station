@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-
+from contextlib import closing
 from app import database
 from datetime import datetime
 
@@ -22,82 +22,85 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         )
         self.database_patch.start()
 
-        with sqlite3.connect(self.database_path) as connection:
-            connection.execute("""
-                CREATE TABLE radio_frequencies (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    norad_id INTEGER NOT NULL,
-                    description TEXT,
-                    low_hz REAL NOT NULL,
-                    high_hz REAL NOT NULL,
-                    source TEXT NOT NULL,
-                    mode TEXT NOT NULL DEFAULT '',
-                    status TEXT NOT NULL DEFAULT '',
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                    UNIQUE(
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            with connection:
+                connection.execute("""
+                    CREATE TABLE radio_frequencies (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        norad_id INTEGER NOT NULL,
+                        description TEXT,
+                        low_hz REAL NOT NULL,
+                        high_hz REAL NOT NULL,
+                        source TEXT NOT NULL,
+                        mode TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT '',
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE(
+                            norad_id,
+                            low_hz,
+                            high_hz,
+                            source,
+                            mode,
+                            status
+                        )
+                    )
+                """)
+
+                connection.execute("""
+                    CREATE TABLE listening_tasks (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        task_key TEXT NOT NULL UNIQUE,
+                        norad_id INTEGER NOT NULL,
+                        satellite_name TEXT NOT NULL,
+                        rise_at TEXT NOT NULL,
+                        set_at TEXT NOT NULL,
+                        low_hz REAL NOT NULL,
+                        high_hz REAL NOT NULL,
+                        center_frequency_hz REAL NOT NULL,
+                        max_elevation_deg REAL,
+                        modes TEXT NOT NULL DEFAULT '[]',
+                        mode_classification TEXT NOT NULL DEFAULT '{}',
+                        sources TEXT NOT NULL DEFAULT '[]',
+                        status TEXT NOT NULL DEFAULT 'pending'
+                            CHECK (
+                                status IN (
+                                    'pending',
+                                    'active',
+                                    'completed',
+                                    'failed',
+                                    'skipped'
+                                )
+                            ),
+                        attempts INTEGER NOT NULL DEFAULT 0,
+                        last_error TEXT,
+                        started_at TEXT,
+                        completed_at TEXT,
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            with connection:
+                connection.execute("""
+                    INSERT INTO radio_frequencies (
                         norad_id,
+                        description,
                         low_hz,
                         high_hz,
                         source,
                         mode,
                         status
                     )
-                )
-            """)
-            connection.execute("""
-                CREATE TABLE listening_tasks (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    task_key TEXT NOT NULL UNIQUE,
-                    norad_id INTEGER NOT NULL,
-                    satellite_name TEXT NOT NULL,
-                    rise_at TEXT NOT NULL,
-                    set_at TEXT NOT NULL,
-                    low_hz REAL NOT NULL,
-                    high_hz REAL NOT NULL,
-                    center_frequency_hz REAL NOT NULL,
-                    max_elevation_deg REAL,
-                    modes TEXT NOT NULL DEFAULT '[]',
-                    mode_classification TEXT NOT NULL DEFAULT '{}',
-                    sources TEXT NOT NULL DEFAULT '[]',
-                    status TEXT NOT NULL DEFAULT 'pending'
-                        CHECK (
-                            status IN (
-                                'pending',
-                                'active',
-                                'completed',
-                                'failed',
-                                'skipped'
-                            )
-                        ),
-                    attempts INTEGER NOT NULL DEFAULT 0,
-                    last_error TEXT,
-                    started_at TEXT,
-                    completed_at TEXT,
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-                )
-            """)
-        with sqlite3.connect(self.database_path) as connection:
-            connection.execute("""
-                INSERT INTO radio_frequencies (
-                    norad_id,
-                    description,
-                    low_hz,
-                    high_hz,
-                    source,
-                    mode,
-                    status
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (
-                99999,
-                "Legacy frequency",
-                145800000,
-                145900000,
-                "legacy_test",
-                "FM",
-                "active",
-            ))
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    99999,
+                    "Legacy frequency",
+                    145800000,
+                    145900000,
+                    "legacy_test",
+                    "FM",
+                    "active",
+                ))
         database.initialize_database()
 
     def tearDown(self):

@@ -124,10 +124,36 @@ def run_retention_report(now=None, delete=False):
         # ---------------------------------------------------------
         # SATELLITE PASSES
         # ---------------------------------------------------------
-
         row = connection.execute(
             """
-            SELECT COUNT(*) AS count
+            SELECT
+                COUNT(*) AS old_total,
+                COALESCE(
+                    SUM(
+                        CASE WHEN EXISTS (
+                            SELECT 1
+                            FROM listening_tasks lt
+                            WHERE lt.norad_id = satellite_passes.norad_id
+                              AND lt.rise_at = satellite_passes.rise_at
+                              AND lt.set_at = satellite_passes.set_at
+                              AND lt.status IN ('pending', 'active')
+                        )
+                        THEN 1 ELSE 0 END
+                    ), 0
+                ) AS protected,
+                COALESCE(
+                    SUM(
+                        CASE WHEN NOT EXISTS (
+                            SELECT 1
+                            FROM listening_tasks lt
+                            WHERE lt.norad_id = satellite_passes.norad_id
+                              AND lt.rise_at = satellite_passes.rise_at
+                              AND lt.set_at = satellite_passes.set_at
+                              AND lt.status IN ('pending', 'active')
+                        )
+                        THEN 1 ELSE 0 END
+                    ), 0
+                ) AS total_candidates
             FROM satellite_passes
             WHERE julianday(set_at) < julianday(?)
             """,
@@ -135,7 +161,9 @@ def run_retention_report(now=None, delete=False):
         ).fetchone()
 
         report["satellite_passes"] = {
-            "total_candidates": row["count"]
+            "old_total": row["old_total"],
+            "protected": row["protected"],
+            "total_candidates": row["total_candidates"],
         }
 
         # ---------------------------------------------------------
@@ -263,11 +291,19 @@ def run_retention_report(now=None, delete=False):
             )
             deleted["listening_tasks"] = cursor.rowcount
 
-            # Delete old satellite passes.
+            # Delete old satellite passes without pending or active tasks.
             cursor = connection.execute(
                 """
                 DELETE FROM satellite_passes
                 WHERE julianday(set_at) < julianday(?)
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM listening_tasks lt
+                      WHERE lt.norad_id = satellite_passes.norad_id
+                        AND lt.rise_at = satellite_passes.rise_at
+                        AND lt.set_at = satellite_passes.set_at
+                        AND lt.status IN ('pending', 'active')
+                  )
                 """,
                 (pass_cutoff,),
             )
@@ -325,8 +361,10 @@ def run_retention_report(now=None, delete=False):
     print(f"  Candidates: {report['listening_tasks']}")
 
     print("\nSatellite passes:")
+    print(f"  Old total: {report['satellite_passes']['old_total']}")
+    print(f"  Protected: {report['satellite_passes']['protected']}")
     print(
-        f"  Candidates: "
+        f"  Safe candidates: "
         f"{report['satellite_passes']['total_candidates']}"
     )
 

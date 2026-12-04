@@ -1,7 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
-
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -24,45 +24,46 @@ class SatellitePassReconciliationTests(unittest.TestCase):
         )
         self.database_patch.start()
 
-        with sqlite3.connect(self.database_path) as connection:
-            connection.execute("""
-                CREATE TABLE satellite_passes (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    norad_id INTEGER NOT NULL,
-                    satellite_name TEXT NOT NULL,
-                    rise_at TEXT NOT NULL,
-                    set_at TEXT NOT NULL,
-                    max_elevation_deg REAL NOT NULL,
-                    sources TEXT,
-                    UNIQUE(norad_id, rise_at, set_at)
-                )
-            """)
-
-            connection.execute("""
-                CREATE TABLE listening_tasks (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    task_key TEXT NOT NULL UNIQUE,
-                    norad_id INTEGER NOT NULL,
-                    satellite_name TEXT NOT NULL,
-                    rise_at TEXT NOT NULL,
-                    set_at TEXT NOT NULL,
-                    low_hz REAL NOT NULL,
-                    high_hz REAL NOT NULL,
-                    center_frequency_hz REAL NOT NULL,
-                    max_elevation_deg REAL,
-                    modes TEXT NOT NULL DEFAULT '[]',
-                    mode_classification TEXT NOT NULL DEFAULT '{}',
-                    sources TEXT NOT NULL DEFAULT '[]',
-                    status TEXT NOT NULL DEFAULT 'pending',
-                    attempts INTEGER NOT NULL DEFAULT 0,
-                    last_error TEXT,
-                    started_at TEXT,
-                    completed_at TEXT,
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                    transmitters TEXT NOT NULL DEFAULT '[]'
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            with connection:
+                connection.execute("""
+                    CREATE TABLE satellite_passes (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        norad_id INTEGER NOT NULL,
+                        satellite_name TEXT NOT NULL,
+                        rise_at TEXT NOT NULL,
+                        set_at TEXT NOT NULL,
+                        max_elevation_deg REAL NOT NULL,
+                        sources TEXT,
+                        UNIQUE(norad_id, rise_at, set_at)
                     )
-                    """)
+                """)
+
+                connection.execute("""
+                    CREATE TABLE listening_tasks (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        task_key TEXT NOT NULL UNIQUE,
+                        norad_id INTEGER NOT NULL,
+                        satellite_name TEXT NOT NULL,
+                        rise_at TEXT NOT NULL,
+                        set_at TEXT NOT NULL,
+                        low_hz REAL NOT NULL,
+                        high_hz REAL NOT NULL,
+                        center_frequency_hz REAL NOT NULL,
+                        max_elevation_deg REAL,
+                        modes TEXT NOT NULL DEFAULT '[]',
+                        mode_classification TEXT NOT NULL DEFAULT '{}',
+                        sources TEXT NOT NULL DEFAULT '[]',
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        attempts INTEGER NOT NULL DEFAULT 0,
+                        last_error TEXT,
+                        started_at TEXT,
+                        completed_at TEXT,
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        transmitters TEXT NOT NULL DEFAULT '[]'
+                    )
+                """)
 
     def tearDown(self):
         self.database_patch.stop()
