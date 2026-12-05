@@ -332,7 +332,7 @@ Example structure:
   "storage": {
     "database_dir": "/var/lib/ground-station/database",
     "archive_dir": "/var/lib/ground-station/archive",
-    "raw": "/var/lib/ground-station/raw",
+    "raw_dir": "/var/lib/ground-station/raw",
     "decoded": "/var/lib/ground-station/decoded"
   },
   "sdr": {
@@ -784,7 +784,7 @@ bilgileri içeriyorsa public repoya eklenmemelidir.
   "storage": {
     "database_dir": "/var/lib/ground-station/database",
     "archive_dir": "/var/lib/ground-station/archive",
-    "raw": "/var/lib/ground-station/raw",
+    "raw_dir": "/var/lib/ground-station/raw",
     "decoded": "/var/lib/ground-station/decoded"
   },
   "sdr": {
