@@ -240,6 +240,10 @@ class TestCaptureExecutor(unittest.TestCase):
                 self.assertIsNotNone(stored["ended_at"])
 
     def test_invalid_time_range_does_not_create_database_record(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from app import database
         from datetime import datetime, timezone
 
         session = self.make_session([])
@@ -254,21 +258,31 @@ class TestCaptureExecutor(unittest.TestCase):
                     "session": session,
                 }
 
-        executor = CaptureExecutor(
-            planner=FakePlanner(),
-            dry_run=True,
-        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "capture_test.db"
 
-        result = executor.execute_once(
-            now=datetime(
-                2026, 12, 2, 12, 0,
-                tzinfo=timezone.utc,
-            )
-        )
+            with patch.object(
+                database,
+                "DATABASE_PATH",
+                database_path,
+            ):
+                database.initialize_database()
 
-        self.assertEqual(result["status"], "invalid")
-        self.assertFalse(result["database_created"])
-        self.assertIsNone(result["session_key"])
+                executor = CaptureExecutor(
+                    planner=FakePlanner(),
+                    dry_run=True,
+                )
+
+                result = executor.execute_once(
+                    now=datetime(
+                        2026, 12, 2, 12, 0,
+                        tzinfo=timezone.utc,
+                    )
+                )
+
+                self.assertEqual(result["status"], "invalid")
+                self.assertFalse(result["database_created"])
+                self.assertIsNone(result["session_key"])
 
     def test_dry_run_does_not_activate_listening_tasks(self):
         import tempfile

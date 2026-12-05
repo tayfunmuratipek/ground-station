@@ -6,7 +6,11 @@ import time
 from pathlib import Path
 from datetime import datetime, timezone
 from app.capture_segment_manager import CaptureSegmentManager
-from app.database import initialize_database, configure_database
+from app.database import (
+    initialize_database,
+    configure_database,
+    recover_interrupted_capture_sessions,
+)
 from app.satellite_tracker import SatelliteTracker
 from app.frequency_tracker import FrequencyTracker
 from app.runtime_planner import RuntimePlanner
@@ -116,6 +120,13 @@ def start_ground_station():
     initialize_database()
     logging.info("Database initialized successfully")
 
+    recovered_sessions = recover_interrupted_capture_sessions()
+
+    logging.info(
+        "Interrupted capture recovery completed: %s session(s) recovered",
+        recovered_sessions,
+    )
+
     if config["sdr"]["enabled"]:
         logging.warning(
             "SDR is enabled in configuration, but real capture "
@@ -137,7 +148,7 @@ def start_ground_station():
     planner = RuntimePlanner(frequency_tracker=frequency_tracker)
 
     iq_storage = IQStorage(
-        base_dir=config["storage"]["raw"],
+        base_dir=config["storage"]["raw_dir"],
     )
 
     segment_manager = CaptureSegmentManager()

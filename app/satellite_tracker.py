@@ -1,7 +1,7 @@
-
 import csv
 import json
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path
@@ -557,7 +557,15 @@ class SatelliteTracker:
             satellite = self.satellites.get(norad_id)
             if satellite is None:
                 continue
+            candidate_started = time.perf_counter()
 
+            logger.info(
+                "Pass candidate started: %d/%d NORAD=%s name=%s",
+                index,
+                len(candidate_ids),
+                norad_id,
+                satellite.name,
+            )
             try:
                 # Fast vectorized screening before the expensive event search.
                 topocentric = (
@@ -565,7 +573,14 @@ class SatelliteTracker:
                 ).at(sample_times)
 
                 sampled_altitudes = topocentric.altaz()[0].degrees
+                screening_elapsed = time.perf_counter() - candidate_started
 
+                logger.info(
+                    "Pass candidate screening completed: NORAD=%s elapsed=%.3fs max_elevation=%.2f",
+                    norad_id,
+                    screening_elapsed,
+                    max(sampled_altitudes),
+                )
                 if max(sampled_altitudes) < minimum_elevation - 5:
                     continue
 
@@ -574,6 +589,14 @@ class SatelliteTracker:
                     start_time,
                     end_time,
                     altitude_degrees=minimum_elevation,
+                )
+                events_elapsed = time.perf_counter() - candidate_started
+
+                logger.info(
+                    "Pass candidate events completed: NORAD=%s elapsed=%.3fs events=%d",
+                    norad_id,
+                    events_elapsed,
+                    len(events),
                 )
 
                 current_pass = {}

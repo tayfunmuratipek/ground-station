@@ -1,5 +1,6 @@
 import unittest
 import tempfile
+import sqlite3
 from app import database
 from pathlib import Path
 from app.gr_satellites_decoder import register_gr_satellites_decoder
@@ -737,6 +738,252 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
 
         self.assertEqual(count, 1)
 
+    def test_new_decoder_version_creates_new_database_row(self):
+        def decoder(iq_data, context):
+            return {
+                "message_content": "Versioned decoder message",
+                "message_type": "test",
+                "payload_hex": "010203",
+            }
+
+        first_registry = DecoderRegistry()
+        first_registry.register(
+            DecoderDefinition(
+                name="integration-decoder",
+                protocols={"AX25"},
+                modulations={"AFSK"},
+                description="Decoder version test",
+                available=True,
+                decoder=decoder,
+                metadata={"version": "1.0"},
+            )
+        )
+
+        second_registry = DecoderRegistry()
+        second_registry.register(
+            DecoderDefinition(
+                name="integration-decoder",
+                protocols={"AX25"},
+                modulations={"AFSK"},
+                description="Decoder version test",
+                available=True,
+                decoder=decoder,
+                metadata={"version": "2.0"},
+            )
+        )
+
+        first_pipeline = DecoderPipeline(
+            registry=first_registry,
+            message_saver=database.save_message,
+        )
+        second_pipeline = DecoderPipeline(
+            registry=second_registry,
+            message_saver=database.save_message,
+        )
+
+        first = first_pipeline.process(
+            b"\x01\x02\x03",
+            self.context,
+        )
+        second = second_pipeline.process(
+            b"\x01\x02\x03",
+            self.context,
+        )
+
+        with database.get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT decoder_version, dedupe_key
+                FROM messages
+                WHERE dedupe_key IS NOT NULL
+                ORDER BY id
+                """
+            ).fetchall()
+
+        self.assertEqual(first["status"], "decoded")
+        self.assertEqual(second["status"], "decoded")
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(
+            [row["decoder_version"] for row in rows],
+            ["1.0", "2.0"],
+        )
+        self.assertNotEqual(
+            rows[0]["dedupe_key"],
+            rows[1]["dedupe_key"],
+        )
+
+    def test_retry_after_partial_database_failure_does_not_duplicate_messages(self):
+        def decoder(iq_data, context):
+            return [
+                {
+                    "message_content": "First retry message",
+                    "message_type": "test",
+                },
+                {
+                    "message_content": "Second retry message",
+                    "message_type": "test",
+                },
+            ]
+
+        self.register_decoder(decoder)
+
+        save_calls = 0
+
+        def failing_once_saver(message):
+            nonlocal save_calls
+            save_calls += 1
+
+            if save_calls == 2:
+                raise sqlite3.OperationalError(
+                    "Synthetic temporary database failure"
+                )
+
+            return database.save_message(message)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=failing_once_saver,
+        )
+
+        with self.assertRaisesRegex(
+            sqlite3.OperationalError,
+            "Synthetic temporary database failure",
+        ):
+            pipeline.process(b"\x01\x02\x03", self.context)
+
+        result = pipeline.process(b"\x01\x02\x03", self.context)
+
+        with database.get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT message_content, dedupe_key
+                FROM messages
+                ORDER BY id
+                """
+            ).fetchall()
+
+        self.assertEqual(result["status"], "decoded")
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(
+            [row["message_content"] for row in rows],
+            ["First retry message", "Second retry message"],
+        )
+        self.assertEqual(
+            len({row["dedupe_key"] for row in rows}),
+            2,
+        )
+
+    def test_database_write_failure_propagates_after_first_saved_message(self):
+        def decoder(iq_data, context):
+            return [
+                {
+                    "message_content": "First saved message",
+                    "message_type": "test",
+                },
+                {
+                    "message_content": "Second message fails",
+                    "message_type": "test",
+                },
+            ]
+
+        self.register_decoder(decoder)
+
+        save_calls = 0
+
+        def failing_saver(message):
+            nonlocal save_calls
+            save_calls += 1
+
+            if save_calls == 2:
+                raise sqlite3.OperationalError(
+                    "Synthetic database write failure"
+                )
+
+            return database.save_message(message)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=failing_saver,
+        )
+
+        with self.assertRaisesRegex(
+            sqlite3.OperationalError,
+            "Synthetic database write failure",
+        ):
+            pipeline.process(b"\x01\x02\x03", self.context)
+
+        with database.get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT message_content, dedupe_key
+                FROM messages
+                ORDER BY id
+                """
+            ).fetchall()
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            rows[0]["message_content"],
+            "First saved message",
+        )
+        self.assertIsNotNone(rows[0]["dedupe_key"])
+
+    def test_invalid_output_preserves_valid_messages_and_saves_partial_status(self):
+        def decoder(iq_data, context):
+            return [
+                {
+                    "message_content": "Valid message one",
+                    "message_type": "test",
+                },
+                "invalid decoder output",
+                {
+                    "message_content": "Valid message two",
+                    "message_type": "test",
+                },
+            ]
+
+        self.register_decoder(decoder)
+        result = self.make_pipeline().process(
+            b"\x01\x02\x03",
+            self.context,
+        )
+
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["messages_saved"], 3)
+        self.assertEqual(len(result["errors"]), 1)
+
+        with database.get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT message_content, decode_status, dedupe_key
+                FROM messages
+                ORDER BY id
+                """
+            ).fetchall()
+
+        self.assertEqual(len(rows), 3)
+
+        decoded_rows = [
+            row for row in rows
+            if row["dedupe_key"] is not None
+        ]
+        status_rows = [
+            row for row in rows
+            if row["dedupe_key"] is None
+        ]
+
+        self.assertEqual(len(decoded_rows), 2)
+        self.assertEqual(len(status_rows), 1)
+
+        self.assertEqual(
+            {row["message_content"] for row in decoded_rows},
+            {"Valid message one", "Valid message two"},
+        )
+        self.assertEqual(
+            status_rows[0]["decode_status"],
+            "partial",
+        )
+
     def test_different_outputs_are_both_saved_to_database(self):
         def decoder(iq_data, context):
             return [
@@ -860,6 +1107,209 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
                 rows[0]["message_content"],
                 "Repeated stream message",
             )
+
+    def test_streaming_retry_after_partial_database_failure_does_not_duplicate_messages(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            storage = IQStorage(
+                base_dir=Path(temp_dir) / "raw",
+                max_storage_bytes=1024 * 1024,
+                min_free_bytes=0,
+                chunk_size=4,
+            )
+
+            recording = storage.write_recording(
+                b"\x01\x02\x03\x04",
+                {
+                    "norad_id": 25544,
+                    "satellite_name": "ISS",
+                    "center_frequency_hz": 145800000,
+                    "sample_rate_hz": 48000,
+                    "sample_format": "ci8_interleaved",
+                    "device_name": "Test Source",
+                },
+                recording_id="db-stream-retry",
+            )
+
+            registry = DecoderRegistry()
+            registry.register(
+                DecoderDefinition(
+                    name="test-stream-retry-decoder",
+                    protocols={"AX25"},
+                    modulations={"AFSK"},
+                    description="Streaming retry test",
+                    available=True,
+                    decoder=lambda chunks, context: (
+                        list(chunks)
+                        and [
+                            {
+                                "message_content": "First stream retry message",
+                                "message_type": "test",
+                            },
+                            {
+                                "message_content": "Second stream retry message",
+                                "message_type": "test",
+                            },
+                        ]
+                    ),
+                    metadata={"version": "1.0"},
+                )
+            )
+
+            save_calls = 0
+
+            def failing_once_saver(message):
+                nonlocal save_calls
+                save_calls += 1
+
+                if save_calls == 2:
+                    raise sqlite3.OperationalError(
+                        "Synthetic temporary streaming database failure"
+                    )
+
+                return database.save_message(message)
+
+            pipeline = DecoderPipeline(
+                registry=registry,
+                message_saver=failing_once_saver,
+                iq_storage=storage,
+            )
+
+            context = {
+                **self.context,
+                "capture_session_key": "stream-retry-session",
+                "capture_segment_id": 505,
+            }
+
+            with self.assertRaisesRegex(
+                sqlite3.OperationalError,
+                "Synthetic temporary streaming database failure",
+            ):
+                pipeline.process_recording(
+                    recording["iq_file_path"],
+                    context,
+                    chunk_size=4,
+                )
+
+            result = pipeline.process_recording(
+                recording["iq_file_path"],
+                context,
+                chunk_size=4,
+            )
+
+            with database.get_connection() as connection:
+                rows = connection.execute(
+                    """
+                    SELECT message_content, dedupe_key
+                    FROM messages
+                    ORDER BY id
+                    """
+                ).fetchall()
+
+            self.assertEqual(result["status"], "decoded")
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(
+                [row["message_content"] for row in rows],
+                [
+                    "First stream retry message",
+                    "Second stream retry message",
+                ],
+            )
+            self.assertEqual(
+                len({row["dedupe_key"] for row in rows}),
+                2,
+            )
+
+    def test_streaming_database_write_failure_propagates_after_first_saved_message(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            storage = IQStorage(
+                base_dir=Path(temp_dir) / "raw",
+                max_storage_bytes=1024 * 1024,
+                min_free_bytes=0,
+                chunk_size=4,
+            )
+
+            recording = storage.write_recording(
+                b"\x01\x02\x03\x04",
+                {
+                    "norad_id": 25544,
+                    "satellite_name": "ISS",
+                    "center_frequency_hz": 145800000,
+                    "sample_rate_hz": 48000,
+                    "sample_format": "ci8_interleaved",
+                    "device_name": "Test Source",
+                },
+                recording_id="db-stream-write-failure",
+            )
+
+            registry = DecoderRegistry()
+            registry.register(
+                DecoderDefinition(
+                    name="test-stream-failure-decoder",
+                    protocols={"AX25"},
+                    modulations={"AFSK"},
+                    description="Streaming database failure test",
+                    available=True,
+                    decoder=lambda chunks, context: (
+                        list(chunks)
+                        and [
+                            {"message_content": "First stream message"},
+                            {"message_content": "Second stream message"},
+                        ]
+                    ),
+                    metadata={"version": "1.0"},
+                )
+            )
+
+            save_calls = 0
+
+            def failing_saver(message):
+                nonlocal save_calls
+                save_calls += 1
+
+                if save_calls == 2:
+                    raise sqlite3.OperationalError(
+                        "Synthetic streaming database failure"
+                    )
+
+                return database.save_message(message)
+
+            pipeline = DecoderPipeline(
+                registry=registry,
+                message_saver=failing_saver,
+                iq_storage=storage,
+            )
+
+            context = {
+                **self.context,
+                "capture_session_key": "stream-failure-session",
+                "capture_segment_id": 504,
+            }
+
+            with self.assertRaisesRegex(
+                sqlite3.OperationalError,
+                "Synthetic streaming database failure",
+            ):
+                pipeline.process_recording(
+                    recording["iq_file_path"],
+                    context,
+                    chunk_size=4,
+                )
+
+            with database.get_connection() as connection:
+                rows = connection.execute(
+                    """
+                    SELECT message_content, dedupe_key
+                    FROM messages
+                    ORDER BY id
+                    """
+                ).fetchall()
+
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(
+                rows[0]["message_content"],
+                "First stream message",
+            )
+            self.assertIsNotNone(rows[0]["dedupe_key"])
 
     def test_streaming_recording_saves_different_outputs_separately(self):
         with tempfile.TemporaryDirectory() as temp_dir:

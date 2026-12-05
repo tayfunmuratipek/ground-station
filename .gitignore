@@ -3,6 +3,8 @@ __pycache__/
 *.py[cod]
 *.backup*
 *.pre_database
+*.pre-*
+*.bak
 
 # Virtual environments
 .venv/
@@ -15,21 +17,26 @@ config/station.json
 
 # Databases and runtime data
 *.db
+*.db-*
 *.sqlite
+*.sqlite-*
 *.sqlite3
-*.log
+*.sqlite3-*
 logs/
 backups/
+data/ground_station.sqlite
+data/raw/
+data/cache/
 
 # SDR recordings and generated binary data
 *.iq
 *.wav
 *.cfile
 
-# Database files, backups and SQLite sidecars
-*.db*
-*.sqlite*
-*.sqlite3*
+# SQLite sidecars
+*-wal
+*-shm
+*-journal
 
 # Private keys and certificates
 *.pem
