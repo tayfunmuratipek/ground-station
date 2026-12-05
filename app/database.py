@@ -252,11 +252,19 @@ def initialize_database():
             "metadata": (
                 "ALTER TABLE messages ADD COLUMN metadata TEXT"
             ),
+            "dedupe_key": (
+                "ALTER TABLE messages ADD COLUMN dedupe_key TEXT"
+            ),
         }
 
         for column_name, migration_sql in message_migrations.items():
             if column_name not in message_columns:
                 connection.execute(migration_sql)
+
+        connection.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_dedupe_key
+            ON messages(dedupe_key)
+        """)
 
         if "capture_segment_id" not in message_columns:
             connection.execute("""
@@ -2104,9 +2112,11 @@ def save_message(message):
                 decode_status,
                 capture_session_key,
                 capture_segment_id,
-                metadata
+                metadata,
+                dedupe_key
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(dedupe_key) DO NOTHING
         """, (
             normalized["satellite_name"],
             normalized["norad_id"],
@@ -2125,11 +2135,24 @@ def save_message(message):
             normalized["capture_session_key"],
             normalized["capture_segment_id"],
             json.dumps(normalized["metadata"], allow_nan=False),
+            normalized["dedupe_key"],
         ))
 
         connection.commit()
-        return cursor.lastrowid
 
+        if normalized["dedupe_key"] is not None:
+            existing = connection.execute(
+                """
+                SELECT id
+                FROM messages
+                WHERE dedupe_key = ?
+                """,
+                (normalized["dedupe_key"],),
+            ).fetchone()
+
+            return existing["id"]
+
+        return cursor.lastrowid
 
 def get_messages(norad_id=None, limit=100):
     limit = int(limit)

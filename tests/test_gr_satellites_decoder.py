@@ -99,6 +99,52 @@ class TestGrSatellitesDecoder(unittest.TestCase):
             stderr="",
         )
 
+    def test_context_satellite_overrides_recording_metadata(self):
+        context = {
+            **self.context,
+            "norad_id": 12345,
+            "satellite_name": "Second Satellite",
+        }
+
+        recording, metadata = (
+            self.decoder._get_recording_metadata(context)
+        )
+
+        self.assertEqual(metadata["norad_id"], 12345)
+        self.assertEqual(
+            metadata["satellite_name"],
+            "Second Satellite",
+        )
+        self.assertEqual(
+            metadata["sample_rate_hz"],
+            48000,
+        )
+        self.assertEqual(
+            metadata["center_frequency_hz"],
+            145800000,
+        )
+
+        self.assertEqual(
+            recording["metadata"]["norad_id"],
+            25544,
+        )
+        self.assertEqual(
+            recording["metadata"]["satellite_name"],
+            "ISS",
+        )
+
+    def test_recording_metadata_is_preserved_without_override(self):
+        recording, metadata = (
+            self.decoder._get_recording_metadata(self.context)
+        )
+
+        self.assertEqual(metadata["norad_id"], 25544)
+        self.assertEqual(metadata["satellite_name"], "ISS")
+        self.assertIs(
+            recording["metadata"],
+            self.context["iq_recording"]["metadata"],
+        )
+
     def test_successful_decode(self):
         iq_data = bytes([
             100, 0,

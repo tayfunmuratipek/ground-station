@@ -1187,5 +1187,58 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
             {"waiting", "capturing"},
         )
 
+    def test_save_message_with_duplicate_dedupe_key_returns_existing_id(self):
+        message = {
+            "captured_at": "2026-12-05T12:00:00+00:00",
+            "norad_id": 25544,
+            "satellite_name": "ISS",
+            "decoder": "test_decoder",
+            "message_content": "Test message",
+            "capture_segment_id": 123,
+            "dedupe_key": "duplicate-test-key",
+        }
+
+        first_id = database.save_message(message)
+        second_id = database.save_message(message)
+
+        self.assertEqual(first_id, second_id)
+
+        with database.get_connection() as connection:
+            count = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM messages
+                WHERE dedupe_key = ?
+                """,
+                ("duplicate-test-key",),
+            ).fetchone()[0]
+
+        self.assertEqual(count, 1)
+
+    def test_save_message_without_dedupe_key_allows_multiple_rows(self):
+        message = {
+            "captured_at": "2026-12-05T12:00:00+00:00",
+            "norad_id": 25544,
+            "satellite_name": "ISS",
+            "message_content": "Legacy message",
+        }
+
+        first_id = database.save_message(message)
+        second_id = database.save_message(message)
+
+        self.assertNotEqual(first_id, second_id)
+
+        with database.get_connection() as connection:
+            count = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM messages
+                WHERE message_content = ?
+                """,
+                ("Legacy message",),
+            ).fetchone()[0]
+
+        self.assertEqual(count, 2)
+
 if __name__ == "__main__":
     unittest.main()

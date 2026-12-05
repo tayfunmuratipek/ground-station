@@ -5,14 +5,19 @@ import time
 
 from pathlib import Path
 from datetime import datetime, timezone
-
+from app.capture_segment_manager import CaptureSegmentManager
 from app.database import initialize_database, configure_database
 from app.satellite_tracker import SatelliteTracker
 from app.frequency_tracker import FrequencyTracker
 from app.runtime_planner import RuntimePlanner
 from app.listening_scheduler import ListeningScheduler
 from app.capture_executor import CaptureExecutor
+from app.capture_pipeline import CapturePipeline
 from app.retention import run_retention_report
+from app.iq_storage import IQStorage
+from app.decoder_registry import DecoderRegistry
+from app.decoder_pipeline import DecoderPipeline
+from app.gr_satellites_decoder import register_gr_satellites_decoder
 
 PROJECT_DIR = Path("/opt/ground-station")
 CONFIG_PATH = PROJECT_DIR / "config" / "station.json"
@@ -131,10 +136,34 @@ def start_ground_station():
     frequency_tracker = FrequencyTracker(tracker)
     planner = RuntimePlanner(frequency_tracker=frequency_tracker)
 
+    iq_storage = IQStorage(
+        base_dir=config["storage"]["raw"],
+    )
+
+    segment_manager = CaptureSegmentManager()
+
+    decoder_registry = DecoderRegistry()
+    register_gr_satellites_decoder(decoder_registry)
+
+    decoder_pipeline = DecoderPipeline(
+        registry=decoder_registry,
+        iq_storage=iq_storage,
+    )
+
+    capture_pipeline = CapturePipeline(
+        segment_manager=segment_manager,
+        iq_storage=iq_storage,
+        decoder_pipeline=decoder_pipeline,
+    )
+
     executor = CaptureExecutor(
         planner=planner,
         dry_run=True,
+        segment_manager=segment_manager,
+        iq_storage=iq_storage,
+        pipeline=capture_pipeline,
     )
+
     logging.info("Ground Station components initialized")
     logging.info("Operating mode: DRY RUN")
 

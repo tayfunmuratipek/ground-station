@@ -72,6 +72,14 @@ class GrSatellitesDecoder:
                 "IQ recording metadata is invalid"
             )
 
+        metadata = dict(metadata)
+
+        if context.get("norad_id") is not None:
+            metadata["norad_id"] = context["norad_id"]
+
+        if context.get("satellite_name"):
+            metadata["satellite_name"] = context["satellite_name"]
+
         return recording, metadata
 
     @staticmethod

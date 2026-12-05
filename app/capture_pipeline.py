@@ -1,6 +1,5 @@
-
 from datetime import datetime, timezone
-
+from app.decoder_context import build_decoder_contexts
 from app.capture_segment_manager import CaptureSegmentManager
 from app.capture_segment_planner import CaptureSegmentPlanner
 from app.iq_storage import IQStorage
@@ -20,6 +19,7 @@ class CapturePipeline:
         segment_manager=None,
         iq_storage=None,
         source_factory=None,
+        decoder_pipeline=None,
     ):
         self.segment_manager = (
             segment_manager or CaptureSegmentManager()
@@ -28,7 +28,52 @@ class CapturePipeline:
         self.source_factory = (
             source_factory or SimulatedIQSource
         )
+        self.decoder_pipeline = decoder_pipeline
+        if self.decoder_pipeline is not None:
+            self.decoder_pipeline.iq_storage = self.iq_storage
         self.segment_planner = CaptureSegmentPlanner()
+
+    def _decode_recording(
+        self,
+        recording,
+        metadata,
+        session_key,
+        segment_id,
+    ):
+        if self.decoder_pipeline is None:
+            return []
+
+        contexts = build_decoder_contexts({
+            "transmitters": metadata.get("transmitters", []),
+        })
+
+        results = []
+
+        for context in contexts:
+            context["capture_session_key"] = session_key
+            context["capture_segment_id"] = segment_id
+
+            try:
+                result = self.decoder_pipeline.process_recording(
+                    iq_file_path=recording["iq_file_path"],
+                    context=context,
+                    data_formats=context.get("data_formats"),
+                    symbol_rate=context.get("symbol_rate"),
+                )
+            except Exception as exc:
+                result = {
+                    "status": "failed",
+                    "error": str(exc),
+                    "messages_saved": 0,
+                }
+
+            results.append({
+                "norad_id": context["norad_id"],
+                "satellite_name": context["satellite_name"],
+                **result,
+            })
+
+        return results
 
     @staticmethod
     def _build_recording_metadata(source_metadata, session_metadata):
@@ -307,11 +352,28 @@ class CapturePipeline:
                     f"Unable to complete capture segment {segment_id}"
                 )
 
+            decode_results = []
+
+            try:
+                decode_results = self._decode_recording(
+                    recording=verified,
+                    metadata=metadata,
+                    session_key=session_key,
+                    segment_id=segment_id,
+                )
+            except Exception as decode_exc:
+                decode_results = [{
+                    "status": "failed",
+                    "error": str(decode_exc),
+                    "messages_saved": 0,
+                }]
+
             return {
                 "status": "completed",
                 "session_key": session_key,
                 "segment": completed_segment,
                 "recording": verified,
+                "decoding": decode_results,
             }
 
         except Exception as exc:
@@ -572,11 +634,28 @@ class CapturePipeline:
                     f"Unable to complete capture segment {segment_id}"
                 )
 
+            decode_results = []
+
+            try:
+                decode_results = self._decode_recording(
+                    recording=verified,
+                    metadata=metadata,
+                    session_key=session_key,
+                    segment_id=segment_id,
+                )
+            except Exception as decode_exc:
+                decode_results = [{
+                    "status": "failed",
+                    "error": str(decode_exc),
+                    "messages_saved": 0,
+                }]
+
             return {
                 "status": "completed",
                 "session_key": session_key,
                 "segment": completed_segment,
                 "recording": verified,
+                "decoding": decode_results,
             }
 
         except Exception as exc:

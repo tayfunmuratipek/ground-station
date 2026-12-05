@@ -1,10 +1,7 @@
-
 import tempfile
 import unittest
-
 from pathlib import Path
-from unittest.mock import patch
-
+from unittest.mock import Mock, patch
 from app import database
 from app.capture_pipeline import CapturePipeline
 from app.iq_storage import IQStorage
@@ -805,6 +802,101 @@ class TestCapturePipeline(unittest.TestCase):
             stored_segment["error_message"],
             "Capture segment time window expired before recording.",
         )
+
+    def test_completed_recording_is_sent_to_decoder(self):
+        decoder = Mock()
+        decoder.process_recording.return_value = {
+            "status": "decoded",
+            "messages_saved": 1,
+        }
+
+        pipeline = CapturePipeline(
+            iq_storage=self.storage,
+            decoder_pipeline=decoder,
+        )
+
+        result = pipeline.capture_segment(
+            session_key=self.session_key,
+            duration_seconds=0.1,
+            session_metadata={
+                "tasks": [{
+                    "norad_id": 12345,
+                    "satellite_name": "Test Satellite",
+                    "transmitters": [{
+                        "low_hz": 145_800_000,
+                        "high_hz": 145_800_000,
+                        "mode": "GMSK",
+                        "framing": "AX.25",
+                        "baudrate": 9600,
+                    }],
+                }],
+            },
+        )
+
+        decoder.process_recording.assert_called_once()
+
+        call_args = decoder.process_recording.call_args
+
+        self.assertEqual(
+            call_args.kwargs["iq_file_path"],
+            result["recording"]["iq_file_path"],
+        )
+        self.assertEqual(
+            call_args.kwargs["context"]["norad_id"],
+            12345,
+        )
+        self.assertEqual(
+            result["decoding"][0]["status"],
+            "decoded",
+        )
+
+    def test_decoder_failure_does_not_fail_completed_recording(self):
+        decoder = Mock()
+        decoder.process_recording.side_effect = RuntimeError(
+            "Simulated decoder failure"
+        )
+
+        pipeline = CapturePipeline(
+            iq_storage=self.storage,
+            decoder_pipeline=decoder,
+        )
+
+        result = pipeline.capture_segment(
+            session_key=self.session_key,
+            duration_seconds=0.1,
+            session_metadata={
+                "tasks": [{
+                    "norad_id": 12345,
+                    "satellite_name": "Test Satellite",
+                    "transmitters": [{
+                        "low_hz": 145_800_000,
+                        "high_hz": 145_800_000,
+                        "mode": "GMSK",
+                        "framing": "AX.25",
+                        "baudrate": 9600,
+                    }],
+                }],
+            },
+        )
+
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(
+            result["segment"]["status"],
+            "completed",
+        )
+        self.assertEqual(
+            result["decoding"][0]["status"],
+            "failed",
+        )
+        self.assertIn(
+            "Simulated decoder failure",
+            result["decoding"][0]["error"],
+        )
+
+        segments = pipeline.segment_manager.get_segments(
+            self.session_key
+        )
+        self.assertEqual(segments[0]["status"], "completed")
 
 if __name__ == "__main__":
     unittest.main()

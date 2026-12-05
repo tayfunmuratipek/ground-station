@@ -1,0 +1,1167 @@
+import hashlib
+import json
+import sqlite3
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+DATABASE_PATH = Path(
+    "/var/lib/ground-station/database/groundstation.db"
+)
+
+
+def get_connection():
+    connection = sqlite3.connect(DATABASE_PATH)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def _task_key(task):
+    identity = [
+        int(task["norad_id"]),
+        str(task["rise_at"]),
+        str(task["set_at"]),
+        format(float(task["low_hz"]), ".12g"),
+        format(float(task["high_hz"]), ".12g"),
+    ]
+
+    encoded = json.dumps(
+        identity,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    ).encode("utf-8")
+
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _normalize_timestamp(value):
+    if value is None:
+        return datetime.now(timezone.utc).isoformat()
+
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        parsed = datetime.fromisoformat(str(value))
+
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+def initialize_database():
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    with get_connection() as connection:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                satellite_name TEXT,
+                norad_id INTEGER,
+                captured_at TEXT NOT NULL,
+                frequency_hz REAL,
+                signal_strength_db REAL,
+                decoder TEXT,
+                message_type TEXT,
+                message_content TEXT,
+                raw_file_path TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_messages_captured_at
+            ON messages(captured_at)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_messages_norad_id
+            ON messages(norad_id)
+        """)
+
+        message_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(messages)"
+            ).fetchall()
+        }
+
+        message_migrations = {
+            "modulation": (
+                "ALTER TABLE messages ADD COLUMN modulation TEXT"
+            ),
+            "protocol": (
+                "ALTER TABLE messages ADD COLUMN protocol TEXT"
+            ),
+            "decoder_version": (
+                "ALTER TABLE messages ADD COLUMN decoder_version TEXT"
+            ),
+            "payload_hex": (
+                "ALTER TABLE messages ADD COLUMN payload_hex TEXT"
+            ),
+            "decode_status": (
+                "ALTER TABLE messages ADD COLUMN decode_status TEXT"
+            ),
+            "capture_session_key": (
+                "ALTER TABLE messages ADD COLUMN capture_session_key TEXT"
+            ),
+            "metadata": (
+                "ALTER TABLE messages ADD COLUMN metadata TEXT"
+            ),
+        }
+
+        for column_name, migration_sql in message_migrations.items():
+            if column_name not in message_columns:
+                connection.execute(migration_sql)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS satellite_passes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                norad_id INTEGER NOT NULL,
+                satellite_name TEXT NOT NULL,
+                rise_at TEXT NOT NULL,
+                set_at TEXT NOT NULL,
+                max_elevation_deg REAL NOT NULL,
+                sources TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(norad_id, rise_at, set_at)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_passes_rise_at
+            ON satellite_passes(rise_at)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_passes_norad_id
+            ON satellite_passes(norad_id)
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS radio_frequencies (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                norad_id INTEGER NOT NULL,
+                description TEXT,
+                low_hz REAL NOT NULL,
+                high_hz REAL NOT NULL,
+                source TEXT NOT NULL,
+                mode TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT '',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(
+                    norad_id,
+                    low_hz,
+                    high_hz,
+                    source,
+                    mode,
+                    status
+                )
+            )
+        """)
+
+        radio_frequency_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(radio_frequencies)"
+            ).fetchall()
+        }
+
+        radio_frequency_migrations = {
+            "modulation": (
+                "ALTER TABLE radio_frequencies ADD COLUMN modulation TEXT"
+            ),
+            "baudrate": (
+                "ALTER TABLE radio_frequencies ADD COLUMN baudrate INTEGER"
+            ),
+            "framing": (
+                "ALTER TABLE radio_frequencies ADD COLUMN framing TEXT"
+            ),
+            "transmitter_name": (
+                "ALTER TABLE radio_frequencies ADD COLUMN transmitter_name TEXT"
+            ),
+        }
+
+        for column_name, migration_sql in radio_frequency_migrations.items():
+            if column_name not in radio_frequency_columns:
+                connection.execute(migration_sql)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_radio_norad_id
+            ON radio_frequencies(norad_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_radio_frequency
+            ON radio_frequencies(low_hz, high_hz)
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS listening_tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_key TEXT NOT NULL UNIQUE,
+
+                norad_id INTEGER NOT NULL,
+                satellite_name TEXT NOT NULL,
+
+                rise_at TEXT NOT NULL,
+                set_at TEXT NOT NULL,
+
+                low_hz REAL NOT NULL,
+                high_hz REAL NOT NULL,
+                center_frequency_hz REAL NOT NULL,
+
+                max_elevation_deg REAL,
+
+                modes TEXT NOT NULL DEFAULT '[]',
+                mode_classification TEXT NOT NULL DEFAULT '{}',
+                sources TEXT NOT NULL DEFAULT '[]',
+
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (
+                        status IN (
+                            'pending',
+                            'active',
+                            'completed',
+                            'failed',
+                            'skipped'
+                        )
+                    ),
+
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+
+                started_at TEXT,
+                completed_at TEXT,
+
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        listening_task_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(listening_tasks)"
+            ).fetchall()
+        }
+
+        if "transmitters" not in listening_task_columns:
+            connection.execute("""
+                ALTER TABLE listening_tasks
+                ADD COLUMN transmitters TEXT NOT NULL DEFAULT '[]'
+            """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_listening_tasks_status_rise
+            ON listening_tasks(status, rise_at)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_listening_tasks_norad
+            ON listening_tasks(norad_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_listening_tasks_set_at
+            ON listening_tasks(set_at)
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS capture_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                session_key TEXT NOT NULL UNIQUE,
+
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK (
+                        status IN (
+                            'planned',
+                            'waiting',
+                            'capturing',
+                            'completed',
+                            'failed',
+                            'cancelled'
+                        )
+                    ),
+
+                started_at TEXT,
+                ended_at TEXT,
+
+                planned_start_at TEXT NOT NULL,
+                planned_end_at TEXT NOT NULL,
+
+                center_frequency_hz REAL NOT NULL,
+                low_hz REAL NOT NULL,
+                high_hz REAL NOT NULL,
+                bandwidth_hz INTEGER NOT NULL,
+
+                sample_rate_hz INTEGER,
+                device_name TEXT,
+                gain_db REAL,
+
+                iq_file_path TEXT,
+                file_size_bytes INTEGER,
+
+                task_count INTEGER NOT NULL DEFAULT 0,
+                satellite_count INTEGER NOT NULL DEFAULT 0,
+
+                error_message TEXT,
+                metadata TEXT NOT NULL DEFAULT '{}',
+
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+                CHECK (planned_end_at > planned_start_at),
+                CHECK (high_hz >= low_hz),
+                CHECK (bandwidth_hz > 0)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_capture_sessions_status
+            ON capture_sessions(status, planned_start_at)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_capture_sessions_started
+            ON capture_sessions(started_at)
+        """)
+
+        capture_session_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(capture_sessions)"
+            ).fetchall()
+        }
+
+        migrations = {
+            "attempts": (
+                "ALTER TABLE capture_sessions "
+                "ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0"
+            ),
+            "max_attempts": (
+                "ALTER TABLE capture_sessions "
+                "ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 3"
+            ),
+            "next_retry_at": (
+                "ALTER TABLE capture_sessions "
+                "ADD COLUMN next_retry_at TEXT"
+            ),
+        }
+
+        for column_name, migration_sql in migrations.items():
+            if column_name not in capture_session_columns:
+                connection.execute(migration_sql)
+
+        connection.commit()
+
+
+def save_satellite_passes(passes):
+    inserted = 0
+
+    with get_connection() as connection:
+        for satellite_pass in passes:
+            cursor = connection.execute("""
+                INSERT OR IGNORE INTO satellite_passes (
+                    norad_id,
+                    satellite_name,
+                    rise_at,
+                    set_at,
+                    max_elevation_deg,
+                    sources
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                int(satellite_pass["norad_id"]),
+                satellite_pass["satellite"],
+                satellite_pass["rise"],
+                satellite_pass["set"],
+                float(satellite_pass["max_elevation_deg"]),
+                json.dumps(satellite_pass.get("sources", [])),
+            ))
+
+            inserted += cursor.rowcount
+
+        connection.commit()
+
+    return inserted
+
+
+def save_radio_frequencies(frequency_details):
+    inserted = 0
+
+    with get_connection() as connection:
+        for norad_id, frequencies in frequency_details.items():
+            for frequency in frequencies:
+                values = (
+                    int(norad_id),
+                    frequency.get("description") or "",
+                    float(frequency["low_hz"]),
+                    float(frequency["high_hz"]),
+                    frequency["source"],
+                    frequency.get("mode") or "",
+                    frequency.get("status") or "",
+                )
+                identity_values = (
+                    int(norad_id),
+                    float(frequency["low_hz"]),
+                    float(frequency["high_hz"]),
+                    frequency["source"],
+                    frequency.get("mode") or "",
+                    frequency.get("status") or "",
+                )
+                existing = connection.execute("""
+                    SELECT id
+                    FROM radio_frequencies
+                    WHERE norad_id = ?
+                      AND low_hz = ?
+                      AND high_hz = ?
+                      AND source = ?
+                      AND mode = ?
+                      AND status = ?
+                """, identity_values).fetchone()
+
+                connection.execute("""
+                    INSERT INTO radio_frequencies (
+                        norad_id,
+                        description,
+                        low_hz,
+                        high_hz,
+                        source,
+                        mode,
+                        status,
+                        modulation,
+                        baudrate,
+                        framing,
+                        transmitter_name
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+
+                    ON CONFLICT(
+                        norad_id,
+                        low_hz,
+                        high_hz,
+                        source,
+                        mode,
+                        status
+                    )
+                    DO UPDATE SET
+                        description = COALESCE(
+                            NULLIF(excluded.description, ''),
+                            radio_frequencies.description
+                        ),
+                        modulation = COALESCE(
+                            excluded.modulation,
+                            radio_frequencies.modulation
+                        ),
+                        baudrate = COALESCE(
+                            excluded.baudrate,
+                            radio_frequencies.baudrate
+                        ),
+                        framing = COALESCE(
+                            excluded.framing,
+                            radio_frequencies.framing
+                        ),
+                        transmitter_name = COALESCE(
+                            excluded.transmitter_name,
+                            radio_frequencies.transmitter_name
+                        )
+                """, values + (
+                    frequency.get("modulation") or None,
+                    (
+                        int(frequency["baudrate"])
+                        if frequency.get("baudrate") is not None
+                        else None
+                    ),
+                    frequency.get("framing") or None,
+                    frequency.get("transmitter_name") or None,
+                ))
+
+                if existing is None:
+                    inserted += 1
+
+        connection.commit()
+
+    return inserted
+
+
+def save_listening_tasks(tasks, database_path=DATABASE_PATH):
+    inserted = 0
+    updated = 0
+
+    with sqlite3.connect(database_path) as connection:
+        for task in tasks:
+            task_key = _task_key(task)
+
+            existing = connection.execute("""
+                SELECT id
+                FROM listening_tasks
+                WHERE task_key = ?
+            """, (task_key,)).fetchone()
+
+            connection.execute("""
+                INSERT INTO listening_tasks (
+                    task_key,
+                    norad_id,
+                    satellite_name,
+                    rise_at,
+                    set_at,
+                    low_hz,
+                    high_hz,
+                    center_frequency_hz,
+                    max_elevation_deg,
+                    modes,
+                    mode_classification,
+                    sources,
+                    transmitters
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(task_key) DO UPDATE SET
+                    satellite_name = excluded.satellite_name,
+                    max_elevation_deg = excluded.max_elevation_deg,
+                    modes = excluded.modes,
+                    mode_classification = excluded.mode_classification,
+                    sources = excluded.sources,
+                    transmitters = excluded.transmitters,
+                    updated_at = CURRENT_TIMESTAMP
+            """, (
+                task_key,
+                int(task["norad_id"]),
+                task["satellite_name"],
+                task["rise_at"],
+                task["set_at"],
+                float(task["low_hz"]),
+                float(task["high_hz"]),
+                float(task["center_frequency_hz"]),
+                float(task["max_elevation_deg"]),
+                json.dumps(task.get("modes", [])),
+                json.dumps(task.get("mode_classification", {})),
+                json.dumps(task.get("sources", [])),
+                json.dumps(task.get("transmitters", [])),
+            ))
+
+            if existing:
+                updated += 1
+            else:
+                inserted += 1
+
+        connection.commit()
+
+    return {
+        "inserted": inserted,
+        "updated": updated,
+        "total": inserted + updated,
+    }
+
+
+def get_listening_tasks_in_window(
+    start_at,
+    end_at,
+    limit=500,
+):
+    start_text = _normalize_timestamp(start_at)
+    end_text = _normalize_timestamp(end_at)
+
+    if end_text <= start_text:
+        raise ValueError("end_at must be later than start_at")
+
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT *
+            FROM listening_tasks
+            WHERE status = 'pending'
+              AND rise_at < ?
+              AND set_at > ?
+            ORDER BY rise_at ASC, max_elevation_deg DESC
+            LIMIT ?
+        """, (
+            end_text,
+            start_text,
+            int(limit),
+        )).fetchall()
+
+    tasks = []
+
+    for row in rows:
+        task = dict(row)
+        task["modes"] = json.loads(task["modes"])
+        task["mode_classification"] = json.loads(
+            task["mode_classification"]
+        )
+        task["sources"] = json.loads(task["sources"])
+        task["transmitters"] = json.loads(task["transmitters"])
+        tasks.append(task)
+
+    return tasks
+
+
+def get_pending_listening_tasks(now=None, limit=100):
+    now_text = _normalize_timestamp(now)
+
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT *
+            FROM listening_tasks
+            WHERE status = 'pending'
+              AND rise_at <= ?
+              AND set_at > ?
+            ORDER BY rise_at ASC
+            LIMIT ?
+        """, (now_text, now_text, int(limit))).fetchall()
+
+    tasks = []
+
+    for row in rows:
+        task = dict(row)
+        task["modes"] = json.loads(task["modes"])
+        task["mode_classification"] = json.loads(
+            task["mode_classification"]
+        )
+        task["sources"] = json.loads(task["sources"])
+        task["transmitters"] = json.loads(task["transmitters"])
+        tasks.append(task)
+
+    return tasks
+
+
+def skip_expired_listening_tasks(now=None):
+    now_text = _normalize_timestamp(now)
+
+    with get_connection() as connection:
+        cursor = connection.execute("""
+            UPDATE listening_tasks
+            SET status = 'skipped',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE status = 'pending'
+              AND set_at <= ?
+        """, (now_text,))
+
+        connection.commit()
+        return cursor.rowcount
+
+
+def update_listening_task_status(task_key, status, error=None):
+    allowed_statuses = {
+        "pending",
+        "active",
+        "completed",
+        "failed",
+        "skipped",
+    }
+
+    if status not in allowed_statuses:
+        raise ValueError(f"Invalid listening task status: {status}")
+
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT status
+            FROM listening_tasks
+            WHERE task_key = ?
+        """, (task_key,)).fetchone()
+
+        if row is None:
+            raise KeyError(f"Listening task not found: {task_key}")
+
+        current_status = row["status"]
+
+        transitions = {
+            "pending": {"active", "failed", "skipped"},
+            "active": {"completed", "failed"},
+            "failed": {"pending"},
+            "completed": set(),
+            "skipped": set(),
+        }
+
+        if status == current_status:
+            return False
+
+        if status not in transitions[current_status]:
+            raise ValueError(
+                f"Invalid task transition: "
+                f"{current_status} -> {status}"
+            )
+
+        if status == "active":
+            connection.execute("""
+                UPDATE listening_tasks
+                SET status = ?,
+                    attempts = attempts + CASE
+                        WHEN ? = 'capturing' THEN 1
+                        ELSE 0
+                    END,
+                    attempts = attempts + 1,
+                    started_at = CURRENT_TIMESTAMP,
+                    completed_at = NULL,
+                    last_error = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE task_key = ?
+            """, (status, task_key))
+
+        elif status == "completed":
+            connection.execute("""
+                UPDATE listening_tasks
+                SET status = ?,
+                    completed_at = CURRENT_TIMESTAMP,
+                    last_error = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE task_key = ?
+            """, (status, task_key))
+
+        elif status == "failed":
+            connection.execute("""
+                UPDATE listening_tasks
+                SET status = ?,
+                    last_error = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE task_key = ?
+            """, (status, error, task_key))
+
+        elif status == "pending":
+            connection.execute("""
+                UPDATE listening_tasks
+                SET status = ?,
+                    started_at = NULL,
+                    completed_at = NULL,
+                    last_error = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE task_key = ?
+            """, (status, task_key))
+
+        else:
+            connection.execute("""
+                UPDATE listening_tasks
+                SET status = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE task_key = ?
+            """, (status, task_key))
+
+        connection.commit()
+
+    return True
+
+def create_capture_session(session, session_key):
+    required_fields = (
+        "start_at",
+        "end_at",
+        "center_frequency_hz",
+        "low_hz",
+        "high_hz",
+        "bandwidth_hz",
+    )
+
+    missing = [
+        field for field in required_fields
+        if field not in session
+    ]
+
+    if missing:
+        raise ValueError(
+            f"Missing capture session fields: {missing}"
+        )
+
+    start_at = _normalize_timestamp(session["start_at"])
+    end_at = _normalize_timestamp(session["end_at"])
+
+    if end_at <= start_at:
+        raise ValueError("Capture session end must follow start")
+
+    low_hz = float(session["low_hz"])
+    high_hz = float(session["high_hz"])
+    bandwidth_hz = int(session["bandwidth_hz"])
+
+    if high_hz < low_hz:
+        raise ValueError("high_hz must be >= low_hz")
+
+    if bandwidth_hz <= 0:
+        raise ValueError("bandwidth_hz must be positive")
+
+    metadata = {
+        "tasks": session.get("tasks", []),
+        "score": session.get("score"),
+    }
+
+    with get_connection() as connection:
+        cursor = connection.execute("""
+            INSERT OR IGNORE INTO capture_sessions (
+                session_key,
+                status,
+                planned_start_at,
+                planned_end_at,
+                center_frequency_hz,
+                low_hz,
+                high_hz,
+                bandwidth_hz,
+                task_count,
+                satellite_count,
+                metadata
+            )
+            VALUES (?, 'planned', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            str(session_key),
+            start_at,
+            end_at,
+            float(session["center_frequency_hz"]),
+            low_hz,
+            high_hz,
+            bandwidth_hz,
+            int(session.get("task_count", 0)),
+            int(session.get("satellite_count", 0)),
+            json.dumps(metadata),
+        ))
+
+        connection.commit()
+        return cursor.rowcount == 1
+
+
+def get_capture_session(session_key):
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT *
+            FROM capture_sessions
+            WHERE session_key = ?
+        """, (str(session_key),)).fetchone()
+
+    if row is None:
+        return None
+
+    session = dict(row)
+    session["metadata"] = json.loads(session["metadata"])
+    return session
+
+
+def update_capture_session_status(
+    session_key,
+    status,
+    error=None,
+    device_name=None,
+    sample_rate_hz=None,
+    gain_db=None,
+    iq_file_path=None,
+    file_size_bytes=None,
+):
+    allowed_statuses = {
+        "planned",
+        "waiting",
+        "capturing",
+        "completed",
+        "failed",
+        "cancelled",
+    }
+
+    if status not in allowed_statuses:
+        raise ValueError(f"Invalid capture session status: {status}")
+
+    transitions = {
+        "planned": {"waiting", "capturing", "failed", "cancelled"},
+        "waiting": {"capturing", "failed", "cancelled"},
+        "capturing": {"completed", "failed"},
+        "completed": set(),
+        "failed": set(),
+        "cancelled": set(),
+    }
+
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT status
+            FROM capture_sessions
+            WHERE session_key = ?
+        """, (str(session_key),)).fetchone()
+
+        if row is None:
+            raise KeyError(
+                f"Capture session not found: {session_key}"
+            )
+
+        current_status = row["status"]
+
+        if status == current_status:
+            return False
+
+        if status not in transitions[current_status]:
+            raise ValueError(
+                f"Invalid capture session transition: "
+                f"{current_status} -> {status}"
+            )
+
+        connection.execute("""
+            UPDATE capture_sessions
+            SET status = ?,
+                attempts = attempts + CASE
+                    WHEN ? = 'capturing' THEN 1
+                    ELSE 0
+                END,
+                started_at = CASE
+                    WHEN ? = 'capturing'
+                    THEN COALESCE(started_at, ?)
+                    ELSE started_at
+                END,
+                ended_at = CASE
+                    WHEN ? IN ('completed', 'failed', 'cancelled')
+                    THEN ?
+                    ELSE ended_at
+                END,
+                error_message = ?,
+                device_name = COALESCE(?, device_name),
+                sample_rate_hz = COALESCE(?, sample_rate_hz),
+                gain_db = COALESCE(?, gain_db),
+                iq_file_path = COALESCE(?, iq_file_path),
+                file_size_bytes = COALESCE(?, file_size_bytes),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE session_key = ?
+        """, (
+            status,
+            status,
+            status,
+            datetime.now(timezone.utc).isoformat(),
+            status,
+            datetime.now(timezone.utc).isoformat(),
+            error if status == "failed" else None,
+            device_name,
+            sample_rate_hz,
+            gain_db,
+            iq_file_path,
+            file_size_bytes,
+            str(session_key),
+        ))
+
+        connection.commit()
+
+    return True
+
+
+def get_recent_capture_sessions(limit=20):
+    limit = int(limit)
+
+    if limit <= 0:
+        raise ValueError("limit must be positive")
+
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT *
+            FROM capture_sessions
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+
+    sessions = []
+
+    for row in rows:
+        session = dict(row)
+        session["metadata"] = json.loads(session["metadata"])
+        sessions.append(session)
+
+    return sessions
+
+def schedule_capture_retry(session_key):
+    from datetime import timedelta
+
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT status, attempts, max_attempts,
+                   next_retry_at, planned_end_at
+            FROM capture_sessions
+            WHERE session_key = ?
+        """, (str(session_key),)).fetchone()
+
+        if row is None:
+            raise KeyError(
+                f"Capture session not found: {session_key}"
+            )
+
+        if row["status"] != "failed":
+            raise ValueError(
+                "Only failed sessions can be scheduled for retry."
+            )
+
+        planned_end = datetime.fromisoformat(row["planned_end_at"])
+        if planned_end.tzinfo is None:
+            planned_end = planned_end.replace(tzinfo=timezone.utc)
+
+        if planned_end <= now:
+            return False
+
+        if row["next_retry_at"] is not None:
+            return False
+
+        attempts = row["attempts"]
+        max_attempts = row["max_attempts"]
+
+        if attempts >= max_attempts:
+            return False
+
+        delays = {1: 30, 2: 120}
+        delay_seconds = delays.get(attempts, 300)
+        next_retry_at = (
+            now + timedelta(seconds=delay_seconds)
+        ).isoformat()
+
+        connection.execute("""
+            UPDATE capture_sessions
+            SET next_retry_at = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE session_key = ?
+              AND status = 'failed'
+              AND next_retry_at IS NULL
+              AND julianday(planned_end_at) > julianday(?)
+        """, (next_retry_at, str(session_key), now_iso))
+
+        connection.commit()
+        return connection.total_changes > 0
+
+def get_retryable_capture_sessions(now=None, limit=20):
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+
+    limit = int(limit)
+    if limit <= 0:
+        raise ValueError("limit must be positive")
+
+    now_iso = now.isoformat()
+
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT *
+            FROM capture_sessions
+            WHERE status = 'failed'
+              AND next_retry_at IS NOT NULL
+              AND next_retry_at <= ?
+              AND attempts < max_attempts
+              AND julianday(planned_end_at) > julianday(?)
+            ORDER BY next_retry_at ASC
+            LIMIT ?
+        """, (now_iso, now_iso, limit)).fetchall()
+
+    sessions = []
+    for row in rows:
+        session = dict(row)
+        session["metadata"] = json.loads(session["metadata"])
+        sessions.append(session)
+
+    return sessions
+
+def claim_capture_retry(session_key, now=None):
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+
+    now_iso = now.isoformat()
+
+    with get_connection() as connection:
+        cursor = connection.execute("""
+            UPDATE capture_sessions
+            SET status = 'planned',
+                started_at = NULL,
+                ended_at = NULL,
+                error_message = NULL,
+                next_retry_at = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE session_key = ?
+              AND status = 'failed'
+              AND next_retry_at IS NOT NULL
+              AND next_retry_at <= ?
+              AND attempts < max_attempts
+              AND julianday(planned_end_at) > julianday(?)
+        """, (str(session_key), now_iso, now_iso))
+
+        connection.commit()
+
+    return cursor.rowcount == 1
+
+def save_message(message):
+    from app.message_archive import normalize_message
+
+    normalized = normalize_message(message)
+
+    with get_connection() as connection:
+        cursor = connection.execute("""
+            INSERT INTO messages (
+                satellite_name,
+                norad_id,
+                captured_at,
+                frequency_hz,
+                signal_strength_db,
+                decoder,
+                message_type,
+                message_content,
+                raw_file_path,
+                modulation,
+                protocol,
+                decoder_version,
+                payload_hex,
+                decode_status,
+                capture_session_key,
+                metadata
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            normalized["satellite_name"],
+            normalized["norad_id"],
+            normalized["captured_at"],
+            normalized["frequency_hz"],
+            normalized["signal_strength_db"],
+            normalized["decoder"],
+            normalized["message_type"],
+            normalized["message_content"],
+            normalized["raw_file_path"],
+            normalized["modulation"],
+            normalized["protocol"],
+            normalized["decoder_version"],
+            normalized["payload_hex"],
+            normalized["decode_status"],
+            normalized["capture_session_key"],
+            json.dumps(normalized["metadata"], allow_nan=False),
+        ))
+
+        connection.commit()
+        return cursor.lastrowid
+
+
+def get_messages(norad_id=None, limit=100):
+    limit = int(limit)
+
+    if limit <= 0:
+        raise ValueError("limit must be positive")
+
+    query = """
+        SELECT *
+        FROM messages
+    """
+    parameters = []
+
+    if norad_id is not None:
+        query += " WHERE norad_id = ?"
+        parameters.append(int(norad_id))
+
+    query += " ORDER BY captured_at DESC, id DESC LIMIT ?"
+    parameters.append(limit)
+
+    with get_connection() as connection:
+        rows = connection.execute(
+            query,
+            parameters,
+        ).fetchall()
+
+    messages = []
+
+    for row in rows:
+        message = dict(row)
+        message["metadata"] = (
+            json.loads(message["metadata"])
+            if message["metadata"]
+            else {}
+        )
+        messages.append(message)
+
+    return messages
+
+if __name__ == "__main__":
+    initialize_database()
+    print(f"Database initialized: {DATABASE_PATH}")

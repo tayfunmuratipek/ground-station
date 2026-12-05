@@ -91,6 +91,7 @@ class MessageRecord:
     capture_session_key: str = None
     capture_segment_id: int = None
     metadata: dict = None
+    dedupe_key: str = None
 
     def to_dict(self):
         return asdict(self)
@@ -249,6 +250,7 @@ def normalize_message(message):
         "message_content",
         "raw_file_path",
         "capture_session_key",
+        "dedupe_key",
     ):
         value = normalized.get(field)
 

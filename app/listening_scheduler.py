@@ -228,6 +228,7 @@ class ListeningScheduler:
                 "low_hz": row["low_hz"],
                 "high_hz": row["high_hz"],
                 "frequency_type": row["frequency_type"],
+                "mode": row["mode"],
                 "modulation": row["modulation"],
                 "baudrate": row["baudrate"],
                 "framing": row["framing"],

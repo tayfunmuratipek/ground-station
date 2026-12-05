@@ -4,7 +4,8 @@ from app.iq_storage import IQStorage
 from app.database import save_message
 from app.decoder_registry import DecoderRegistry
 from app.message_archive import MessageValidationError, normalize_message
-
+import hashlib
+import json
 
 class DecoderPipelineError(RuntimeError):
     """Raised when the decoder pipeline cannot process an input."""
@@ -82,6 +83,30 @@ class DecoderPipeline:
             "decoder_description": definition.description,
             "decoder_metadata": definition.metadata,
         }
+
+    @staticmethod
+    def _message_dedupe_key(context, definition, output_index):
+        segment_id = context.get("capture_segment_id")
+
+        if segment_id is None:
+            return None
+
+        identity = [
+            context.get("capture_session_key"),
+            segment_id,
+            context["norad_id"],
+            definition.name,
+            str(definition.metadata.get("version") or "unknown"),
+            output_index,
+        ]
+
+        payload = json.dumps(
+            identity,
+            separators=(",", ":"),
+            ensure_ascii=True,
+        ).encode("utf-8")
+
+        return hashlib.sha256(payload).hexdigest()
 
     def _save_status(
         self,
@@ -235,7 +260,7 @@ class DecoderPipeline:
         saved_ids = []
         failures = []
 
-        for decoded_message in decoded_messages:
+        for output_index, decoded_message in enumerate(decoded_messages):
             if hasattr(decoded_message, "to_dict"):
                 decoded_message = decoded_message.to_dict()
 
@@ -257,6 +282,14 @@ class DecoderPipeline:
                 "modulation": normalized_context["modulation"],
                 "protocol": normalized_context["protocol"],
                 "decoder": definition.name,
+                "decoder_version": str(
+                    definition.metadata.get("version") or "unknown"
+                ),
+                "dedupe_key": self._message_dedupe_key(
+                    normalized_context,
+                    definition,
+                    output_index,
+                ),
                 "raw_file_path": normalized_context.get(
                     "raw_file_path"
                 ),
@@ -430,7 +463,7 @@ class DecoderPipeline:
         saved_ids = []
         failures = []
 
-        for decoded_message in decoded_messages:
+        for output_index, decoded_message in enumerate(decoded_messages):
             if hasattr(decoded_message, "to_dict"):
                 decoded_message = decoded_message.to_dict()
 
@@ -452,6 +485,14 @@ class DecoderPipeline:
                 "modulation": normalized_context["modulation"],
                 "protocol": normalized_context["protocol"],
                 "decoder": definition.name,
+                "decoder_version": str(
+                    definition.metadata.get("version") or "unknown"
+                ),
+                "dedupe_key": self._message_dedupe_key(
+                    normalized_context,
+                    definition,
+                    output_index,
+                ),
                 "raw_file_path": normalized_context["raw_file_path"],
                 "capture_session_key": normalized_context.get(
                     "capture_session_key"

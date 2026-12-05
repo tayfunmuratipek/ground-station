@@ -1,9 +1,10 @@
 import unittest
 import tempfile
+from app import database
 from pathlib import Path
 from app.gr_satellites_decoder import register_gr_satellites_decoder
 from app.iq_storage import IQStorage
-
+from unittest.mock import patch
 from app.decoder_pipeline import DecoderPipeline
 from app.decoder_registry import (
     DecoderDefinition,
@@ -88,6 +89,54 @@ class TestDecoderPipeline(unittest.TestCase):
             self.saved_messages[0]["capture_segment_id"],
             42,
         )
+
+    def test_reprocessing_same_segment_generates_same_dedupe_key(self):
+        def decoder(iq_data, context):
+            return {"message_content": "Repeated message"}
+
+        self.register_decoder(decoder)
+        pipeline = self.make_pipeline()
+
+        first = pipeline.process(b"\x01\x02", self.context)
+        first_key = self.saved_messages[0]["dedupe_key"]
+
+        second = pipeline.process(b"\x01\x02", self.context)
+        second_key = self.saved_messages[1]["dedupe_key"]
+
+        self.assertEqual(first["status"], "decoded")
+        self.assertEqual(second["status"], "decoded")
+        self.assertEqual(first_key, second_key)
+        self.assertIsNotNone(first_key)
+
+    def test_different_outputs_have_different_dedupe_keys(self):
+        def decoder(iq_data, context):
+            return [
+                {"message_content": "Message one"},
+                {"message_content": "Message two"},
+            ]
+
+        self.register_decoder(decoder)
+
+        self.make_pipeline().process(b"\x01\x02", self.context)
+
+        first_key = self.saved_messages[0]["dedupe_key"]
+        second_key = self.saved_messages[1]["dedupe_key"]
+
+        self.assertIsNotNone(first_key)
+        self.assertIsNotNone(second_key)
+        self.assertNotEqual(first_key, second_key)
+
+    def test_dedupe_key_is_none_without_segment_id(self):
+        def decoder(iq_data, context):
+            return {"message_content": "Message without segment"}
+
+        self.register_decoder(decoder)
+        context = dict(self.context)
+        context.pop("capture_segment_id")
+
+        self.make_pipeline().process(b"\x01\x02", context)
+
+        self.assertIsNone(self.saved_messages[0]["dedupe_key"])
 
     def test_multiple_decoded_messages(self):
         def decoder(iq_data, context):
@@ -359,6 +408,111 @@ class TestDecoderPipeline(unittest.TestCase):
                 [4, 4, 4, 4, 4],
             )
 
+    def test_streaming_reprocessing_same_segment_generates_same_dedupe_key(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            storage = IQStorage(
+                base_dir=temp_dir,
+                max_storage_bytes=1024 * 1024,
+                min_free_bytes=0,
+                chunk_size=4,
+            )
+
+            recording = storage.write_recording(
+                b"\x01\x02\x03\x04",
+                {
+                    "norad_id": 25544,
+                    "satellite_name": "ISS",
+                    "center_frequency_hz": 145800000,
+                    "sample_rate_hz": 48000,
+                    "sample_format": "ci8_interleaved",
+                    "device_name": "Test Source",
+                },
+                recording_id="dedupe001",
+            )
+
+            def decoder(iq_chunks, context):
+                list(iq_chunks)
+                return {"message_content": "Repeated message"}
+
+            self.register_decoder(decoder)
+
+            pipeline = DecoderPipeline(
+                registry=self.registry,
+                message_saver=self.save_message,
+                iq_storage=storage,
+            )
+
+            first = pipeline.process_recording(
+                recording["iq_file_path"],
+                self.context,
+                chunk_size=4,
+            )
+            second = pipeline.process_recording(
+                recording["iq_file_path"],
+                self.context,
+                chunk_size=4,
+            )
+
+            self.assertEqual(first["status"], "decoded")
+            self.assertEqual(second["status"], "decoded")
+            self.assertEqual(
+                self.saved_messages[0]["dedupe_key"],
+                self.saved_messages[1]["dedupe_key"],
+            )
+            self.assertIsNotNone(
+                self.saved_messages[0]["dedupe_key"]
+            )
+
+    def test_streaming_different_outputs_have_different_dedupe_keys(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            storage = IQStorage(
+                base_dir=temp_dir,
+                max_storage_bytes=1024 * 1024,
+                min_free_bytes=0,
+                chunk_size=4,
+            )
+
+            recording = storage.write_recording(
+                b"\x01\x02\x03\x04",
+                {
+                    "norad_id": 25544,
+                    "satellite_name": "ISS",
+                    "center_frequency_hz": 145800000,
+                    "sample_rate_hz": 48000,
+                    "sample_format": "ci8_interleaved",
+                    "device_name": "Test Source",
+                },
+                recording_id="dedupe002",
+            )
+
+            def decoder(iq_chunks, context):
+                list(iq_chunks)
+                return [
+                    {"message_content": "Message one"},
+                    {"message_content": "Message two"},
+                ]
+
+            self.register_decoder(decoder)
+
+            pipeline = DecoderPipeline(
+                registry=self.registry,
+                message_saver=self.save_message,
+                iq_storage=storage,
+            )
+
+            result = pipeline.process_recording(
+                recording["iq_file_path"],
+                self.context,
+                chunk_size=4,
+            )
+
+            self.assertEqual(result["status"], "decoded")
+            self.assertEqual(len(self.saved_messages), 2)
+            self.assertNotEqual(
+                self.saved_messages[0]["dedupe_key"],
+                self.saved_messages[1]["dedupe_key"],
+            )
+
     def test_streaming_recording_without_storage(self):
         pipeline = self.make_pipeline()
 
@@ -502,6 +656,293 @@ class TestDecoderPipeline(unittest.TestCase):
             )
 
             self.assertEqual(result["status"], "decoded")
+
+class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.database_path = (
+            Path(self.temp_dir.name) / "decoder_integration.db"
+        )
+
+        self.database_patch = patch.object(
+            database,
+            "DATABASE_PATH",
+            self.database_path,
+        )
+        self.database_patch.start()
+
+        self.addCleanup(self.database_patch.stop)
+        self.addCleanup(self.temp_dir.cleanup)
+
+        database.initialize_database()
+
+        self.registry = DecoderRegistry()
+        self.context = {
+            "norad_id": 25544,
+            "satellite_name": "ISS",
+            "frequency_hz": 145800000,
+            "modulation": "AFSK",
+            "protocol": "AX25",
+            "raw_file_path": "/tmp/integration-test.iq",
+            "capture_session_key": "integration-session",
+            "capture_segment_id": 987,
+        }
+
+    def register_decoder(self, decoder):
+        self.registry.register(
+            DecoderDefinition(
+                name="integration-decoder",
+                protocols={"AX25"},
+                modulations={"AFSK"},
+                description="Database integration test decoder",
+                available=True,
+                decoder=decoder,
+                metadata={"version": "1.0"},
+            )
+        )
+
+    def make_pipeline(self):
+        return DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+        )
+
+    def test_reprocessing_segment_creates_only_one_database_row(self):
+        def decoder(iq_data, context):
+            return {
+                "message_content": "Integration repeated message",
+                "message_type": "test",
+                "payload_hex": "010203",
+            }
+
+        self.register_decoder(decoder)
+        pipeline = self.make_pipeline()
+
+        first = pipeline.process(b"\x01\x02\x03", self.context)
+        second = pipeline.process(b"\x01\x02\x03", self.context)
+
+        self.assertEqual(first["status"], "decoded")
+        self.assertEqual(second["status"], "decoded")
+        self.assertEqual(first["message_ids"], second["message_ids"])
+
+        with database.get_connection() as connection:
+            count = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM messages
+                WHERE dedupe_key IS NOT NULL
+                """
+            ).fetchone()[0]
+
+        self.assertEqual(count, 1)
+
+    def test_different_outputs_are_both_saved_to_database(self):
+        def decoder(iq_data, context):
+            return [
+                {
+                    "message_content": "Integration message one",
+                    "message_type": "test",
+                    "payload_hex": "010203",
+                },
+                {
+                    "message_content": "Integration message two",
+                    "message_type": "test",
+                    "payload_hex": "040506",
+                },
+            ]
+
+        self.register_decoder(decoder)
+
+        result = self.make_pipeline().process(
+            b"\x01\x02\x03",
+            self.context,
+        )
+
+        self.assertEqual(result["status"], "decoded")
+        self.assertEqual(len(result["message_ids"]), 2)
+
+        with database.get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, message_content, dedupe_key
+                FROM messages
+                WHERE dedupe_key IS NOT NULL
+                ORDER BY id
+                """
+            ).fetchall()
+
+        self.assertEqual(len(rows), 2)
+        self.assertNotEqual(rows[0]["dedupe_key"], rows[1]["dedupe_key"])
+        self.assertEqual(
+            {row["message_content"] for row in rows},
+            {
+                "Integration message one",
+                "Integration message two",
+            },
+        )
+
+    def test_reprocessing_same_recording_creates_only_one_database_row(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            storage = IQStorage(
+                base_dir=Path(temp_dir) / "raw",
+                max_storage_bytes=1024 * 1024,
+                min_free_bytes=0,
+                chunk_size=4,
+            )
+
+            recording = storage.write_recording(
+                b"\x01\x02\x03\x04",
+                {
+                    "norad_id": 25544,
+                    "satellite_name": "ISS",
+                    "center_frequency_hz": 145800000,
+                    "sample_rate_hz": 48000,
+                    "sample_format": "ci8_interleaved",
+                    "device_name": "Test Source",
+                },
+                recording_id="db-stream-dedupe",
+            )
+
+            registry = DecoderRegistry()
+            registry.register(
+                DecoderDefinition(
+                    name="test-stream-decoder",
+                    protocols={"AX25"},
+                    modulations={"AFSK"},
+                    description="Database integration test",
+                    available=True,
+                    decoder=lambda chunks, context: (
+                        list(chunks)
+                        and {"message_content": "Repeated stream message"}
+                    ),
+                    metadata={"version": "1.0"},
+                )
+            )
+
+            pipeline = DecoderPipeline(
+                registry=registry,
+                message_saver=database.save_message,
+                iq_storage=storage,
+            )
+
+            context = {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "frequency_hz": 145800000,
+                "modulation": "AFSK",
+                "protocol": "AX25",
+                "capture_session_key": "stream-test-session",
+                "capture_segment_id": 501,
+            }
+
+            first = pipeline.process_recording(
+                recording["iq_file_path"],
+                context,
+                chunk_size=4,
+            )
+            second = pipeline.process_recording(
+                recording["iq_file_path"],
+                context,
+                chunk_size=4,
+            )
+
+            with database.get_connection() as connection:
+                rows = connection.execute(
+                    "SELECT id, message_content FROM messages"
+                ).fetchall()
+
+            self.assertEqual(first["status"], "decoded")
+            self.assertEqual(second["status"], "decoded")
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(first["message_ids"], second["message_ids"])
+            self.assertEqual(
+                rows[0]["message_content"],
+                "Repeated stream message",
+            )
+
+    def test_streaming_recording_saves_different_outputs_separately(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            storage = IQStorage(
+                base_dir=Path(temp_dir) / "raw",
+                max_storage_bytes=1024 * 1024,
+                min_free_bytes=0,
+                chunk_size=4,
+            )
+
+            recording = storage.write_recording(
+                b"\x01\x02\x03\x04",
+                {
+                    "norad_id": 25544,
+                    "satellite_name": "ISS",
+                    "center_frequency_hz": 145800000,
+                    "sample_rate_hz": 48000,
+                    "sample_format": "ci8_interleaved",
+                    "device_name": "Test Source",
+                },
+                recording_id="db-stream-multiple",
+            )
+
+            registry = DecoderRegistry()
+            registry.register(
+                DecoderDefinition(
+                    name="test-stream-decoder",
+                    protocols={"AX25"},
+                    modulations={"AFSK"},
+                    description="Database integration test",
+                    available=True,
+                    decoder=lambda chunks, context: (
+                        list(chunks)
+                        and [
+                            {"message_content": "Stream message one"},
+                            {"message_content": "Stream message two"},
+                        ]
+                    ),
+                    metadata={"version": "1.0"},
+                )
+            )
+
+            pipeline = DecoderPipeline(
+                registry=registry,
+                message_saver=database.save_message,
+                iq_storage=storage,
+            )
+
+            context = {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "frequency_hz": 145800000,
+                "modulation": "AFSK",
+                "protocol": "AX25",
+                "capture_session_key": "stream-test-session",
+                "capture_segment_id": 502,
+            }
+
+            result = pipeline.process_recording(
+                recording["iq_file_path"],
+                context,
+                chunk_size=4,
+            )
+
+            with database.get_connection() as connection:
+                rows = connection.execute(
+                    """
+                    SELECT message_content, dedupe_key
+                    FROM messages
+                    ORDER BY id
+                    """
+                ).fetchall()
+
+            self.assertEqual(result["status"], "decoded")
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(
+                [row["message_content"] for row in rows],
+                ["Stream message one", "Stream message two"],
+            )
+            self.assertNotEqual(
+                rows[0]["dedupe_key"],
+                rows[1]["dedupe_key"],
+            )
 
 if __name__ == "__main__":
     unittest.main()
