@@ -278,5 +278,175 @@ class SatellitePassReconciliationTests(unittest.TestCase):
         self.assertIn(new_task_key, active_task_keys)
         self.assertNotIn(old_task_key, active_task_keys)
 
+    def test_active_session_references_apply_chained_key_updates(self):
+        session_key = "chained-reconciliation-session"
+
+        with database.get_connection() as connection:
+            connection.execute("""
+                INSERT INTO capture_sessions (
+                    session_key,
+                    status,
+                    planned_start_at,
+                    planned_end_at,
+                    center_frequency_hz,
+                    low_hz,
+                    high_hz,
+                    bandwidth_hz,
+                    task_count,
+                    satellite_count,
+                    metadata
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                session_key,
+                "planned",
+                "2030-01-01T10:00:00+00:00",
+                "2030-01-01T11:00:00+00:00",
+                145850000,
+                145800000,
+                145900000,
+                100000,
+                1,
+                1,
+                '{"tasks":[{"task_key":"old-key"}]}',
+            ))
+
+            database._update_active_session_references(
+                connection,
+                [
+                    {
+                        "old_task_key": "old-key",
+                        "new_task_key": "intermediate-key",
+                        "rise_at": "2030-01-01T10:01:00+00:00",
+                        "set_at": "2030-01-01T11:01:00+00:00",
+                        "satellite_name": "TEST SATELLITE INTERMEDIATE",
+                        "max_elevation_deg": 45.0,
+                    },
+                    {
+                        "old_task_key": "intermediate-key",
+                        "new_task_key": "new-key",
+                        "rise_at": "2030-01-01T10:02:00+00:00",
+                        "set_at": "2030-01-01T11:02:00+00:00",
+                        "satellite_name": "TEST SATELLITE FINAL",
+                        "max_elevation_deg": 50.0,
+                    },
+                ],
+            )
+
+        stored_session = database.get_capture_session(session_key)
+
+        stored_task = stored_session["metadata"]["tasks"][0]
+
+        self.assertEqual(stored_task["task_key"], "new-key")
+        self.assertEqual(
+            stored_task["rise_at"],
+            "2030-01-01T10:02:00+00:00",
+        )
+        self.assertEqual(
+            stored_task["set_at"],
+            "2030-01-01T11:02:00+00:00",
+        )
+        self.assertEqual(
+            stored_task["satellite_name"],
+            "TEST SATELLITE FINAL",
+        )
+        self.assertEqual(
+            stored_task["max_elevation_deg"],
+            50.0,
+        )
+
+    def test_multiple_pass_updates_scan_active_sessions_once(self):
+        old_rise_1 = "2030-01-01T10:00:00+00:00"
+        old_set_1 = "2030-01-01T11:00:00+00:00"
+        old_rise_2 = "2030-01-02T10:00:00+00:00"
+        old_set_2 = "2030-01-02T11:00:00+00:00"
+
+        original_passes = [
+            {
+                "norad_id": 12345,
+                "satellite": "TEST SATELLITE 1",
+                "rise": old_rise_1,
+                "set": old_set_1,
+                "max_elevation_deg": 40.0,
+                "sources": ["test"],
+            },
+            {
+                "norad_id": 23456,
+                "satellite": "TEST SATELLITE 2",
+                "rise": old_rise_2,
+                "set": old_set_2,
+                "max_elevation_deg": 50.0,
+                "sources": ["test"],
+            },
+        ]
+
+        database.save_satellite_passes(original_passes)
+
+        tasks = [
+            {
+                "norad_id": 12345,
+                "satellite_name": "TEST SATELLITE 1",
+                "rise_at": old_rise_1,
+                "set_at": old_set_1,
+                "low_hz": 145800000,
+                "high_hz": 145900000,
+                "center_frequency_hz": 145850000,
+                "max_elevation_deg": 40.0,
+                "modes": ["FM"],
+                "mode_classification": {},
+                "sources": ["test"],
+                "transmitters": [],
+            },
+            {
+                "norad_id": 23456,
+                "satellite_name": "TEST SATELLITE 2",
+                "rise_at": old_rise_2,
+                "set_at": old_set_2,
+                "low_hz": 145800000,
+                "high_hz": 145900000,
+                "center_frequency_hz": 145850000,
+                "max_elevation_deg": 50.0,
+                "modes": ["FM"],
+                "mode_classification": {},
+                "sources": ["test"],
+                "transmitters": [],
+            },
+        ]
+
+        result = database.save_listening_tasks(
+            tasks,
+            database_path=self.database_path,
+        )
+        self.assertEqual(result["inserted"], 2)
+
+        updated_passes = [
+            {
+                "norad_id": 12345,
+                "satellite": "TEST SATELLITE 1",
+                "rise": "2030-01-01T10:02:00+00:00",
+                "set": "2030-01-01T11:02:00+00:00",
+                "max_elevation_deg": 45.0,
+                "sources": ["test", "updated"],
+            },
+            {
+                "norad_id": 23456,
+                "satellite": "TEST SATELLITE 2",
+                "rise": "2030-01-02T10:02:00+00:00",
+                "set": "2030-01-02T11:02:00+00:00",
+                "max_elevation_deg": 55.0,
+                "sources": ["test", "updated"],
+            },
+        ]
+
+        with patch.object(
+            database,
+            "_update_active_session_references",
+            wraps=database._update_active_session_references,
+        ) as update_mock:
+            database.save_satellite_passes(updated_passes)
+
+        update_mock.assert_called_once()
+        self.assertEqual(len(update_mock.call_args.args[1]), 2)
+
 if __name__ == "__main__":
     unittest.main()

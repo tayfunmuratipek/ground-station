@@ -573,6 +573,71 @@ def initialize_database():
 
         connection.commit()
 
+def _update_active_session_references(
+    connection,
+    updates,
+):
+    if not updates:
+        return
+
+    updates_by_old_key = {
+        update["old_task_key"]: update
+        for update in updates
+    }
+
+    sessions = connection.execute("""
+        SELECT session_key, metadata
+        FROM capture_sessions
+        WHERE status IN ('planned', 'waiting', 'capturing')
+    """).fetchall()
+
+    for session in sessions:
+        try:
+            metadata = json.loads(session["metadata"] or "{}")
+        except (TypeError, ValueError):
+            continue
+
+        tasks = metadata.get("tasks", [])
+        changed = False
+
+        for session_task in tasks:
+            visited_keys = set()
+
+            while True:
+                current_key = session_task.get("task_key")
+
+                if current_key in visited_keys:
+                    break
+
+                update = updates_by_old_key.get(current_key)
+
+                if update is None:
+                    break
+
+                visited_keys.add(current_key)
+
+                session_task["task_key"] = update["new_task_key"]
+                session_task["rise_at"] = update["rise_at"]
+                session_task["set_at"] = update["set_at"]
+                session_task["satellite_name"] = update["satellite_name"]
+                session_task["max_elevation_deg"] = (
+                    update["max_elevation_deg"]
+                )
+                changed = True
+
+            if changed:
+                continue
+
+        if changed:
+            connection.execute("""
+                UPDATE capture_sessions
+                SET metadata = ?
+                WHERE session_key = ?
+            """, (
+                json.dumps(metadata),
+                session["session_key"],
+            ))
+
 def _reconcile_pending_tasks_for_pass(
     connection,
     norad_id,
@@ -582,6 +647,7 @@ def _reconcile_pending_tasks_for_pass(
     new_set_at,
     satellite_name,
     max_elevation,
+    session_reference_updates,
 ):
     pending_tasks = connection.execute("""
         SELECT *
@@ -598,46 +664,6 @@ def _reconcile_pending_tasks_for_pass(
 
     updated = 0
     skipped = 0
-
-    def update_active_session_references(
-        old_task_key,
-        new_task_key,
-    ):
-        sessions = connection.execute("""
-            SELECT session_key, metadata
-            FROM capture_sessions
-            WHERE status IN ('planned', 'waiting', 'capturing')
-        """).fetchall()
-
-        for session in sessions:
-            try:
-                metadata = json.loads(session["metadata"] or "{}")
-            except (TypeError, ValueError):
-                continue
-
-            tasks = metadata.get("tasks", [])
-            changed = False
-
-            for session_task in tasks:
-                if session_task.get("task_key") != old_task_key:
-                    continue
-
-                session_task["task_key"] = new_task_key
-                session_task["rise_at"] = new_rise_at
-                session_task["set_at"] = new_set_at
-                session_task["satellite_name"] = satellite_name
-                session_task["max_elevation_deg"] = max_elevation
-                changed = True
-
-            if changed:
-                connection.execute("""
-                    UPDATE capture_sessions
-                    SET metadata = ?
-                    WHERE session_key = ?
-                """, (
-                    json.dumps(metadata),
-                    session["session_key"],
-                ))
 
     for task in pending_tasks:
         task_data = dict(task)
@@ -672,10 +698,14 @@ def _reconcile_pending_tasks_for_pass(
                 task["id"],
             ))
 
-            update_active_session_references(
-                old_task_key,
-                new_task_key,
-            )
+            session_reference_updates.append({
+                "old_task_key": old_task_key,
+                "new_task_key": new_task_key,
+                "rise_at": new_rise_at,
+                "set_at": new_set_at,
+                "satellite_name": satellite_name,
+                "max_elevation_deg": max_elevation,
+            })
 
             skipped += 1
             continue
@@ -701,10 +731,14 @@ def _reconcile_pending_tasks_for_pass(
         ))
 
         if result.rowcount == 1:
-            update_active_session_references(
-                old_task_key,
-                new_task_key,
-            )
+            session_reference_updates.append({
+                "old_task_key": old_task_key,
+                "new_task_key": new_task_key,
+                "rise_at": new_rise_at,
+                "set_at": new_set_at,
+                "satellite_name": satellite_name,
+                "max_elevation_deg": max_elevation,
+            })
             updated += 1
 
     return {
@@ -712,8 +746,10 @@ def _reconcile_pending_tasks_for_pass(
         "skipped": skipped,
     }
 
+
 def save_satellite_passes(passes):
     inserted = 0
+    session_reference_updates = []
 
     with get_connection() as connection:
         for satellite_pass in passes:
@@ -843,6 +879,7 @@ def save_satellite_passes(passes):
                     new_set_at=set_at,
                     satellite_name=satellite_name,
                     max_elevation=merged_max_elevation,
+                    session_reference_updates=session_reference_updates,
                 )
 
                 continue
@@ -867,6 +904,11 @@ def save_satellite_passes(passes):
             ))
 
             inserted += 1
+
+        _update_active_session_references(
+            connection,
+            session_reference_updates,
+        )
 
         connection.commit()
 
@@ -1711,6 +1753,106 @@ def schedule_capture_retry(session_key, now=None):
 
         connection.commit()
         return connection.total_changes > 0
+
+def recover_interrupted_capture_sessions(now=None):
+    from datetime import timedelta
+
+    if now is None:
+        now = datetime.now(timezone.utc)
+
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+
+    now = now.astimezone(timezone.utc)
+    now_iso = now.isoformat()
+
+    recovered_count = 0
+
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        sessions = connection.execute("""
+            SELECT
+                session_key,
+                planned_end_at,
+                attempts,
+                max_attempts
+            FROM capture_sessions
+            WHERE status = 'capturing'
+            ORDER BY id ASC
+        """).fetchall()
+
+        for session in sessions:
+            planned_end = datetime.fromisoformat(
+                session["planned_end_at"]
+            )
+
+            if planned_end.tzinfo is None:
+                planned_end = planned_end.replace(
+                    tzinfo=timezone.utc
+                )
+
+            planned_end = planned_end.astimezone(timezone.utc)
+
+            segment_error = (
+                "Capture interrupted by application restart."
+            )
+
+            connection.execute("""
+                UPDATE capture_segments
+                SET status = 'failed',
+                    ended_at = CASE
+                        WHEN started_at IS NOT NULL
+                         AND julianday(started_at) > julianday(?)
+                        THEN started_at
+                        ELSE ?
+                    END,
+                    error_message = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE capture_session_key = ?
+                 AND status = 'recording'
+            """, (
+                now_iso,
+                now_iso,
+                segment_error,
+                session["session_key"],
+            ))
+
+            next_retry_at = None
+
+            if (
+                planned_end > now
+                and session["attempts"] < session["max_attempts"]
+            ):
+                delays = {1: 30, 2: 120}
+                delay_seconds = delays.get(
+                    session["attempts"],
+                    300,
+                )
+
+                next_retry_at = (
+                    now + timedelta(seconds=delay_seconds)
+                ).isoformat()
+
+            cursor = connection.execute("""
+                UPDATE capture_sessions
+                SET status = 'failed',
+                    ended_at = ?,
+                    error_message = ?,
+                    next_retry_at = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE session_key = ?
+                  AND status = 'capturing'
+            """, (
+                now_iso,
+                "Capture interrupted by application restart.",
+                next_retry_at,
+                session["session_key"],
+            ))
+
+            recovered_count += cursor.rowcount
+
+    return recovered_count
 
 def get_retryable_capture_sessions(now=None, limit=20):
     if now is None:
