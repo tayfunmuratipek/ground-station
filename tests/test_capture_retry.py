@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 
@@ -182,6 +183,28 @@ class TestCaptureRetry(unittest.TestCase):
             segments[0]["error_message"],
             "Capture segment time window expired before retry could start.",
         )
+        self.assertIsNone(stored["next_retry_at"])
+
+        self.assertEqual(
+            database.get_retryable_capture_sessions(
+                now=claim_time,
+            ),
+            [],
+        )
+
+        self.assertFalse(
+            database.claim_capture_retry(
+                self.session_key,
+                now=claim_time,
+            )
+        )
+
+        self.assertEqual(
+            database.get_capture_segments(
+                self.session_key,
+            ),
+            segments,
+        )
 
     def test_claim_retry_resets_failed_segments_only(self):
         now = datetime.now(timezone.utc)
@@ -281,6 +304,279 @@ class TestCaptureRetry(unittest.TestCase):
             completed_segment["file_size_bytes"],
             2048,
         )
+
+    def _assert_schedule_retry_boundary(
+        self,
+        remaining_seconds,
+        expect_retry,
+    ):
+        now = datetime.now(timezone.utc)
+
+        planned_end = now + timedelta(
+            seconds=remaining_seconds,
+        )
+
+        with database.get_connection() as connection:
+            connection.execute("""
+                UPDATE capture_sessions
+                SET planned_end_at = ?
+                WHERE session_key = ?
+            """, (
+                planned_end.isoformat(),
+                self.session_key,
+            ))
+
+        before = database.get_capture_session(
+            self.session_key,
+        )
+
+        self.assertEqual(before["status"], "failed")
+        self.assertEqual(before["attempts"], 1)
+        self.assertIsNone(before["next_retry_at"])
+
+        scheduled = database.schedule_capture_retry(
+            self.session_key,
+            now=now,
+        )
+
+        after = database.get_capture_session(
+            self.session_key,
+        )
+
+        self.assertEqual(scheduled, expect_retry)
+        self.assertEqual(after["status"], "failed")
+        self.assertEqual(after["attempts"], 1)
+
+        if expect_retry:
+            expected_retry = (
+                now + timedelta(seconds=30)
+            ).isoformat()
+
+            self.assertEqual(
+                after["next_retry_at"],
+                expected_retry,
+            )
+
+        else:
+            self.assertIsNone(after["next_retry_at"])
+            self.assertEqual(before, after)
+
+    def test_schedule_retry_before_session_end(self):
+        self._assert_schedule_retry_boundary(
+            remaining_seconds=31,
+            expect_retry=True,
+        )
+
+    def test_schedule_retry_exactly_at_session_end(self):
+        self._assert_schedule_retry_boundary(
+            remaining_seconds=30,
+            expect_retry=False,
+        )
+
+    def test_schedule_retry_after_session_end(self):
+        self._assert_schedule_retry_boundary(
+            remaining_seconds=29,
+            expect_retry=False,
+        )
+
+    def test_expired_failed_segment_does_not_block_future_planned_segment(self):
+        now = datetime.now(timezone.utc)
+
+        expired_end = (
+            now - timedelta(seconds=10)
+        ).isoformat()
+
+        future_end = (
+            now + timedelta(minutes=5)
+        ).isoformat()
+
+        with database.get_connection() as connection:
+            for index, status, planned_end in (
+                (1, "failed", expired_end),
+                (2, "planned", future_end),
+                (3, "completed", expired_end),
+            ):
+                metadata = (
+                    '{"planned_end_at": "'
+                    + planned_end
+                    + '"}'
+                )
+
+                connection.execute("""
+                    INSERT INTO capture_segments (
+                        capture_session_key,
+                        segment_index,
+                        status,
+                        metadata
+                    )
+                    VALUES (?, ?, ?, ?)
+                """, (
+                    self.session_key,
+                    index,
+                    status,
+                    metadata,
+                ))
+
+        before = database.get_capture_segments(
+            self.session_key,
+        )
+
+        self.assertTrue(
+            database.schedule_capture_retry(
+                self.session_key,
+                now=now,
+            )
+        )
+
+        session = database.get_capture_session(
+            self.session_key,
+        )
+
+        retry_at = datetime.fromisoformat(
+            session["next_retry_at"]
+        )
+
+        claim_time = retry_at + timedelta(seconds=1)
+
+        self.assertTrue(
+            database.claim_capture_retry(
+                self.session_key,
+                now=claim_time,
+            )
+        )
+
+        session_after = database.get_capture_session(
+            self.session_key,
+        )
+
+        after = database.get_capture_segments(
+            self.session_key,
+        )
+
+        self.assertEqual(
+            session_after["status"],
+            "planned",
+        )
+
+        self.assertEqual(
+            session_after["attempts"],
+            1,
+        )
+
+        self.assertIsNone(
+            session_after["next_retry_at"]
+        )
+
+        self.assertEqual(len(after), 3)
+
+        self.assertEqual(
+            after[0]["status"],
+            "cancelled",
+        )
+
+        self.assertIsNotNone(after[0]["ended_at"])
+
+        self.assertEqual(
+            after[1]["status"],
+            "planned",
+        )
+
+        self.assertEqual(before[1], after[1])
+
+        self.assertEqual(
+            after[2]["status"],
+            "completed",
+        )
+
+        self.assertEqual(before[2], after[2])
+
+        self.assertFalse(
+            database.claim_capture_retry(
+                self.session_key,
+                now=claim_time,
+            )
+        )
+
+    def test_claim_retry_rolls_back_on_segment_update_error(self):
+        now = datetime.now(timezone.utc)
+
+        planned_end = (
+            now + timedelta(minutes=5)
+        ).isoformat()
+
+        metadata = (
+            '{"planned_end_at": "'
+            + planned_end
+            + '"}'
+        )
+
+        with database.get_connection() as connection:
+            connection.execute("""
+                INSERT INTO capture_segments (
+                    capture_session_key,
+                    segment_index,
+                    status,
+                    metadata
+                )
+                VALUES (?, 1, 'failed', ?)
+            """, (
+                self.session_key,
+                metadata,
+            ))
+
+        self.assertTrue(
+            database.schedule_capture_retry(
+                self.session_key,
+                now=now,
+            )
+        )
+
+        session_before = database.get_capture_session(
+            self.session_key,
+        )
+
+        segments_before = database.get_capture_segments(
+            self.session_key,
+        )
+
+        claim_time = datetime.fromisoformat(
+            session_before["next_retry_at"]
+        ) + timedelta(seconds=1)
+
+        with database.get_connection() as connection:
+            connection.execute("""
+                CREATE TRIGGER reject_retry_segment_update
+                BEFORE UPDATE OF status ON capture_segments
+                WHEN OLD.status = 'failed'
+                 AND NEW.status = 'planned'
+                BEGIN
+                    SELECT RAISE(
+                        ABORT,
+                        'Simulated retry database error'
+                    );
+                END
+            """)
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            database.claim_capture_retry(
+                self.session_key,
+                now=claim_time,
+            )
+
+        session_after = database.get_capture_session(
+            self.session_key,
+        )
+
+        segments_after = database.get_capture_segments(
+            self.session_key,
+        )
+
+        self.assertEqual(session_before, session_after)
+        self.assertEqual(segments_before, segments_after)
+
+        self.assertEqual(session_after["status"], "failed")
+        self.assertIsNotNone(session_after["next_retry_at"])
+        self.assertEqual(segments_after[0]["status"], "failed")
 
 if __name__ == "__main__":
     unittest.main()

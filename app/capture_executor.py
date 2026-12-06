@@ -13,6 +13,10 @@ from app.database import (
     schedule_capture_retry,
     get_retryable_capture_sessions,
     get_active_capture_sessions,
+    get_retryable_capture_sessions,
+    get_active_capture_sessions,
+    expire_capture_sessions,
+    reconcile_capture_segments,
 )
 
 from app.runtime_planner import RuntimePlanner
@@ -262,11 +266,23 @@ class CaptureExecutor:
         if now.tzinfo is None:
             now = now.replace(tzinfo=timezone.utc)
 
+        result = self._execute_once(now=now)
+
+        result["reconciliation"] = reconcile_capture_segments(
+            now=now,
+        )
+
+        return result
+
+    def _execute_once(self, now):
+        expiration = expire_capture_sessions(now=now)
         plan = self.planner.build_plan(now=now)
 
         result = {
             "mode": "dry_run",
             "checked_at": now.isoformat(),
+            "sessions_expired": expiration["sessions_expired"],
+            "segments_cancelled": expiration["segments_cancelled"],
             "plan_status": plan["status"],
             "candidate_count": plan["candidate_count"],
             "session": None,
@@ -354,6 +370,18 @@ class CaptureExecutor:
             )
             return result
 
+        if (
+            active_session_key is None
+            and retry_session_key is None
+            and now >= end_at
+        ):
+            result["status"] = "expired"
+            result["message"] = (
+                "New listening session time window "
+                "has already ended."
+            )
+            return result
+
         session_key = (
             active_session_key
             or retry_session_key
@@ -374,6 +402,12 @@ class CaptureExecutor:
         database_session = get_capture_session(session_key)
 
         if database_session is None:
+            if result.get("database_created") is False:
+                result["status"] = "deferred"
+                result["message"] = (
+                    "Capture session creation was declined."
+                )
+                return result
             raise RuntimeError(
                 "Capture session could not be retrieved "
                 "after creation."
@@ -419,7 +453,7 @@ class CaptureExecutor:
             )
             return result
 
-        if now > end_at and database_status != "capturing":
+        if now >= end_at and database_status != "capturing":
             for segment in self.segment_manager.get_segments(
                 session_key
             ):
@@ -557,7 +591,7 @@ class CaptureExecutor:
             result["message"] = error_message
             return result
 
-        if now > end_at:
+        if now >= end_at:
             for segment in segments:
                 if segment.get("status") == "planned":
                     self.segment_manager.cancel_segment(
@@ -576,11 +610,10 @@ class CaptureExecutor:
                 if segment.get("status") == "completed"
             )
 
-            if completed_count < len(segments):
+            if not segments or completed_count < len(segments):
                 final_error = (
                     "Capture session ended before all segments completed."
                 )
-
                 update_capture_session_status(
                     session_key,
                     "failed",

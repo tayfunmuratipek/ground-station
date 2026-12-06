@@ -352,6 +352,198 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         self.assertEqual(row["framing"], "AX.25")
         self.assertEqual(row["transmitter_name"], "Telemetry")
 
+    def _make_duplicate_test_session(self, task_key):
+        return {
+            "start_at": "2099-01-01T10:00:00+00:00",
+            "end_at": "2099-01-01T10:10:00+00:00",
+            "center_frequency_hz": 145800000,
+            "low_hz": 145000000,
+            "high_hz": 146000000,
+            "bandwidth_hz": 2000000,
+            "task_count": 1,
+            "satellite_count": 1,
+            "tasks": [{"task_key": task_key}],
+        }
+
+    def test_capture_session_rejects_reserved_task(self):
+        session = self._make_duplicate_test_session(
+            "shared-task"
+        )
+
+        self.assertTrue(
+            database.create_capture_session(
+                session, "first-session"
+            )
+        )
+
+        original = database.get_capture_session(
+            "first-session"
+        )
+
+        self.assertFalse(
+            database.create_capture_session(
+                session, "duplicate-session"
+            )
+        )
+
+        self.assertIsNone(
+            database.get_capture_session(
+                "duplicate-session"
+            )
+        )
+
+        self.assertEqual(
+            database.get_capture_session("first-session"),
+            original,
+        )
+
+    def test_capture_session_allows_distinct_tasks(self):
+        first = self._make_duplicate_test_session("task-a")
+        second = self._make_duplicate_test_session("task-b")
+
+        self.assertTrue(
+            database.create_capture_session(
+                first, "session-a"
+            )
+        )
+
+        self.assertTrue(
+            database.create_capture_session(
+                second, "session-b"
+            )
+        )
+
+    def test_capture_session_same_key_is_idempotent(self):
+        session = self._make_duplicate_test_session(
+            "shared-task"
+        )
+
+        self.assertTrue(
+            database.create_capture_session(
+                session, "same-session"
+            )
+        )
+
+        original = database.get_capture_session(
+            "same-session"
+        )
+
+        self.assertFalse(
+            database.create_capture_session(
+                session, "same-session"
+            )
+        )
+
+        self.assertEqual(
+            database.get_capture_session("same-session"),
+            original,
+        )
+
+    def test_capture_session_concurrent_task_reservation(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        barrier = Barrier(2, timeout=10)
+
+        def create(session_key):
+            session = self._make_duplicate_test_session(
+                "concurrent-task"
+            )
+
+            barrier.wait()
+
+            return database.create_capture_session(
+                session, session_key
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(create, "concurrent-a")
+            second = executor.submit(create, "concurrent-b")
+
+            results = [
+                first.result(timeout=20),
+                second.result(timeout=20),
+            ]
+
+        self.assertEqual(sorted(results), [False, True])
+
+        with database.get_connection() as connection:
+            count = connection.execute("""
+                SELECT COUNT(*)
+                FROM capture_sessions
+                WHERE session_key IN (?, ?)
+            """, (
+                "concurrent-a",
+                "concurrent-b",
+            )).fetchone()[0]
+
+        self.assertEqual(count, 1)
+
+    def test_capture_session_respects_retry_reservation(self):
+        cases = (
+            ("valid_retry", 1, "2099-01-01T10:05:00+00:00", False),
+            ("exhausted_retry", 3, "2099-01-01T10:05:00+00:00", False),
+            ("no_retry", 1, None, False),
+            ("retry_at_end", 1, "2099-01-01T10:10:00+00:00", False),
+            ("retry_after_end", 1, "2099-01-01T10:11:00+00:00", False),
+            ("never_attempted", 0, None, True),
+        )
+
+        for name, attempts, retry_at, expected in cases:
+            with self.subTest(case=name):
+                session = self._make_duplicate_test_session(
+                    f"task-{name}"
+                )
+
+                original_key = f"original-{name}"
+                candidate_key = f"candidate-{name}"
+
+                self.assertTrue(
+                    database.create_capture_session(
+                        session,
+                        original_key,
+                    )
+                )
+
+                with database.get_connection() as connection:
+                    connection.execute("""
+                        UPDATE capture_sessions
+                        SET status = 'failed',
+                            attempts = ?,
+                            max_attempts = 3,
+                            next_retry_at = ?
+                        WHERE session_key = ?
+                    """, (
+                        attempts,
+                        retry_at,
+                        original_key,
+                    ))
+
+                original = database.get_capture_session(
+                    original_key
+                )
+
+                created = database.create_capture_session(
+                    session,
+                    candidate_key,
+                )
+
+                self.assertEqual(created, expected)
+
+                candidate = database.get_capture_session(
+                    candidate_key
+                )
+
+                if expected:
+                    self.assertIsNotNone(candidate)
+                else:
+                    self.assertIsNone(candidate)
+
+                self.assertEqual(
+                    database.get_capture_session(original_key),
+                    original,
+                )
+
     def test_capture_session_preserves_transmitter_metadata(self):
         transmitters = [
             {
@@ -410,6 +602,219 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
             "bandwidth_hz": 2000000,
         }
         database.create_capture_session(session, session_key)
+
+    def test_expire_planned_capture_session(self):
+        key = "bulk-expire-planned"
+        self._create_session_for_status_test(key)
+
+        segment_id = database.create_capture_segment(key)
+
+        result = database.expire_capture_sessions(
+            now="2030-01-01T10:11:00+00:00",
+        )
+
+        self.assertEqual(result["sessions_expired"], 1)
+        self.assertEqual(result["segments_cancelled"], 1)
+
+        session = database.get_capture_session(key)
+        segment = database.get_capture_segment(segment_id)
+
+        self.assertEqual(session["status"], "expired")
+        self.assertIsNotNone(session["ended_at"])
+        self.assertIsNone(session["next_retry_at"])
+
+        self.assertEqual(segment["status"], "cancelled")
+        self.assertIsNotNone(segment["ended_at"])
+
+    def test_expire_waiting_capture_session_at_boundary(self):
+        key = "bulk-expire-waiting"
+        self._create_session_for_status_test(key)
+
+        database.update_capture_session_status(
+            key,
+            "waiting",
+        )
+
+        segment_id = database.create_capture_segment(key)
+
+        result = database.expire_capture_sessions(
+            now="2030-01-01T10:10:00+00:00",
+        )
+
+        self.assertEqual(result["sessions_expired"], 1)
+        self.assertEqual(result["segments_cancelled"], 1)
+
+        self.assertEqual(
+            database.get_capture_session(key)["status"],
+            "expired",
+        )
+
+        self.assertEqual(
+            database.get_capture_segment(segment_id)["status"],
+            "cancelled",
+        )
+
+    def test_expire_preserves_future_capture_session(self):
+        key = "bulk-expire-future"
+        self._create_session_for_status_test(key)
+
+        segment_id = database.create_capture_segment(key)
+
+        result = database.expire_capture_sessions(
+            now="2030-01-01T09:59:00+00:00",
+        )
+
+        self.assertEqual(result["sessions_expired"], 0)
+        self.assertEqual(result["segments_cancelled"], 0)
+
+        self.assertEqual(
+            database.get_capture_session(key)["status"],
+            "planned",
+        )
+
+        self.assertEqual(
+            database.get_capture_segment(segment_id)["status"],
+            "planned",
+        )
+
+    def test_expire_preserves_capturing_session(self):
+        key = "bulk-expire-capturing"
+        self._create_session_for_status_test(key)
+
+        database.update_capture_session_status(
+            key,
+            "capturing",
+        )
+
+        segment_id = database.create_capture_segment(key)
+
+        result = database.expire_capture_sessions(
+            now="2030-01-01T10:11:00+00:00",
+        )
+
+        self.assertEqual(result["sessions_expired"], 0)
+        self.assertEqual(result["segments_cancelled"], 0)
+
+        self.assertEqual(
+            database.get_capture_session(key)["status"],
+            "capturing",
+        )
+
+        self.assertEqual(
+            database.get_capture_segment(segment_id)["status"],
+            "planned",
+        )
+
+    def test_expire_capture_sessions_is_idempotent(self):
+        key = "bulk-expire-idempotent"
+        self._create_session_for_status_test(key)
+
+        segment_id = database.create_capture_segment(key)
+
+        first = database.expire_capture_sessions(
+            now="2030-01-01T10:11:00+00:00",
+        )
+
+        original_session = database.get_capture_session(key)
+        original_segment = database.get_capture_segment(segment_id)
+
+        second = database.expire_capture_sessions(
+            now="2030-01-01T10:12:00+00:00",
+        )
+
+        self.assertEqual(first["sessions_expired"], 1)
+        self.assertEqual(first["segments_cancelled"], 1)
+
+        self.assertEqual(second["sessions_expired"], 0)
+        self.assertEqual(second["segments_cancelled"], 0)
+
+        self.assertEqual(
+            database.get_capture_session(key),
+            original_session,
+        )
+
+        self.assertEqual(
+            database.get_capture_segment(segment_id),
+            original_segment,
+        )
+
+    def test_expire_capture_sessions_rolls_back_on_error(self):
+        key = "bulk-expire-rollback"
+        self._create_session_for_status_test(key)
+
+        segment_id = database.create_capture_segment(key)
+
+        with database.get_connection() as connection:
+            connection.execute("""
+                CREATE TRIGGER reject_session_expiration
+                BEFORE UPDATE OF status ON capture_sessions
+                WHEN NEW.status = 'expired'
+                BEGIN
+                    SELECT RAISE(
+                        ABORT,
+                        'Simulated expiration failure'
+                    );
+                END
+            """)
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            database.expire_capture_sessions(
+                now="2030-01-01T10:11:00+00:00",
+            )
+
+        self.assertEqual(
+            database.get_capture_session(key)["status"],
+            "planned",
+        )
+
+        self.assertEqual(
+            database.get_capture_segment(segment_id)["status"],
+            "planned",
+        )
+
+    def test_expire_preserves_completed_capture_segment(self):
+        key = "bulk-expire-completed-segment"
+        self._create_session_for_status_test(key)
+
+        completed_id = database.create_capture_segment(key)
+
+        database.update_capture_segment_status(
+            completed_id,
+            "recording",
+        )
+
+        database.update_capture_segment_status(
+            completed_id,
+            "completed",
+            iq_file_path="/tmp/expiration-test.iq",
+            file_size_bytes=4096,
+        )
+
+        original_segment = database.get_capture_segment(
+            completed_id
+        )
+
+        self.assertEqual(
+            original_segment["status"],
+            "completed",
+        )
+
+        result = database.expire_capture_sessions(
+            now="2030-01-01T10:11:00+00:00",
+        )
+
+        self.assertEqual(result["sessions_expired"], 1)
+        self.assertEqual(result["segments_cancelled"], 0)
+
+        self.assertEqual(
+            database.get_capture_session(key)["status"],
+            "expired",
+        )
+
+        self.assertEqual(
+            database.get_capture_segment(completed_id),
+            original_segment,
+        )
 
     def test_planned_capture_session_can_expire(self):
         session_key = "test-planned-expired"
@@ -593,7 +998,83 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
             self.assertEqual(stored_task["status"], "completed")
             self.assertIsNotNone(stored_task["completed_at"])
 
-    def test_complete_capture_session_rolls_back_on_invalid_task(self):
+    def test_complete_capture_session_preserves_skipped_task(self):
+        session_key = "completion-skipped-task"
+
+        self._create_session_for_status_test(session_key)
+
+        database.update_capture_session_status(
+            session_key,
+            "capturing",
+        )
+
+        self._create_listening_task_for_status_test(
+            "completion-valid-task",
+        )
+        self._create_listening_task_for_status_test(
+            "completion-skipped-task",
+        )
+
+        database.update_listening_task_status(
+            "completion-skipped-task",
+            "skipped",
+        )
+
+        result = database.complete_capture_session_with_tasks(
+            session_key,
+            [
+                {"task_key": "completion-valid-task"},
+                {"task_key": "completion-skipped-task"},
+            ],
+        )
+
+        self.assertTrue(result)
+
+        stored_session = database.get_capture_session(
+            session_key,
+        )
+        self.assertEqual(stored_session["status"], "completed")
+        self.assertIsNotNone(stored_session["ended_at"])
+
+        valid_task = self._get_listening_task_status_row(
+            "completion-valid-task",
+        )
+        self.assertEqual(valid_task["status"], "completed")
+        self.assertIsNotNone(valid_task["completed_at"])
+
+        skipped_task = self._get_listening_task_status_row(
+            "completion-skipped-task",
+        )
+        self.assertEqual(skipped_task["status"], "skipped")
+
+    def test_complete_capture_session_allows_missing_task(self):
+        session_key = "completion-missing-task"
+
+        self._create_session_for_status_test(session_key)
+
+        database.update_capture_session_status(
+            session_key,
+            "capturing",
+        )
+
+        result = database.complete_capture_session_with_tasks(
+            session_key,
+            [
+                {"task_key": "nonexistent-task"},
+            ],
+        )
+
+        self.assertTrue(result)
+
+        stored_session = database.get_capture_session(
+            session_key,
+        )
+        self.assertEqual(stored_session["status"], "completed")
+        self.assertIsNotNone(stored_session["ended_at"])
+
+    def test_complete_capture_session_rolls_back_on_database_error(self):
+        import sqlite3
+
         session_key = "atomic-completion-rollback"
 
         self._create_session_for_status_test(session_key)
@@ -607,20 +1088,26 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
             "atomic-task-valid",
         )
         self._create_listening_task_for_status_test(
-            "atomic-task-skipped",
+            "atomic-task-error",
         )
 
-        database.update_listening_task_status(
-            "atomic-task-skipped",
-            "skipped",
-        )
+        with database.get_connection() as connection:
+            connection.execute("""
+                CREATE TRIGGER reject_task_completion
+                BEFORE UPDATE OF status ON listening_tasks
+                WHEN NEW.task_key = 'atomic-task-error'
+                 AND NEW.status = 'completed'
+                BEGIN
+                    SELECT RAISE(ABORT, 'Simulated database error');
+                END
+            """)
 
-        with self.assertRaises(ValueError):
+        with self.assertRaises(sqlite3.IntegrityError):
             database.complete_capture_session_with_tasks(
                 session_key,
                 [
                     {"task_key": "atomic-task-valid"},
-                    {"task_key": "atomic-task-skipped"},
+                    {"task_key": "atomic-task-error"},
                 ],
             )
 
@@ -630,16 +1117,15 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         self.assertEqual(stored_session["status"], "capturing")
         self.assertIsNone(stored_session["ended_at"])
 
-        valid_task = self._get_listening_task_status_row(
+        for task_key in (
             "atomic-task-valid",
-        )
-        self.assertEqual(valid_task["status"], "pending")
-        self.assertIsNone(valid_task["completed_at"])
-
-        skipped_task = self._get_listening_task_status_row(
-            "atomic-task-skipped",
-        )
-        self.assertEqual(skipped_task["status"], "skipped")
+            "atomic-task-error",
+        ):
+            stored_task = self._get_listening_task_status_row(
+                task_key,
+            )
+            self.assertEqual(stored_task["status"], "pending")
+            self.assertIsNone(stored_task["completed_at"])
 
     def _get_listening_task_status_row(self, task_key):
         with database.get_connection() as connection:
@@ -1185,6 +1671,109 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         self.assertEqual(
             task_keys,
             {"waiting", "capturing"},
+        )
+
+    def test_active_capture_task_keys_respects_retry_eligibility(self):
+        now = datetime.fromisoformat(
+            "2026-12-01T12:05:00+00:00"
+        )
+
+        cases = (
+            (
+                "future_retry",
+                1,
+                "2026-12-01T12:06:00+00:00",
+                "2026-12-01T12:10:00+00:00",
+            ),
+            (
+                "due_retry",
+                1,
+                "2026-12-01T12:04:00+00:00",
+                "2026-12-01T12:10:00+00:00",
+            ),
+            (
+                "exhausted_retry",
+                3,
+                "2026-12-01T12:06:00+00:00",
+                "2026-12-01T12:10:00+00:00",
+            ),
+            (
+                "no_retry",
+                1,
+                None,
+                "2026-12-01T12:10:00+00:00",
+            ),
+            (
+                "expired_session",
+                1,
+                "2026-12-01T12:03:00+00:00",
+                "2026-12-01T12:04:00+00:00",
+            ),
+            (
+                "retry_at_end",
+                1,
+                "2026-12-01T12:10:00+00:00",
+                "2026-12-01T12:10:00+00:00",
+            ),
+            (
+                "retry_after_end",
+                1,
+                "2026-12-01T12:11:00+00:00",
+                "2026-12-01T12:10:00+00:00",
+            ),
+        )
+
+        for task_key, attempts, retry_at, end_at in cases:
+            session_key = f"session-{task_key}"
+
+            session = {
+                "start_at": "2026-12-01T12:00:00+00:00",
+                "end_at": end_at,
+                "center_frequency_hz": 145800000,
+                "low_hz": 145000000,
+                "high_hz": 146000000,
+                "bandwidth_hz": 2000000,
+                "task_count": 1,
+                "satellite_count": 1,
+                "tasks": [{"task_key": task_key}],
+            }
+
+            self.assertTrue(
+                database.create_capture_session(
+                    session,
+                    session_key,
+                )
+            )
+
+            with database.get_connection() as connection:
+                connection.execute("""
+                    UPDATE capture_sessions
+                    SET status = 'failed',
+                        attempts = ?,
+                        max_attempts = 3,
+                        next_retry_at = ?
+                    WHERE session_key = ?
+                """, (
+                    attempts,
+                    retry_at,
+                    session_key,
+                ))
+
+        task_keys = database.get_active_capture_task_keys(
+            now=now,
+        )
+
+        self.assertEqual(
+            task_keys,
+            {
+                "future_retry",
+                "due_retry",
+                "exhausted_retry",
+                "no_retry",
+                "expired_session",
+                "retry_at_end",
+                "retry_after_end",
+            },
         )
 
     def test_save_message_with_duplicate_dedupe_key_returns_existing_id(self):

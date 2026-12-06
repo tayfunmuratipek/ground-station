@@ -77,6 +77,9 @@ class SatellitePassReconciliationTests(unittest.TestCase):
                         bandwidth_hz INTEGER NOT NULL,
                         task_count INTEGER NOT NULL DEFAULT 0,
                         satellite_count INTEGER NOT NULL DEFAULT 0,
+                        attempts INTEGER NOT NULL DEFAULT 0,
+                        max_attempts INTEGER NOT NULL DEFAULT 3,
+                        next_retry_at TEXT,
                         metadata TEXT NOT NULL DEFAULT '{}'
                     )
                 """)

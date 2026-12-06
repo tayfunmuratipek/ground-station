@@ -1493,9 +1493,64 @@ def create_capture_session(session, session_key):
         "score": session.get("score"),
     }
 
+    task_keys = {
+        str(task["task_key"])
+        for task in metadata["tasks"]
+        if task.get("task_key")
+    }
+
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        if task_keys:
+            rows = connection.execute("""
+                SELECT metadata
+                FROM capture_sessions
+                WHERE session_key != ?
+                  AND (
+                      (
+                          julianday(planned_end_at)
+                              > julianday('now')
+                          AND (
+                              status IN (
+                                  'planned',
+                                  'waiting',
+                                  'capturing'
+                              )
+                              OR (
+                                  status = 'failed'
+                                  AND next_retry_at IS NOT NULL
+                                  AND attempts < max_attempts
+                                  AND julianday(next_retry_at)
+                                      < julianday(planned_end_at)
+                              )
+                          )
+                      )
+                      OR (
+                          status = 'failed'
+                          AND attempts > 0
+                      )
+                  )
+            """, (str(session_key),)).fetchall()
+
+            for row in rows:
+                existing_metadata = json.loads(
+                    row["metadata"] or "{}"
+                )
+
+                existing_task_keys = {
+                    str(task["task_key"])
+                    for task in existing_metadata.get(
+                        "tasks", []
+                    )
+                    if task.get("task_key")
+                }
+
+                if task_keys & existing_task_keys:
+                    return False
+
         cursor = connection.execute("""
-            INSERT OR IGNORE INTO capture_sessions (
+            INSERT INTO capture_sessions (
                 session_key,
                 status,
                 planned_start_at,
@@ -1509,6 +1564,7 @@ def create_capture_session(session, session_key):
                 metadata
             )
             VALUES (?, 'planned', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(session_key) DO NOTHING
         """, (
             str(session_key),
             start_at,
@@ -1541,6 +1597,124 @@ def get_capture_session(session_key):
     session["metadata"] = json.loads(session["metadata"])
     return session
 
+def expire_capture_sessions(now=None):
+    now_iso = _normalize_timestamp(now)
+
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        segment_cursor = connection.execute("""
+            UPDATE capture_segments
+            SET status = 'cancelled',
+                ended_at = ?,
+                error_message = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE status = 'planned'
+              AND capture_session_key IN (
+                  SELECT session_key
+                  FROM capture_sessions
+                  WHERE status IN ('planned', 'waiting')
+                    AND julianday(planned_end_at) <= julianday(?)
+              )
+        """, (
+            now_iso,
+            "Capture session time window expired.",
+            now_iso,
+        ))
+
+        session_cursor = connection.execute("""
+            UPDATE capture_sessions
+            SET status = 'expired',
+                ended_at = ?,
+                next_retry_at = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE status IN ('planned', 'waiting')
+              AND julianday(planned_end_at) <= julianday(?)
+        """, (
+            now_iso,
+            now_iso,
+        ))
+
+        return {
+            "sessions_expired": session_cursor.rowcount,
+            "segments_cancelled": segment_cursor.rowcount,
+        }
+
+def reconcile_capture_segments(now=None):
+    now_iso = _normalize_timestamp(now)
+
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        retry_cursor = connection.execute("""
+            UPDATE capture_sessions
+            SET next_retry_at = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE status = 'failed'
+              AND next_retry_at IS NOT NULL
+              AND (
+                  attempts >= max_attempts
+                  OR julianday(planned_end_at)
+                     <= julianday(?)
+                  OR julianday(next_retry_at)
+                     >= julianday(planned_end_at)
+              )
+        """, (now_iso,))
+
+        planned_cursor = connection.execute("""
+            UPDATE capture_segments
+            SET status = 'cancelled',
+                ended_at = ?,
+                error_message = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE status = 'planned'
+              AND capture_session_key IN (
+                  SELECT session_key
+                  FROM capture_sessions
+                  WHERE status IN ('cancelled', 'expired')
+                     OR (
+                         status = 'failed'
+                         AND next_retry_at IS NULL
+                     )
+              )
+        """, (
+            now_iso,
+            "Parent capture session has no remaining capture opportunity.",
+        ))
+
+        recording_cursor = connection.execute("""
+            UPDATE capture_segments
+            SET status = 'failed',
+                ended_at = CASE
+                    WHEN started_at IS NOT NULL
+                     AND julianday(started_at) > julianday(?)
+                    THEN started_at
+                    ELSE ?
+                END,
+                error_message = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE status = 'recording'
+              AND capture_session_key IN (
+                  SELECT session_key
+                  FROM capture_sessions
+                  WHERE status IN (
+                      'failed',
+                      'cancelled',
+                      'expired'
+                  )
+              )
+        """, (
+            now_iso,
+            now_iso,
+            "Parent capture session is no longer capturing.",
+        ))
+
+        return {
+            "retries_cleared": retry_cursor.rowcount,
+            "segments_cancelled": planned_cursor.rowcount,
+            "segments_failed": recording_cursor.rowcount,
+        }
+
 def get_active_capture_sessions(now=None, limit=20):
     if now is None:
         now = datetime.now(timezone.utc)
@@ -1559,9 +1733,15 @@ def get_active_capture_sessions(now=None, limit=20):
             """
             SELECT *
             FROM capture_sessions
-            WHERE status IN ('planned', 'waiting', 'capturing')
-              AND julianday(planned_end_at) > julianday(?)
-            ORDER BY planned_start_at ASC, id ASC
+            WHERE status = 'capturing'
+               OR (
+                   status IN ('planned', 'waiting')
+                   AND julianday(planned_end_at) > julianday(?)
+               )
+            ORDER BY
+                CASE WHEN status = 'capturing' THEN 0 ELSE 1 END,
+                planned_start_at ASC,
+                id ASC
             LIMIT ?
             """,
             (now_text, limit),
@@ -1584,19 +1764,28 @@ def get_active_capture_task_keys(now=None):
 
     now_text = now.astimezone(timezone.utc).isoformat()
 
-    active_statuses = (
-        "planned",
-        "waiting",
-        "capturing",
-    )
-
     with get_connection() as connection:
         rows = connection.execute("""
             SELECT metadata
             FROM capture_sessions
-            WHERE status IN (?, ?, ?)
-              AND planned_end_at > ?
-        """, (*active_statuses, now_text)).fetchall()
+            WHERE (
+                julianday(planned_end_at) > julianday(?)
+                AND (
+                    status IN ('planned', 'waiting', 'capturing')
+                    OR (
+                        status = 'failed'
+                        AND next_retry_at IS NOT NULL
+                        AND attempts < max_attempts
+                        AND julianday(next_retry_at)
+                            < julianday(planned_end_at)
+                    )
+                )
+            )
+            OR (
+                status = 'failed'
+                AND attempts > 0
+            )
+        """, (now_text,)).fetchall()
 
     task_keys = set()
 
@@ -1650,21 +1839,12 @@ def complete_capture_session_with_tasks(session_key, tasks):
             """, (task_key,)).fetchone()
 
             if task is None:
-                raise KeyError(
-                    f"Listening task not found: {task_key}"
-                )
+                continue
 
             current_status = task["status"]
 
-            if current_status == "completed":
-                continue
-
             if current_status not in {"pending", "active"}:
-                raise ValueError(
-                    f"Invalid task transition: "
-                    f"{current_status} -> completed "
-                    f"for task {task_key}"
-                )
+                continue
 
             connection.execute("""
                 UPDATE listening_tasks
@@ -1869,9 +2049,15 @@ def schedule_capture_retry(session_key, now=None):
 
         delays = {1: 30, 2: 120}
         delay_seconds = delays.get(attempts, 300)
-        next_retry_at = (
-            now + timedelta(seconds=delay_seconds)
-        ).isoformat()
+
+        retry_at = now + timedelta(
+            seconds=delay_seconds,
+        )
+
+        if retry_at >= planned_end:
+            return False
+
+        next_retry_at = retry_at.isoformat()
 
         connection.execute("""
             UPDATE capture_sessions
@@ -1962,9 +2148,27 @@ def recover_interrupted_capture_sessions(now=None):
                     300,
                 )
 
-                next_retry_at = (
-                    now + timedelta(seconds=delay_seconds)
-                ).isoformat()
+                retry_at = now + timedelta(
+                    seconds=delay_seconds,
+                )
+
+                if retry_at < planned_end:
+                    next_retry_at = retry_at.isoformat()
+
+            if next_retry_at is None:
+                connection.execute("""
+                    UPDATE capture_segments
+                    SET status = 'cancelled',
+                        ended_at = ?,
+                        error_message = ?,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE capture_session_key = ?
+                      AND status = 'planned'
+                """, (
+                    now_iso,
+                    "Capture interrupted by application restart; no retry available.",
+                    session["session_key"],
+                ))
 
             cursor = connection.execute("""
                 UPDATE capture_sessions
@@ -2030,6 +2234,8 @@ def claim_capture_retry(session_key, now=None):
     now_iso = now.isoformat()
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
         failed_rows = connection.execute("""
             SELECT id, metadata
             FROM capture_segments
@@ -2062,7 +2268,25 @@ def claim_capture_retry(session_key, now=None):
             else:
                 expired_segments.append(row["id"])
 
-        if failed_rows and not retryable_segments:
+        future_planned_segment = connection.execute("""
+            SELECT 1
+            FROM capture_segments
+            WHERE capture_session_key = ?
+              AND status = 'planned'
+              AND julianday(
+                  json_extract(metadata, '$.planned_end_at')
+              ) > julianday(?)
+            LIMIT 1
+        """, (
+            str(session_key),
+            now_iso,
+        )).fetchone()
+
+        if (
+            failed_rows
+            and not retryable_segments
+            and future_planned_segment is None
+        ):
             retry_is_due = connection.execute("""
                 SELECT 1
                 FROM capture_sessions
@@ -2093,6 +2317,14 @@ def claim_capture_retry(session_key, now=None):
                         "Capture segment time window expired before retry could start.",
                         segment_id,
                     ))
+
+                connection.execute("""
+                    UPDATE capture_sessions
+                    SET next_retry_at = NULL,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE session_key = ?
+                      AND status = 'failed'
+                """, (str(session_key),))
 
                 connection.commit()
 

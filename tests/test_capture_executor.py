@@ -5,6 +5,78 @@ from app.capture_executor import CaptureExecutor
 
 class TestCaptureExecutor(unittest.TestCase):
 
+    def test_execute_once_reconciles_after_execution(self):
+        from datetime import datetime, timezone
+        from unittest.mock import Mock, patch
+
+        now = datetime.now(timezone.utc)
+
+        executor = CaptureExecutor(dry_run=True)
+
+        reconciliation = {
+            "retries_cleared": 1,
+            "segments_cancelled": 2,
+            "segments_failed": 3,
+        }
+
+        calls = Mock()
+
+        with patch.object(
+            executor,
+            "_execute_once",
+            return_value={"status": "idle"},
+        ) as execution, patch(
+            "app.capture_executor.reconcile_capture_segments",
+            return_value=reconciliation,
+        ) as reconcile:
+
+            calls.attach_mock(execution, "execution")
+            calls.attach_mock(reconcile, "reconcile")
+
+            result = executor.execute_once(now=now)
+
+            from unittest.mock import call
+
+            self.assertEqual(
+                calls.mock_calls,
+                [
+                    call.execution(now=now),
+                    call.reconcile(now=now),
+                ],
+            )
+
+        self.assertEqual(result["status"], "idle")
+        self.assertEqual(
+            result["reconciliation"],
+            reconciliation,
+        )
+
+    def test_execute_once_skips_reconciliation_on_error(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+
+        now = datetime.now(timezone.utc)
+
+        executor = CaptureExecutor(dry_run=True)
+
+        with patch.object(
+            executor,
+            "_execute_once",
+            side_effect=RuntimeError(
+                "Simulated executor error"
+            ),
+        ), patch(
+            "app.capture_executor.reconcile_capture_segments",
+        ) as reconcile:
+
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "Simulated executor error",
+            ):
+                executor.execute_once(now=now)
+
+            reconcile.assert_not_called()
+
     def make_session(self, transmitters):
         return {
             "start_at": "2026-12-01T12:00:00+00:00",
@@ -186,7 +258,7 @@ class TestCaptureExecutor(unittest.TestCase):
                     100,
                 )
 
-    def test_expired_session_updates_database_status(self):
+    def test_expired_new_session_does_not_create_database_record(self):
         import tempfile
         from pathlib import Path
         from datetime import datetime, timezone
@@ -227,17 +299,100 @@ class TestCaptureExecutor(unittest.TestCase):
                 )
 
                 self.assertEqual(result["status"], "expired")
-                self.assertEqual(
-                    result["database_status"],
-                    "expired",
+                self.assertFalse(
+                    result.get("database_created", False)
                 )
 
-                stored = database.get_capture_session(
-                    result["session_key"]
+                with database.get_connection() as connection:
+                    session_count = connection.execute("""
+                        SELECT COUNT(*)
+                        FROM capture_sessions
+                    """).fetchone()[0]
+
+                    segment_count = connection.execute("""
+                        SELECT COUNT(*)
+                        FROM capture_segments
+                    """).fetchone()[0]
+
+                self.assertEqual(session_count, 0)
+                self.assertEqual(segment_count, 0)
+
+    def test_declined_session_creation_is_deferred(self):
+        import tempfile
+        from pathlib import Path
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        from app import database
+
+        session = self.make_session([])
+        session.update({
+            "bandwidth_hz": 2_000_000,
+            "task_count": 1,
+            "satellite_count": 1,
+        })
+
+        class FakePlanner:
+            def build_plan(self, now=None):
+                return {
+                    "status": "planned",
+                    "candidate_count": 1,
+                    "session": session,
+                }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "capture_test.db"
+
+            with patch.object(
+                database,
+                "DATABASE_PATH",
+                database_path,
+            ):
+                database.initialize_database()
+
+                executor = CaptureExecutor(
+                    planner=FakePlanner(),
+                    dry_run=True,
                 )
 
-                self.assertEqual(stored["status"], "expired")
-                self.assertIsNotNone(stored["ended_at"])
+                with patch(
+                    "app.capture_executor.create_capture_session",
+                    return_value=False,
+                ) as create_session:
+
+                    result = executor.execute_once(
+                        now=datetime(
+                            2026, 12, 1, 12, 5,
+                            tzinfo=timezone.utc,
+                        )
+                    )
+
+                    create_session.assert_called_once_with(
+                        session,
+                        result["session_key"],
+                    )
+
+                self.assertEqual(result["status"], "deferred")
+                self.assertFalse(result["database_created"])
+                self.assertFalse(result["segment_plan_created"])
+                self.assertEqual(result["segments_created"], 0)
+
+                self.assertIsNone(
+                    database.get_capture_session(
+                        result["session_key"]
+                    )
+                )
+
+                with database.get_connection() as connection:
+                    session_count = connection.execute("""
+                        SELECT COUNT(*) FROM capture_sessions
+                    """).fetchone()[0]
+
+                    segment_count = connection.execute("""
+                        SELECT COUNT(*) FROM capture_segments
+                    """).fetchone()[0]
+
+                self.assertEqual(session_count, 0)
+                self.assertEqual(segment_count, 0)
 
     def test_invalid_time_range_does_not_create_database_record(self):
         import tempfile
@@ -548,6 +703,208 @@ class TestCaptureExecutor(unittest.TestCase):
                 stored = database.get_capture_session(session_key)
                 self.assertEqual(stored["status"], "capturing")
                 self.assertEqual(stored["attempts"], 2)
+
+    def _assert_capture_finalization(self, delay_seconds):
+        import tempfile
+        from pathlib import Path
+        from datetime import datetime, timedelta
+        from unittest.mock import patch
+        from app import database
+
+        session = self.make_session([])
+        session["bandwidth_hz"] = 2_000_000
+        session["tasks"] = []
+        session["task_count"] = 0
+        session["satellite_count"] = 0
+
+        class IdlePlanner:
+            def build_plan(self, now=None):
+                return {
+                    "status": "idle",
+                    "candidate_count": 0,
+                    "session": None,
+                }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "capture_test.db"
+
+            with patch.object(
+                database,
+                "DATABASE_PATH",
+                database_path,
+            ):
+                database.initialize_database()
+
+                session_key = "capture-finalization-test"
+
+                database.create_capture_session(
+                    session,
+                    session_key,
+                )
+
+                database.update_capture_session_status(
+                    session_key,
+                    "capturing",
+                )
+
+                executor = CaptureExecutor(
+                    planner=IdlePlanner(),
+                    dry_run=True,
+                )
+
+                end_at = datetime.fromisoformat(
+                    session["end_at"]
+                )
+
+                now = end_at + timedelta(
+                    seconds=delay_seconds,
+                )
+
+                result = executor.execute_once(now=now)
+
+                self.assertEqual(
+                    result["session_key"],
+                    session_key,
+                )
+                self.assertTrue(
+                    result["resuming_existing_session"]
+                )
+                self.assertEqual(
+                    result["status"],
+                    "completed",
+                )
+                self.assertEqual(
+                    result["database_status"],
+                    "completed",
+                )
+
+                stored = database.get_capture_session(
+                    session_key,
+                )
+
+                self.assertEqual(
+                    stored["status"],
+                    "completed",
+                )
+                self.assertIsNotNone(stored["ended_at"])
+
+                segments = executor.segment_manager.get_segments(
+                    session_key,
+                )
+
+                self.assertGreater(len(segments), 0)
+
+                for segment in segments:
+                    self.assertEqual(
+                        segment["status"],
+                        "completed",
+                    )
+
+                repeated = executor.execute_once(now=now)
+
+                self.assertEqual(
+                    repeated["status"],
+                    "idle",
+                )
+
+    def test_capturing_session_finalizes_at_end_time(self):
+        self._assert_capture_finalization(
+            delay_seconds=0,
+        )
+
+    def test_overdue_capturing_session_finalizes(self):
+        self._assert_capture_finalization(
+            delay_seconds=300,
+        )
+
+    def test_overdue_capture_with_incomplete_segments_fails(self):
+        import tempfile
+        from pathlib import Path
+        from datetime import datetime, timedelta
+        from unittest.mock import patch
+        from app import database
+
+        session = self.make_session([])
+        session.update({
+            "bandwidth_hz": 2_000_000,
+            "tasks": [],
+            "task_count": 0,
+            "satellite_count": 0,
+        })
+
+        class IdlePlanner:
+            def build_plan(self, now=None):
+                return {
+                    "status": "idle",
+                    "candidate_count": 0,
+                    "session": None,
+                }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "capture_test.db"
+
+            with patch.object(
+                database,
+                "DATABASE_PATH",
+                database_path,
+            ):
+                database.initialize_database()
+
+                session_key = "incomplete-capture-test"
+
+                database.create_capture_session(
+                    session,
+                    session_key,
+                )
+
+                database.update_capture_session_status(
+                    session_key,
+                    "capturing",
+                )
+
+                executor = CaptureExecutor(
+                    planner=IdlePlanner(),
+                    dry_run=True,
+                )
+
+                now = datetime.fromisoformat(
+                    session["end_at"]
+                ) + timedelta(seconds=300)
+
+                with patch.object(
+                    executor,
+                    "_process_dry_run_segments",
+                    return_value={
+                        "mode": "dry_run",
+                        "segments_processed": 0,
+                    },
+                ):
+                    result = executor.execute_once(now=now)
+
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(
+                    result["database_status"],
+                    "failed",
+                )
+
+                stored = database.get_capture_session(
+                    session_key,
+                )
+
+                self.assertEqual(stored["status"], "failed")
+                self.assertIsNotNone(stored["ended_at"])
+
+                segments = executor.segment_manager.get_segments(
+                    session_key,
+                )
+
+                self.assertGreater(len(segments), 0)
+
+                for segment in segments:
+                    self.assertEqual(
+                        segment["status"],
+                        "cancelled",
+                    )
 
 if __name__ == "__main__":
     unittest.main()
