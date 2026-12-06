@@ -1240,5 +1240,397 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
 
         self.assertEqual(count, 2)
 
+    def test_decode_jobs_table_is_created(self):
+        with database.get_connection() as connection:
+            columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(decode_jobs)"
+                ).fetchall()
+            }
+
+        self.assertTrue({
+            "id",
+            "capture_segment_id",
+            "capture_session_key",
+            "norad_id",
+            "decoder_name",
+            "decoder_version",
+            "status",
+            "attempt_count",
+            "last_error",
+            "next_retry_at",
+            "started_at",
+            "completed_at",
+            "created_at",
+            "updated_at",
+        }.issubset(columns))
+
+    def test_decode_jobs_migration_is_idempotent(self):
+        database.initialize_database()
+        database.initialize_database()
+
+        with database.get_connection() as connection:
+            result = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM sqlite_master
+                WHERE type = 'table'
+                  AND name = 'decode_jobs'
+                """
+            ).fetchone()[0]
+
+        self.assertEqual(result, 1)
+
+    def _create_decode_job_fixture(self):
+        session_key = "decode-job-test-session"
+
+        self._create_session_for_status_test(session_key)
+
+        segment_id = database.create_capture_segment(
+            session_key,
+            segment_index=1,
+        )
+
+        job_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key=session_key,
+            norad_id=25544,
+            decoder_name="test-decoder",
+            decoder_version="1.0",
+        )
+
+        return job_id, segment_id
+
+    def test_create_decode_job_and_read_it(self):
+        job_id, segment_id = self._create_decode_job_fixture()
+
+        job = database.get_decode_job(job_id)
+
+        self.assertIsNotNone(job)
+        self.assertEqual(job["capture_segment_id"], segment_id)
+        self.assertEqual(job["capture_session_key"], "decode-job-test-session")
+        self.assertEqual(job["norad_id"], 25544)
+        self.assertEqual(job["decoder_name"], "test-decoder")
+        self.assertEqual(job["decoder_version"], "1.0")
+        self.assertEqual(job["status"], "pending")
+        self.assertEqual(job["attempt_count"], 0)
+
+    def test_create_decode_job_rejects_whitespace_decoder_name(self):
+        _, segment_id = self._create_decode_job_fixture()
+
+        with self.assertRaises(ValueError):
+            database.create_decode_job(
+                capture_segment_id=segment_id,
+                capture_session_key="decode-job-test-session",
+                norad_id=25545,
+                decoder_name="   ",
+                decoder_version="1.0",
+            )
+
+    def test_duplicate_decode_job_returns_existing_id(self):
+        first_id, segment_id = self._create_decode_job_fixture()
+
+        second_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key="decode-job-test-session",
+            norad_id=25544,
+            decoder_name="test-decoder",
+            decoder_version="1.0",
+        )
+
+        self.assertEqual(first_id, second_id)
+
+        jobs = database.get_decode_jobs_for_segment(segment_id)
+        self.assertEqual(len(jobs), 1)
+
+    def test_start_decode_job_increments_attempt_count(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertTrue(database.start_decode_job(job_id))
+
+        job = database.get_decode_job(job_id)
+        self.assertEqual(job["status"], "processing")
+        self.assertEqual(job["attempt_count"], 1)
+        self.assertIsNotNone(job["started_at"])
+
+    def test_failed_decode_job_can_be_retried(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertTrue(database.start_decode_job(job_id))
+        self.assertTrue(
+            database.finish_decode_job(
+                job_id,
+                "failed",
+                error="Temporary decoder failure",
+            )
+        )
+
+        failed_job = database.get_decode_job(job_id)
+        self.assertEqual(failed_job["status"], "failed")
+        self.assertEqual(failed_job["attempt_count"], 1)
+        self.assertEqual(
+            failed_job["last_error"],
+            "Temporary decoder failure",
+        )
+
+        self.assertTrue(database.start_decode_job(job_id))
+
+        retried_job = database.get_decode_job(job_id)
+        self.assertEqual(retried_job["status"], "processing")
+        self.assertEqual(retried_job["attempt_count"], 2)
+        self.assertIsNone(retried_job["last_error"])
+
+    def test_completed_decode_job_cannot_be_restarted(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertTrue(database.start_decode_job(job_id))
+        self.assertTrue(
+            database.finish_decode_job(job_id, "decoded")
+        )
+
+        self.assertFalse(database.start_decode_job(job_id))
+
+        job = database.get_decode_job(job_id)
+        self.assertEqual(job["status"], "decoded")
+        self.assertEqual(job["attempt_count"], 1)
+
+    def test_finish_decode_job_rejects_invalid_status(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        with self.assertRaises(ValueError):
+            database.finish_decode_job(job_id, "pending")
+
+    def test_finish_decode_job_requires_processing_status(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertFalse(
+            database.finish_decode_job(job_id, "decoded")
+        )
+
+        job = database.get_decode_job(job_id)
+        self.assertEqual(job["status"], "pending")
+
+    def test_retryable_decode_jobs_returns_pending_and_failed(self):
+        first_id, _ = self._create_decode_job_fixture()
+
+        self.assertTrue(database.start_decode_job(first_id))
+        self.assertTrue(
+            database.finish_decode_job(
+                first_id,
+                "failed",
+                error="Temporary failure",
+            )
+        )
+
+        second_id = database.create_decode_job(
+            capture_segment_id=database.get_decode_job(first_id)[
+                "capture_segment_id"
+            ],
+            capture_session_key="decode-job-test-session",
+            norad_id=25545,
+            decoder_name="test-decoder",
+            decoder_version="1.0",
+        )
+
+        retryable = database.get_retryable_decode_jobs()
+
+        self.assertEqual(
+            {job["id"] for job in retryable},
+            {first_id, second_id},
+        )
+
+    def test_recover_stale_decode_job(self):
+        job_id, _ = self._create_decode_job_fixture()
+        self.assertTrue(database.start_decode_job(job_id))
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET started_at = ?
+                WHERE id = ?
+                """,
+                ("2030-01-01T11:39:00+00:00", job_id),
+            )
+
+        recovered = database.recover_stale_decode_jobs(
+            now="2030-01-01T12:00:00+00:00"
+        )
+
+        self.assertEqual(recovered, 1)
+
+        job = database.get_decode_job(job_id)
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["attempt_count"], 1)
+        self.assertEqual(
+            job["last_error"],
+            "Decode job abandoned: processing timeout exceeded",
+        )
+        self.assertIsNone(job["next_retry_at"])
+
+    def test_recover_stale_decode_jobs_preserves_recent_job(self):
+        job_id, _ = self._create_decode_job_fixture()
+        self.assertTrue(database.start_decode_job(job_id))
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET started_at = ?
+                WHERE id = ?
+                """,
+                ("2030-01-01T11:50:00+00:00", job_id),
+            )
+
+        recovered = database.recover_stale_decode_jobs(
+            now="2030-01-01T12:00:00+00:00"
+        )
+
+        self.assertEqual(recovered, 0)
+
+        job = database.get_decode_job(job_id)
+        self.assertEqual(job["status"], "processing")
+        self.assertEqual(job["attempt_count"], 1)
+
+    def test_recover_stale_decode_jobs_preserves_completed_job(self):
+        job_id, _ = self._create_decode_job_fixture()
+        self.assertTrue(database.start_decode_job(job_id))
+        self.assertTrue(
+            database.finish_decode_job(job_id, "decoded")
+        )
+
+        recovered = database.recover_stale_decode_jobs(
+            now="2030-01-01T12:00:00+00:00"
+        )
+
+        self.assertEqual(recovered, 0)
+
+        job = database.get_decode_job(job_id)
+        self.assertEqual(job["status"], "decoded")
+        self.assertEqual(job["attempt_count"], 1)
+
+    def test_decode_job_rejects_mismatched_session_key(self):
+        first_session_key = "decode-job-first-session"
+        second_session_key = "decode-job-second-session"
+
+        self._create_session_for_status_test(first_session_key)
+        self._create_session_for_status_test(second_session_key)
+
+        segment_id = database.create_capture_segment(
+            first_session_key,
+            segment_index=1,
+        )
+
+        with self.assertRaises(ValueError):
+            database.create_decode_job(
+                capture_segment_id=segment_id,
+                capture_session_key=second_session_key,
+                norad_id=25544,
+                decoder_name="test-decoder",
+                decoder_version="1.0",
+            )
+
+        jobs = database.get_decode_jobs_for_segment(segment_id)
+        self.assertEqual(jobs, [])
+
+    def test_deleting_capture_segment_cascades_decode_jobs(self):
+        job_id, segment_id = self._create_decode_job_fixture()
+
+        self.assertIsNotNone(database.get_decode_job(job_id))
+
+        with database.get_connection() as connection:
+            connection.execute(
+                "DELETE FROM capture_segments WHERE id = ?",
+                (segment_id,),
+            )
+
+        self.assertIsNone(database.get_decode_job(job_id))
+
+    def test_deleting_capture_session_cascades_decode_jobs(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertIsNotNone(database.get_decode_job(job_id))
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                DELETE FROM capture_sessions
+                WHERE session_key = ?
+                """,
+                ("decode-job-test-session",),
+            )
+
+        self.assertIsNone(database.get_decode_job(job_id))
+
+    def test_decode_job_cannot_start_before_retry_time(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertTrue(database.start_decode_job(job_id))
+
+        self.assertTrue(
+            database.finish_decode_job(
+                job_id,
+                "failed",
+                error="Temporary failure",
+                next_retry_at="2099-01-01T00:00:00+00:00",
+            )
+        )
+
+        self.assertFalse(database.start_decode_job(job_id))
+
+        job = database.get_decode_job(job_id)
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["attempt_count"], 1)
+
+    def test_retryable_decode_jobs_excludes_future_retries(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertTrue(database.start_decode_job(job_id))
+
+        self.assertTrue(
+            database.finish_decode_job(
+                job_id,
+                "failed",
+                error="Temporary failure",
+                next_retry_at="2099-01-01T00:00:00+00:00",
+            )
+        )
+
+        retryable = database.get_retryable_decode_jobs()
+
+        self.assertNotIn(
+            job_id,
+            {job["id"] for job in retryable},
+        )
+
+    def test_partial_and_unsupported_jobs_are_not_retryable(self):
+        partial_id, segment_id = self._create_decode_job_fixture()
+
+        unsupported_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key="decode-job-test-session",
+            norad_id=25545,
+            decoder_name="test-decoder",
+            decoder_version="1.0",
+        )
+
+        for job_id, status in (
+            (partial_id, "partial"),
+            (unsupported_id, "unsupported"),
+        ):
+            self.assertTrue(database.start_decode_job(job_id))
+            self.assertTrue(
+                database.finish_decode_job(job_id, status)
+            )
+
+        retryable_ids = {
+            job["id"]
+            for job in database.get_retryable_decode_jobs()
+        }
+
+        self.assertNotIn(partial_id, retryable_ids)
+        self.assertNotIn(unsupported_id, retryable_ids)
+
 if __name__ == "__main__":
     unittest.main()

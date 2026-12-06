@@ -12,6 +12,7 @@ from app.database import (
     claim_capture_retry,
     schedule_capture_retry,
     get_retryable_capture_sessions,
+    get_active_capture_sessions,
 )
 
 from app.runtime_planner import RuntimePlanner
@@ -277,43 +278,65 @@ class CaptureExecutor:
         }
 
         session = plan.get("session")
+        active_session_key = None
         retry_session_key = None
 
-        retryable_sessions = get_retryable_capture_sessions(
+        active_sessions = get_active_capture_sessions(
             now=now,
             limit=20,
         )
 
-        if retryable_sessions:
-            retry_record = retryable_sessions[0]
-            retry_metadata = retry_record["metadata"]
+        if active_sessions:
+            active_record = active_sessions[0]
+            active_metadata = active_record["metadata"]
 
             session = {
-                "start_at": retry_record["planned_start_at"],
-                "end_at": retry_record["planned_end_at"],
-                "center_frequency_hz": retry_record[
+                "start_at": active_record["planned_start_at"],
+                "end_at": active_record["planned_end_at"],
+                "center_frequency_hz": active_record[
                     "center_frequency_hz"
                 ],
-                "low_hz": retry_record["low_hz"],
-                "high_hz": retry_record["high_hz"],
-                "bandwidth_hz": retry_record["bandwidth_hz"],
-                "task_count": retry_record["task_count"],
-                "satellite_count": retry_record["satellite_count"],
-                "tasks": retry_metadata.get("tasks", []),
-                "score": retry_metadata.get("score"),
+                "low_hz": active_record["low_hz"],
+                "high_hz": active_record["high_hz"],
+                "bandwidth_hz": active_record["bandwidth_hz"],
+                "task_count": active_record["task_count"],
+                "satellite_count": active_record["satellite_count"],
+                "tasks": active_metadata.get("tasks", []),
+                "score": active_metadata.get("score"),
             }
 
-            retry_session_key = retry_record["session_key"]
-            result["retry_candidate"] = True
+            active_session_key = active_record["session_key"]
+            result["resuming_existing_session"] = True
 
-        elif session is None:
-            result["status"] = "idle"
-            result["message"] = (
-                "No suitable listening session."
+        else:
+            retryable_sessions = get_retryable_capture_sessions(
+                now=now,
+                limit=20,
             )
-            return result
 
-        elif session is None:
+            if retryable_sessions:
+                retry_record = retryable_sessions[0]
+                retry_metadata = retry_record["metadata"]
+
+                session = {
+                    "start_at": retry_record["planned_start_at"],
+                    "end_at": retry_record["planned_end_at"],
+                    "center_frequency_hz": retry_record[
+                        "center_frequency_hz"
+                    ],
+                    "low_hz": retry_record["low_hz"],
+                    "high_hz": retry_record["high_hz"],
+                    "bandwidth_hz": retry_record["bandwidth_hz"],
+                    "task_count": retry_record["task_count"],
+                    "satellite_count": retry_record["satellite_count"],
+                    "tasks": retry_metadata.get("tasks", []),
+                    "score": retry_metadata.get("score"),
+                }
+
+                retry_session_key = retry_record["session_key"]
+                result["retry_candidate"] = True
+
+        if session is None:
             result["status"] = "idle"
             result["message"] = (
                 "No suitable listening session."
@@ -332,14 +355,17 @@ class CaptureExecutor:
             return result
 
         session_key = (
-            retry_session_key
-            if retry_session_key is not None
-            else self._create_session_key(session)
+            active_session_key
+            or retry_session_key
+            or self._create_session_key(session)
         )
 
         result["session_key"] = session_key
 
-        if retry_session_key is None:
+        if (
+            active_session_key is None
+            and retry_session_key is None
+        ):
             result["database_created"] = create_capture_session(
                 session,
                 session_key,

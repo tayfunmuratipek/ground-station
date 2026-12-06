@@ -175,6 +175,33 @@ def _migrate_capture_sessions_expired(connection):
         FROM capture_sessions
         """
     )
+    segments_table = connection.execute("""
+        SELECT name
+        FROM sqlite_master
+        WHERE type = 'table'
+          AND name = 'capture_segments'
+    """).fetchone()
+
+    decode_jobs_table = connection.execute("""
+        SELECT name
+        FROM sqlite_master
+        WHERE type = 'table'
+          AND name = 'decode_jobs'
+    """).fetchone()
+
+    if segments_table is not None:
+        connection.execute("""
+            CREATE TEMP TABLE capture_segments_migration_backup AS
+            SELECT *
+            FROM capture_segments
+        """)
+
+    if decode_jobs_table is not None:
+        connection.execute("""
+            CREATE TEMP TABLE decode_jobs_migration_backup AS
+            SELECT *
+            FROM decode_jobs
+        """)
 
     connection.execute("DROP TABLE capture_sessions")
 
@@ -182,6 +209,28 @@ def _migrate_capture_sessions_expired(connection):
         ALTER TABLE capture_sessions_new
         RENAME TO capture_sessions
     """)
+
+    if segments_table is not None:
+        connection.execute("""
+            INSERT INTO capture_segments
+            SELECT *
+            FROM capture_segments_migration_backup
+        """)
+
+        connection.execute("""
+            DROP TABLE capture_segments_migration_backup
+        """)
+
+    if decode_jobs_table is not None:
+        connection.execute("""
+            INSERT INTO decode_jobs
+            SELECT *
+            FROM decode_jobs_migration_backup
+        """)
+
+        connection.execute("""
+            DROP TABLE decode_jobs_migration_backup
+        """)
 
     connection.execute("""
         CREATE INDEX IF NOT EXISTS idx_capture_sessions_status
@@ -568,6 +617,55 @@ def initialize_database():
         for column_name, migration_sql in migrations.items():
             if column_name not in capture_session_columns:
                 connection.execute(migration_sql)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS decode_jobs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                capture_segment_id INTEGER NOT NULL,
+                capture_session_key TEXT NOT NULL,
+                norad_id INTEGER NOT NULL,
+                decoder_name TEXT NOT NULL,
+                decoder_version TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (
+                        status IN (
+                            'pending',
+                            'processing',
+                            'decoded',
+                            'partial',
+                            'failed',
+                            'unsupported'
+                        )
+                    ),
+                attempt_count INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                next_retry_at TEXT,
+                started_at TEXT,
+                completed_at TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (capture_segment_id)
+                    REFERENCES capture_segments(id)
+                    ON DELETE CASCADE,
+                FOREIGN KEY (capture_session_key)
+                    REFERENCES capture_sessions(session_key)
+                    ON DELETE CASCADE,
+                UNIQUE (
+                    capture_segment_id,
+                    norad_id,
+                    decoder_name,
+                    decoder_version
+                )
+            )
+        """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_decode_jobs_status_retry
+            ON decode_jobs(status, next_retry_at)
+        """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_decode_jobs_segment
+            ON decode_jobs(capture_segment_id)
+        """)
 
         _migrate_capture_sessions_expired(connection)
 
@@ -1443,6 +1541,40 @@ def get_capture_session(session_key):
     session["metadata"] = json.loads(session["metadata"])
     return session
 
+def get_active_capture_sessions(now=None, limit=20):
+    if now is None:
+        now = datetime.now(timezone.utc)
+
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+
+    now_text = now.astimezone(timezone.utc).isoformat()
+
+    limit = int(limit)
+    if limit <= 0:
+        raise ValueError("limit must be positive")
+
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT *
+            FROM capture_sessions
+            WHERE status IN ('planned', 'waiting', 'capturing')
+              AND julianday(planned_end_at) > julianday(?)
+            ORDER BY planned_start_at ASC, id ASC
+            LIMIT ?
+            """,
+            (now_text, limit),
+        ).fetchall()
+
+    sessions = []
+    for row in rows:
+        session = dict(row)
+        session["metadata"] = json.loads(session["metadata"] or "{}")
+        sessions.append(session)
+
+    return sessions
+
 def get_active_capture_task_keys(now=None):
     if now is None:
         now = datetime.now(timezone.utc)
@@ -2229,6 +2361,277 @@ def update_capture_segment_status(
         ))
 
         return cursor.rowcount == 1
+
+def create_decode_job(
+    capture_segment_id,
+    capture_session_key,
+    norad_id,
+    decoder_name,
+    decoder_version="",
+):
+    if not capture_segment_id:
+        raise ValueError("Capture segment ID is required")
+
+    if not capture_session_key:
+        raise ValueError("Capture session key is required")
+
+    if not norad_id or int(norad_id) <= 0:
+        raise ValueError("Valid NORAD ID is required")
+
+    decoder_name = str(decoder_name or "").strip()
+    decoder_version = str(decoder_version or "").strip()
+
+    if not decoder_name:
+        raise ValueError("Decoder name is required")
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        segment = connection.execute(
+            """
+            SELECT capture_session_key
+            FROM capture_segments
+            WHERE id = ?
+            """,
+            (int(capture_segment_id),),
+        ).fetchone()
+
+        if segment is None:
+            raise ValueError("Capture segment does not exist")
+
+        if segment["capture_session_key"] != str(capture_session_key):
+            raise ValueError(
+                "Capture session key does not match the segment"
+            )
+        cursor = connection.execute(
+            """
+            INSERT INTO decode_jobs (
+                capture_segment_id,
+                capture_session_key,
+                norad_id,
+                decoder_name,
+                decoder_version,
+                status,
+                attempt_count,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)
+            ON CONFLICT (
+                capture_segment_id,
+                norad_id,
+                decoder_name,
+                decoder_version
+            ) DO NOTHING
+            """,
+            (
+                int(capture_segment_id),
+                str(capture_session_key),
+                int(norad_id),
+                decoder_name,
+                decoder_version,
+                now,
+                now,
+            ),
+        )
+
+        if cursor.rowcount == 1:
+            return cursor.lastrowid
+
+        row = connection.execute(
+            """
+            SELECT id
+            FROM decode_jobs
+            WHERE capture_segment_id = ?
+              AND norad_id = ?
+              AND decoder_name = ?
+              AND decoder_version = ?
+            """,
+            (
+                int(capture_segment_id),
+                int(norad_id),
+                decoder_name,
+                decoder_version,
+            ),
+        ).fetchone()
+
+        if row is None:
+            raise RuntimeError("Decode job could not be created or retrieved")
+
+        return row["id"]
+
+
+def get_decode_job(job_id):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT *
+            FROM decode_jobs
+            WHERE id = ?
+            """,
+            (int(job_id),),
+        ).fetchone()
+
+    return dict(row) if row is not None else None
+
+
+def get_decode_jobs_for_segment(capture_segment_id):
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT *
+            FROM decode_jobs
+            WHERE capture_segment_id = ?
+            ORDER BY norad_id, decoder_name, decoder_version
+            """,
+            (int(capture_segment_id),),
+        ).fetchall()
+
+    return [dict(row) for row in rows]
+
+
+def start_decode_job(job_id):
+    now = datetime.now(timezone.utc).isoformat()
+
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        cursor = connection.execute(
+            """
+            UPDATE decode_jobs
+            SET
+                status = 'processing',
+                attempt_count = attempt_count + 1,
+                last_error = NULL,
+                next_retry_at = NULL,
+                started_at = ?,
+                completed_at = NULL,
+                updated_at = ?
+            WHERE id = ?
+              AND status IN ('pending', 'failed')
+              AND (
+                    next_retry_at IS NULL
+                    OR next_retry_at <= ?
+              )
+            """,
+            (
+                now,
+                now,
+                int(job_id),
+                now,
+            ),
+        )
+
+        return cursor.rowcount == 1
+
+
+def finish_decode_job(
+    job_id,
+    status,
+    error=None,
+    next_retry_at=None,
+):
+    allowed_statuses = {
+        "decoded",
+        "partial",
+        "failed",
+        "unsupported",
+    }
+
+    if status not in allowed_statuses:
+        raise ValueError(f"Invalid decode job status: {status}")
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            UPDATE decode_jobs
+            SET
+                status = ?,
+                last_error = ?,
+                next_retry_at = ?,
+                completed_at = ?,
+                updated_at = ?
+            WHERE id = ?
+              AND status = 'processing'
+            """,
+            (
+                status,
+                str(error) if error is not None else None,
+                next_retry_at,
+                now,
+                now,
+                int(job_id),
+            ),
+        )
+
+        return cursor.rowcount == 1
+
+def recover_stale_decode_jobs(now=None, timeout_seconds=1200):
+    if timeout_seconds <= 0:
+        raise ValueError("timeout_seconds must be positive")
+
+    if now is None:
+        now = datetime.now(timezone.utc).isoformat()
+    else:
+        now = str(now)
+
+    error = (
+        "Decode job abandoned: processing timeout exceeded"
+    )
+
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            UPDATE decode_jobs
+            SET
+                status = 'failed',
+                last_error = ?,
+                next_retry_at = NULL,
+                completed_at = ?,
+                updated_at = ?
+            WHERE status = 'processing'
+              AND started_at IS NOT NULL
+              AND julianday(started_at) <=
+                  julianday(?) - (? / 86400.0)
+            """,
+            (
+                error,
+                now,
+                now,
+                now,
+                int(timeout_seconds),
+            ),
+        )
+
+        return cursor.rowcount
+
+def get_retryable_decode_jobs(now=None, limit=20):
+    if now is None:
+        now = datetime.now(timezone.utc).isoformat()
+
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT *
+            FROM decode_jobs
+            WHERE status IN ('pending', 'failed')
+              AND (
+                    next_retry_at IS NULL
+                    OR next_retry_at <= ?
+              )
+            ORDER BY created_at ASC, id ASC
+            LIMIT ?
+            """,
+            (
+                str(now),
+                max(1, int(limit)),
+            ),
+        ).fetchall()
+
+    return [dict(row) for row in rows]
 
 def save_message(message):
     from app.message_archive import normalize_message

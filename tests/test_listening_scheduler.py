@@ -179,6 +179,62 @@ class ListeningSchedulerTransmitterTests(unittest.TestCase):
             ["gr_satellites", "satnogs"],
         )
 
+    def test_incomplete_frequency_is_excluded_but_range_is_preserved(self):
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO radio_frequencies (
+                norad_id,
+                description,
+                low_hz,
+                high_hz,
+                source,
+                mode,
+                status,
+                frequency_type
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                12345,
+                "Incomplete frequency record",
+                145800000,
+                145800000,
+                "test",
+                "GMSK",
+                "active",
+                "incomplete",
+            ),
+        )
+        connection.commit()
+        connection.close()
+
+        now = datetime(
+            2030, 1, 1, 9, 0,
+            tzinfo=timezone.utc,
+        )
+
+        schedule = self.scheduler._load_tasks(now)
+
+        self.assertEqual(len(schedule), 1)
+
+        transmitters = schedule[0]["transmitters"]
+
+        self.assertEqual(len(transmitters), 2)
+        self.assertTrue(
+            all(
+                transmitter["frequency_type"] == "range"
+                for transmitter in transmitters
+            )
+        )
+        self.assertNotIn(
+            "Incomplete frequency record",
+            [
+                transmitter["description"]
+                for transmitter in transmitters
+            ],
+        )
+
     def test_transmitter_metadata_is_deduplicated(self):
         connection = sqlite3.connect(self.database_path)
 

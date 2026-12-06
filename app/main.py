@@ -10,6 +10,7 @@ from app.database import (
     initialize_database,
     configure_database,
     recover_interrupted_capture_sessions,
+    recover_stale_decode_jobs,
 )
 from app.satellite_tracker import SatelliteTracker
 from app.frequency_tracker import FrequencyTracker
@@ -119,7 +120,12 @@ def start_ground_station():
 
     initialize_database()
     logging.info("Database initialized successfully")
+    recovered_decode_jobs = recover_stale_decode_jobs()
 
+    logging.info(
+        "Stale decode job recovery completed: %s job(s) recovered",
+        recovered_decode_jobs,
+    )
     recovered_sessions = recover_interrupted_capture_sessions()
 
     logging.info(

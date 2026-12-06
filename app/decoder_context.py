@@ -18,6 +18,13 @@ def build_decoder_contexts(segment):
         norad_id = transmitter.get("norad_id")
         satellite_name = transmitter.get("satellite_name")
 
+        frequency_type = str(
+            transmitter.get("frequency_type") or ""
+        ).strip().lower()
+
+        if frequency_type != "exact":
+            continue
+
         try:
             norad_id = int(norad_id)
             low_hz = float(transmitter["low_hz"])

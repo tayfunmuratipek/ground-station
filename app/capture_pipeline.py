@@ -59,6 +59,7 @@ class CapturePipeline:
                     context=context,
                     data_formats=context.get("data_formats"),
                     symbol_rate=context.get("symbol_rate"),
+                    track_decode_job=True,
                 )
             except Exception as exc:
                 result = {

@@ -30,6 +30,33 @@ class TestRadioCatalogFrequencyParsing(unittest.TestCase):
             RadioCatalog._frequency(-145950000)
         )
 
+    def test_frequency_rejects_non_finite_values(self):
+        for value in ("nan", "inf", "-inf"):
+            with self.subTest(value=value):
+                self.assertIsNone(
+                    RadioCatalog._frequency(value)
+                )
+
+    def test_frequency_rejects_below_receiver_range(self):
+        self.assertIsNone(
+            RadioCatalog._frequency(499999)
+        )
+
+    def test_frequency_rejects_above_receiver_range(self):
+        self.assertIsNone(
+            RadioCatalog._frequency(1766000001)
+        )
+
+    def test_frequency_accepts_receiver_range_boundaries(self):
+        self.assertEqual(
+            RadioCatalog._frequency(500000),
+            500000.0,
+        )
+        self.assertEqual(
+            RadioCatalog._frequency(1766000000),
+            1766000000.0,
+        )
+
     def test_frequency_rejects_invalid_string(self):
         self.assertIsNone(
             RadioCatalog._frequency("invalid")

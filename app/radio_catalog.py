@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import re
 from datetime import datetime
 from pathlib import Path
@@ -241,15 +242,22 @@ class RadioCatalog:
 
         return records
 
-    @staticmethod
-    def _frequency(value):
+    @classmethod
+    def _frequency(cls, value):
         if value is None or value == "":
             return None
 
         try:
             frequency = float(value)
 
-            if frequency <= 0:
+            if not math.isfinite(frequency):
+                return None
+
+            if not (
+                cls.MIN_FREQUENCY_HZ
+                <= frequency
+                <= cls.MAX_FREQUENCY_HZ
+            ):
                 return None
 
             return frequency

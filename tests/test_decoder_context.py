@@ -87,6 +87,24 @@ class TestDecoderContext(unittest.TestCase):
             [],
         )
 
+    def test_skips_non_exact_frequency_types_even_when_bounds_match(self):
+        for frequency_type in ("incomplete", "range", None):
+            with self.subTest(frequency_type=frequency_type):
+                segment = {
+                    "transmitters": [
+                        self.make_transmitter(
+                            frequency_type=frequency_type,
+                            low_hz=145800000,
+                            high_hz=145800000,
+                        ),
+                    ],
+                }
+
+                self.assertEqual(
+                    build_decoder_contexts(segment),
+                    [],
+                )
+
     def test_skips_missing_satellite_metadata(self):
         segment = {
             "transmitters": [

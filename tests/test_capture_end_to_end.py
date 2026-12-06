@@ -126,6 +126,7 @@ class TestCaptureEndToEnd(unittest.TestCase):
                         "satellite_name": "E2E Test Satellite",
                         "transmitters": [
                             {
+                                "frequency_type": "exact",
                                 "low_hz": 145800000,
                                 "high_hz": 145800000,
                                 "mode": "GMSK",
@@ -223,6 +224,18 @@ class TestCaptureEndToEnd(unittest.TestCase):
             len({row["dedupe_key"] for row in rows}),
             2,
         )
+        jobs = database.get_decode_jobs_for_segment(
+            result["segment"]["id"]
+        )
+
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["capture_session_key"], self.session_key)
+        self.assertEqual(jobs[0]["norad_id"], 12345)
+        self.assertEqual(jobs[0]["decoder_name"], "e2e-test-decoder")
+        self.assertEqual(jobs[0]["decoder_version"], "1.0")
+        self.assertEqual(jobs[0]["status"], "decoded")
+        self.assertEqual(jobs[0]["attempt_count"], 1)
+        self.assertIsNone(jobs[0]["last_error"])
 
     def test_partial_decode_failure_preserves_capture_and_retry_completes_messages(self):
         save_calls = 0
@@ -245,6 +258,7 @@ class TestCaptureEndToEnd(unittest.TestCase):
                 "norad_id": 12345,
                 "satellite_name": "E2E Test Satellite",
                 "transmitters": [{
+                    "frequency_type": "exact",
                     "low_hz": 145800000,
                     "high_hz": 145800000,
                     "mode": "GMSK",
@@ -296,10 +310,19 @@ class TestCaptureEndToEnd(unittest.TestCase):
             recording_path,
             context,
             chunk_size=1024,
+            track_decode_job=True,
         )
 
         self.assertEqual(retry_result["status"], "decoded")
         self.assertEqual(retry_result["messages_saved"], 2)
+        jobs = database.get_decode_jobs_for_segment(
+            result["segment"]["id"]
+        )
+
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["status"], "decoded")
+        self.assertEqual(jobs[0]["attempt_count"], 2)
+        self.assertIsNone(jobs[0]["last_error"])
 
         with database.get_connection() as connection:
             rows = connection.execute(
@@ -329,6 +352,7 @@ class TestCaptureEndToEnd(unittest.TestCase):
         transmitter = {
             "norad_id": 12345,
             "satellite_name": "TEST-SATELLITE",
+            "frequency_type": "exact",
             "low_hz": 145800000,
             "high_hz": 145800000,
             "mode": "GMSK",

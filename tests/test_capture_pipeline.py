@@ -823,6 +823,7 @@ class TestCapturePipeline(unittest.TestCase):
                     "norad_id": 12345,
                     "satellite_name": "Test Satellite",
                     "transmitters": [{
+                        "frequency_type": "exact",
                         "low_hz": 145_800_000,
                         "high_hz": 145_800_000,
                         "mode": "GMSK",
@@ -869,6 +870,7 @@ class TestCapturePipeline(unittest.TestCase):
                     "norad_id": 12345,
                     "satellite_name": "Test Satellite",
                     "transmitters": [{
+                        "frequency_type": "exact",
                         "low_hz": 145_800_000,
                         "high_hz": 145_800_000,
                         "mode": "GMSK",

@@ -83,6 +83,7 @@ class ListeningScheduler:
             ON p.norad_id = r.norad_id
         WHERE p.set_at >= ?
           AND r.status IN ('active', 'definition')
+          AND LOWER(TRIM(r.frequency_type)) != 'incomplete'
           AND r.high_hz >= ?
           AND r.low_hz <= ?
         ORDER BY p.rise_at

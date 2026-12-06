@@ -102,6 +102,42 @@ class TestSatelliteTrackerOrbitalCache(unittest.TestCase):
 
         self.assertEqual(cached_records, records)
 
+class TestSatelliteTrackerUpdate(unittest.TestCase):
+
+    def setUp(self):
+        self.tracker = SatelliteTracker.__new__(SatelliteTracker)
+        self.tracker.download_catalogs = Mock(
+            return_value={"source": "downloaded"}
+        )
+
+    def test_update_raises_when_no_orbital_data_loaded(self):
+        self.tracker.load_satellites = Mock(
+            return_value={
+                "total_unique": 0,
+                "pass_candidates": 0,
+            }
+        )
+
+        with self.assertRaisesRegex(
+            RuntimeError,
+            "no usable orbital data",
+        ):
+            self.tracker.update()
+
+    def test_update_succeeds_when_orbital_data_is_loaded(self):
+        loaded = {
+            "total_unique": 10,
+            "pass_candidates": 0,
+        }
+        self.tracker.load_satellites = Mock(return_value=loaded)
+
+        result = self.tracker.update()
+
+        self.assertEqual(result["loaded"], loaded)
+        self.assertEqual(
+            result["downloads"],
+            {"source": "downloaded"},
+        )
 
 if __name__ == "__main__":
     unittest.main()

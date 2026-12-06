@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from typing import Any
 from app.iq_storage import IQStorage
 from app.database import save_message
+from app import database
 from app.decoder_registry import DecoderRegistry
 from app.message_archive import MessageValidationError, normalize_message
 import hashlib
@@ -208,7 +209,6 @@ class DecoderPipeline:
                 decoder_name=definition.name,
                 error=exc,
             )
-
             return {
                 "status": "failed",
                 "decoder": definition.name,
@@ -233,7 +233,6 @@ class DecoderPipeline:
                     decoder_name=definition.name,
                     error="Decoder returned an invalid result",
                 )
-
                 return {
                     "status": "failed",
                     "decoder": definition.name,
@@ -249,7 +248,6 @@ class DecoderPipeline:
                 decoder_name=definition.name,
                 error="Decoder returned no messages",
             )
-
             return {
                 "status": "partial",
                 "decoder": definition.name,
@@ -329,7 +327,6 @@ class DecoderPipeline:
                 error="; ".join(failures),
             )
             saved_ids.append(status_message_id)
-
         return {
             "status": status,
             "decoder": definition.name,
@@ -345,6 +342,7 @@ class DecoderPipeline:
         data_formats=None,
         symbol_rate=None,
         chunk_size=None,
+        track_decode_job=False,
     ):
         """
         Decode a stored IQ recording using a streaming chunk iterator.
@@ -387,57 +385,95 @@ class DecoderPipeline:
             }
 
         definition = compatible[0]
+        decode_job_id = None
 
-        decoder_context = {
-            **normalized_context,
-            "data_formats": list(data_formats or []),
-            "symbol_rate": symbol_rate,
-            "iq_recording": recording,
-            "input_mode": "stream",
-        }
+        if track_decode_job:
+            capture_segment_id = normalized_context.get(
+                "capture_segment_id"
+            )
+            capture_session_key = normalized_context.get(
+                "capture_session_key"
+            )
+
+            if capture_segment_id and capture_session_key:
+                decoder_version = str(
+                    definition.metadata.get("version") or "unknown"
+                )
+
+                decode_job_id = database.create_decode_job(
+                    capture_segment_id=capture_segment_id,
+                    capture_session_key=capture_session_key,
+                    norad_id=normalized_context["norad_id"],
+                    decoder_name=definition.name,
+                    decoder_version=decoder_version,
+                )
+
+                job = database.get_decode_job(decode_job_id)
+
+                if job["status"] in (
+                    "decoded",
+                    "partial",
+                    "unsupported",
+                    "processing",
+                ):
+                    return {
+                        "status": job["status"],
+                        "decoder": definition.name,
+                        "messages_saved": 0,
+                        "message_ids": [],
+                        "already_processed": True,
+                    }
+
+                if not database.start_decode_job(decode_job_id):
+                    job = database.get_decode_job(decode_job_id)
+                    return {
+                        "status": job["status"],
+                        "decoder": definition.name,
+                        "messages_saved": 0,
+                        "message_ids": [],
+                        "already_processed": True,
+                    }
+
+        def finish_job(status, error=None):
+            if decode_job_id is not None:
+                finished = database.finish_decode_job(
+                    decode_job_id,
+                    status,
+                    error=error,
+                )
+                if not finished:
+                    raise DecoderPipelineError(
+                        f"Could not finish decode job {decode_job_id}"
+                    )
 
         try:
-            iq_chunks = self.iq_storage.read_recording_chunks(
-                recording["iq_file_path"],
-                chunk_size=chunk_size,
-            )
-
-            decoded = definition.decoder(
-                iq_chunks,
-                decoder_context,
-            )
-
-        except Exception as exc:
-            message_id = self._save_status(
-                normalized_context,
-                "failed",
-                decoder_name=definition.name,
-                error=exc,
-            )
-            return {
-                "status": "failed",
-                "decoder": definition.name,
-                "messages_saved": 1,
-                "message_ids": [message_id],
-                "error": str(exc),
+            decoder_context = {
+                **normalized_context,
+                "data_formats": list(data_formats or []),
+                "symbol_rate": symbol_rate,
+                "iq_recording": recording,
+                "input_mode": "stream",
             }
 
-        if decoded is None:
-            decoded_messages = []
-        elif isinstance(decoded, dict):
-            decoded_messages = [decoded]
-        elif hasattr(decoded, "to_dict"):
-            decoded_messages = [decoded]
-        else:
             try:
-                decoded_messages = list(decoded)
-            except TypeError as exc:
+                iq_chunks = self.iq_storage.read_recording_chunks(
+                    recording["iq_file_path"],
+                    chunk_size=chunk_size,
+                )
+
+                decoded = definition.decoder(
+                    iq_chunks,
+                    decoder_context,
+                )
+
+            except Exception as exc:
                 message_id = self._save_status(
                     normalized_context,
                     "failed",
                     decoder_name=definition.name,
-                    error="Decoder returned an invalid result",
+                    error=exc,
                 )
+                finish_job("failed", error=str(exc))
                 return {
                     "status": "failed",
                     "decoder": definition.name,
@@ -446,97 +482,143 @@ class DecoderPipeline:
                     "error": str(exc),
                 }
 
-        if not decoded_messages:
-            message_id = self._save_status(
-                normalized_context,
-                "partial",
-                decoder_name=definition.name,
-                error="Decoder returned no messages",
-            )
-            return {
-                "status": "partial",
-                "decoder": definition.name,
-                "messages_saved": 1,
-                "message_ids": [message_id],
-            }
+            if decoded is None:
+                decoded_messages = []
+            elif isinstance(decoded, dict):
+                decoded_messages = [decoded]
+            elif hasattr(decoded, "to_dict"):
+                decoded_messages = [decoded]
+            else:
+                try:
+                    decoded_messages = list(decoded)
+                except TypeError as exc:
+                    message_id = self._save_status(
+                        normalized_context,
+                        "failed",
+                        decoder_name=definition.name,
+                        error="Decoder returned an invalid result",
+                    )
+                    finish_job("failed", error=str(exc))
+                    return {
+                        "status": "failed",
+                        "decoder": definition.name,
+                        "messages_saved": 1,
+                        "message_ids": [message_id],
+                        "error": str(exc),
+                    }
 
-        saved_ids = []
-        failures = []
-
-        for output_index, decoded_message in enumerate(decoded_messages):
-            if hasattr(decoded_message, "to_dict"):
-                decoded_message = decoded_message.to_dict()
-
-            if not isinstance(decoded_message, dict):
-                failures.append(
-                    "Decoder output must contain dictionaries"
-                )
-                continue
-
-            message = {
-                **decoded_message,
-                "captured_at": decoded_message.get(
-                    "captured_at",
-                    datetime.now(timezone.utc),
-                ),
-                "norad_id": normalized_context["norad_id"],
-                "satellite_name": normalized_context["satellite_name"],
-                "frequency_hz": normalized_context["frequency_hz"],
-                "modulation": normalized_context["modulation"],
-                "protocol": normalized_context["protocol"],
-                "decoder": definition.name,
-                "decoder_version": str(
-                    definition.metadata.get("version") or "unknown"
-                ),
-                "dedupe_key": self._message_dedupe_key(
+            if not decoded_messages:
+                message_id = self._save_status(
                     normalized_context,
-                    definition,
-                    output_index,
-                ),
-                "raw_file_path": normalized_context["raw_file_path"],
-                "capture_session_key": normalized_context.get(
-                    "capture_session_key"
-                ),
-                "capture_segment_id": normalized_context.get(
-                    "capture_segment_id"
-                ),
-                "metadata": {
-                    **decoded_message.get("metadata", {}),
-                    **self._decoder_metadata(definition),
-                    "input_mode": "stream",
-                    "recording_file_size_bytes": recording[
-                        "file_size_bytes"
-                    ],
-                },
+                    "partial",
+                    decoder_name=definition.name,
+                    error="Decoder returned no messages",
+                )
+                finish_job("partial", error="Decoder returned no messages")
+                return {
+                    "status": "partial",
+                    "decoder": definition.name,
+                    "messages_saved": 1,
+                    "message_ids": [message_id],
+                }
+
+            saved_ids = []
+            failures = []
+
+            for output_index, decoded_message in enumerate(decoded_messages):
+                if hasattr(decoded_message, "to_dict"):
+                    decoded_message = decoded_message.to_dict()
+
+                if not isinstance(decoded_message, dict):
+                    failures.append(
+                        "Decoder output must contain dictionaries"
+                    )
+                    continue
+
+                message = {
+                    **decoded_message,
+                    "captured_at": decoded_message.get(
+                        "captured_at",
+                        datetime.now(timezone.utc),
+                    ),
+                    "norad_id": normalized_context["norad_id"],
+                    "satellite_name": normalized_context["satellite_name"],
+                    "frequency_hz": normalized_context["frequency_hz"],
+                    "modulation": normalized_context["modulation"],
+                    "protocol": normalized_context["protocol"],
+                    "decoder": definition.name,
+                    "decoder_version": str(
+                        definition.metadata.get("version") or "unknown"
+                    ),
+                    "dedupe_key": self._message_dedupe_key(
+                        normalized_context,
+                        definition,
+                        output_index,
+                    ),
+                    "raw_file_path": normalized_context["raw_file_path"],
+                    "capture_session_key": normalized_context.get(
+                        "capture_session_key"
+                    ),
+                    "capture_segment_id": normalized_context.get(
+                        "capture_segment_id"
+                    ),
+                    "metadata": {
+                        **decoded_message.get("metadata", {}),
+                        **self._decoder_metadata(definition),
+                        "input_mode": "stream",
+                        "recording_file_size_bytes": recording[
+                            "file_size_bytes"
+                        ],
+                    },
+                }
+
+                try:
+                    normalized_message = normalize_message(message)
+                    message_id = self.message_saver(normalized_message)
+                    saved_ids.append(message_id)
+                except (MessageValidationError, TypeError, ValueError) as exc:
+                    failures.append(str(exc))
+
+            if failures and saved_ids:
+                status = "partial"
+            elif failures:
+                status = "failed"
+            else:
+                status = "decoded"
+
+            if failures:
+                status_message_id = self._save_status(
+                    normalized_context,
+                    status,
+                    decoder_name=definition.name,
+                    error="; ".join(failures),
+                )
+                saved_ids.append(status_message_id)
+
+            finish_job(status, error="; ".join(failures) if failures else None)
+            return {
+                "status": status,
+                "decoder": definition.name,
+                "messages_saved": len(saved_ids),
+                "message_ids": saved_ids,
+                "errors": failures,
             }
 
-            try:
-                normalized_message = normalize_message(message)
-                message_id = self.message_saver(normalized_message)
-                saved_ids.append(message_id)
-            except (MessageValidationError, TypeError, ValueError) as exc:
-                failures.append(str(exc))
-
-        if failures and saved_ids:
-            status = "partial"
-        elif failures:
-            status = "failed"
-        else:
-            status = "decoded"
-
-        if failures:
-            status_message_id = self._save_status(
-                normalized_context,
-                status,
-                decoder_name=definition.name,
-                error="; ".join(failures),
-            )
-            saved_ids.append(status_message_id)
-
-        return {
-            "status": status,
-            "decoder": definition.name,
-            "messages_saved": len(saved_ids),
-            "message_ids": saved_ids,
-            "errors": failures,
-        }
+        except Exception as unexpected_decode_job_error:
+            if decode_job_id is not None:
+                try:
+                    current_job = database.get_decode_job(
+                        decode_job_id
+                    )
+                    if (
+                        current_job is not None
+                        and current_job["status"] == "processing"
+                    ):
+                        database.finish_decode_job(
+                            decode_job_id,
+                            "failed",
+                            error=str(unexpected_decode_job_error),
+                        )
+                except Exception:
+                    pass
+            raise

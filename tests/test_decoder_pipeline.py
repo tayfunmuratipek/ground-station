@@ -709,6 +709,420 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
             message_saver=database.save_message,
         )
 
+    def _create_decode_job_capture(self):
+        session_key = "decode-job-integration-session"
+        session = {
+            "start_at": "2030-01-01T10:00:00+00:00",
+            "end_at": "2030-01-01T10:10:00+00:00",
+            "center_frequency_hz": 145800000,
+            "low_hz": 145800000,
+            "high_hz": 145800000,
+            "bandwidth_hz": 2000000,
+        }
+        database.create_capture_session(session, session_key)
+        segment_id = database.create_capture_segment(
+            session_key,
+            segment_index=1,
+            sample_rate_hz=48000,
+            center_frequency_hz=145800000,
+        )
+        context = dict(self.context)
+        context["capture_session_key"] = session_key
+        context["capture_segment_id"] = segment_id
+        return context, session_key, segment_id
+
+    def test_unsupported_recording_does_not_create_decode_job(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+        recording = storage.write_recording(
+            b"\\x01\\x02\\x03\\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="decode-job-unsupported",
+        )
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        result = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        jobs = database.get_decode_jobs_for_segment(segment_id)
+        session_after = database.get_capture_session(session_key)
+        segment_after = database.get_capture_segment(segment_id)
+
+        self.assertEqual(result["status"], "unsupported")
+        self.assertEqual(jobs, [])
+        self.assertEqual(session_after["status"], "planned")
+        self.assertEqual(segment_after["status"], "planned")
+
+    def test_partial_decode_job_is_not_retried(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+        recording = storage.write_recording(
+            b"\\x01\\x02\\x03\\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="decode-job-partial",
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(1)
+            list(chunks)
+            return []
+
+        self.register_decoder(decoder)
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        first = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+        second = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        jobs = database.get_decode_jobs_for_segment(segment_id)
+        self.assertEqual(first["status"], "partial")
+        self.assertEqual(second["status"], "partial")
+        self.assertTrue(second["already_processed"])
+        self.assertEqual(len(decoder_calls), 1)
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["status"], "partial")
+        self.assertEqual(jobs[0]["attempt_count"], 1)
+
+    def test_database_write_error_fails_job_and_allows_retry(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+        recording = storage.write_recording(
+            b"\\x01\\x02\\x03\\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="decode-job-db-error",
+        )
+
+        self.register_decoder(
+            lambda chunks, decoder_context: (
+                list(chunks)
+                and {
+                    "message_content": "Database retry success",
+                    "message_type": "test",
+                }
+            )
+        )
+
+        saver_calls = []
+
+        def failing_then_successful_saver(message):
+            saver_calls.append(1)
+            if len(saver_calls) == 1:
+                raise RuntimeError("Simulated database write failure")
+            return database.save_message(message)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=failing_then_successful_saver,
+            iq_storage=storage,
+        )
+
+        with self.assertRaisesRegex(
+            RuntimeError,
+            "Simulated database write failure",
+        ):
+            pipeline.process_recording(
+                recording["iq_file_path"],
+                context,
+                chunk_size=4,
+                track_decode_job=True,
+            )
+
+        jobs_after_failure = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+        self.assertEqual(len(jobs_after_failure), 1)
+        self.assertEqual(jobs_after_failure[0]["status"], "failed")
+        self.assertEqual(jobs_after_failure[0]["attempt_count"], 1)
+
+        result = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        jobs_after_retry = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+        self.assertEqual(result["status"], "decoded")
+        self.assertEqual(len(jobs_after_retry), 1)
+        self.assertEqual(jobs_after_retry[0]["status"], "decoded")
+        self.assertEqual(jobs_after_retry[0]["attempt_count"], 2)
+        self.assertEqual(
+            jobs_after_failure[0]["id"],
+            jobs_after_retry[0]["id"],
+        )
+        self.assertEqual(len(saver_calls), 2)
+
+    def test_failed_decode_job_retries_same_row_and_succeeds(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+        recording = storage.write_recording(
+            b"\\x01\\x02\\x03\\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="decode-job-retry",
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(1)
+            list(chunks)
+            if len(decoder_calls) == 1:
+                raise RuntimeError("Temporary decoder failure")
+            return {
+                "message_content": "Recovered after retry",
+                "message_type": "test",
+            }
+
+        self.register_decoder(decoder)
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        first = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+        jobs_after_failure = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+
+        second = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+        jobs_after_success = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+
+        self.assertEqual(first["status"], "failed")
+        self.assertEqual(len(jobs_after_failure), 1)
+        self.assertEqual(jobs_after_failure[0]["status"], "failed")
+        self.assertEqual(jobs_after_failure[0]["attempt_count"], 1)
+
+        self.assertEqual(second["status"], "decoded")
+        self.assertEqual(len(jobs_after_success), 1)
+        self.assertEqual(jobs_after_success[0]["status"], "decoded")
+        self.assertEqual(jobs_after_success[0]["attempt_count"], 2)
+        self.assertEqual(len(decoder_calls), 2)
+        self.assertEqual(
+            jobs_after_failure[0]["id"],
+            jobs_after_success[0]["id"],
+        )
+
+    def test_completed_decode_job_is_not_processed_again(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+        recording = storage.write_recording(
+            b"\\x01\\x02\\x03\\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="decode-job-no-repeat",
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(1)
+            return list(chunks) and {
+                "message_content": "Do not decode twice",
+                "message_type": "test",
+            }
+
+        self.register_decoder(decoder)
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        first = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+        second = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        jobs = database.get_decode_jobs_for_segment(segment_id)
+        self.assertEqual(first["status"], "decoded")
+        self.assertEqual(second["status"], "decoded")
+        self.assertTrue(second["already_processed"])
+        self.assertEqual(len(decoder_calls), 1)
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["status"], "decoded")
+        self.assertEqual(jobs[0]["attempt_count"], 1)
+
+    def test_streaming_decode_creates_and_completes_decode_job(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+        recording = storage.write_recording(
+            b"\\x01\\x02\\x03\\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="decode-job-success",
+        )
+
+        self.register_decoder(
+            lambda chunks, decoder_context: (
+                list(chunks)
+                and {
+                    "message_content": "Decode job success",
+                    "message_type": "test",
+                    "payload_hex": "010203",
+                }
+            )
+        )
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        result = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        jobs = database.get_decode_jobs_for_segment(segment_id)
+        self.assertEqual(result["status"], "decoded")
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["status"], "decoded")
+        self.assertEqual(jobs[0]["attempt_count"], 1)
+        self.assertEqual(jobs[0]["decoder_name"], "integration-decoder")
+        self.assertEqual(jobs[0]["decoder_version"], "1.0")
+
+        session_after = database.get_capture_session(session_key)
+        segment_after = database.get_capture_segment(segment_id)
+        self.assertEqual(session_after["status"], "planned")
+        self.assertEqual(segment_after["status"], "planned")
+
     def test_reprocessing_segment_creates_only_one_database_row(self):
         def decoder(iq_data, context):
             return {

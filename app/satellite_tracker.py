@@ -418,6 +418,11 @@ class SatelliteTracker:
         download_results = self.download_catalogs(force=force)
         load_results = self.load_satellites()
 
+        if not load_results.get("total_unique", 0):
+            raise RuntimeError(
+                "Satellite catalog update produced no usable orbital data."
+            )
+
         return {
             "downloads": download_results,
             "loaded": load_results,
@@ -530,7 +535,8 @@ class SatelliteTracker:
         start_datetime = datetime.now(timezone.utc)
         end_datetime = start_datetime + timedelta(hours=hours)
 
-        start_time = self.timescale.from_datetime(start_datetime)
+        event_search_start = start_datetime - timedelta(hours=3)
+        start_time = self.timescale.from_datetime(event_search_start)
         end_time = self.timescale.from_datetime(end_datetime)
 
         sample_count = max(
@@ -648,7 +654,10 @@ class SatelliteTracker:
                     elif event == 2 and current_pass:
                         current_pass["set"] = event_datetime.isoformat()
 
-                        if "max_elevation_deg" in current_pass:
+                        if (
+                            event_datetime >= start_datetime
+                            and "max_elevation_deg" in current_pass
+                        ):
                             passes.append(current_pass)
 
                         current_pass = {}
