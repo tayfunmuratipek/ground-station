@@ -1,4 +1,3 @@
-
 import contextlib
 import io
 import tempfile
@@ -266,6 +265,580 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(report["deleted"]["capture_sessions"], 2)
         self.assertEqual(report["deleted"]["capture_segments"], 1)
         self.assertEqual(report["capture_sessions"]["protected"], 3)
+
+    def test_completed_and_recording_segments_are_protected(self):
+        for status in ("completed", "recording"):
+            with self.subTest(status=status):
+                session_key = f"protected_{status}"
+
+                self._insert_session(
+                    session_key,
+                    status="expired",
+                )
+                self._insert_segment(session_key)
+
+                with database.get_connection() as connection:
+                    connection.execute(
+                        """
+                        UPDATE capture_segments
+                        SET status = ?
+                        WHERE capture_session_key = ?
+                        """,
+                        (status, session_key),
+                    )
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = retention.run_retention_report(
+                now=self.now,
+                delete=True,
+            )
+
+        self.assertEqual(report["capture_sessions"]["protected"], 2)
+        self.assertEqual(report["capture_sessions"]["safe_candidates"], 0)
+        self.assertEqual(report["deleted"]["capture_sessions"], 0)
+        self.assertEqual(report["deleted"]["capture_segments"], 0)
+        self.assertEqual(self._counts()["sessions"], 2)
+        self.assertEqual(self._counts()["segments"], 2)
+
+    def test_sessions_with_decode_jobs_are_protected(self):
+        statuses = (
+            "pending",
+            "processing",
+            "decoded",
+            "partial",
+            "failed",
+            "unsupported",
+        )
+
+        for status in statuses:
+            session_key = f"decode_{status}"
+
+            self._insert_session(
+                session_key,
+                status="expired",
+            )
+            self._insert_segment(session_key)
+
+            with database.get_connection() as connection:
+                segment_id = connection.execute(
+                    """
+                    SELECT id
+                    FROM capture_segments
+                    WHERE capture_session_key = ?
+                    """,
+                    (session_key,),
+                ).fetchone()["id"]
+
+                connection.execute(
+                    """
+                    INSERT INTO decode_jobs (
+                        capture_segment_id,
+                        capture_session_key,
+                        norad_id,
+                        decoder_name,
+                        decoder_version,
+                        status
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        segment_id,
+                        session_key,
+                        25544,
+                        "test_decoder",
+                        "1.0",
+                        status,
+                    ),
+                )
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = retention.run_retention_report(
+                now=self.now,
+                delete=True,
+            )
+
+        self.assertEqual(report["capture_sessions"]["protected"], 6)
+        self.assertEqual(report["capture_sessions"]["safe_candidates"], 0)
+        self.assertEqual(report["deleted"]["capture_sessions"], 0)
+        self.assertEqual(report["deleted"]["capture_segments"], 0)
+        self.assertEqual(self._counts()["sessions"], 6)
+        self.assertEqual(self._counts()["segments"], 6)
+
+        with database.get_connection() as connection:
+            remaining = {
+                row["status"]
+                for row in connection.execute(
+                    "SELECT status FROM decode_jobs"
+                ).fetchall()
+            }
+
+        self.assertEqual(remaining, set(statuses))
+
+    def test_failed_session_retention_respects_retry_and_time_window(self):
+        self._insert_session(
+            "failed_no_retry",
+            status="failed",
+            attempts=1,
+            max_attempts=3,
+        )
+
+        self._insert_session(
+            "failed_exhausted",
+            status="failed",
+            attempts=3,
+            max_attempts=3,
+        )
+
+        self._insert_session(
+            "failed_retry_pending",
+            status="failed",
+            attempts=1,
+            max_attempts=3,
+            next_retry_at=self.now.isoformat(),
+        )
+
+        self._insert_session(
+            "failed_future_window",
+            status="failed",
+            attempts=1,
+            max_attempts=3,
+        )
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE capture_sessions
+                SET planned_end_at = ?
+                WHERE session_key = ?
+                """,
+                (
+                    (self.now + timedelta(minutes=10)).isoformat(),
+                    "failed_future_window",
+                ),
+            )
+
+        before = self._counts()
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            dry_run = retention.run_retention_report(
+                now=self.now,
+                delete=False,
+            )
+
+        self.assertEqual(self._counts(), before)
+        self.assertEqual(
+            dry_run["capture_sessions"]["old_terminal"], 2
+        )
+        self.assertEqual(
+            dry_run["capture_sessions"]["safe_candidates"], 2
+        )
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = retention.run_retention_report(
+                now=self.now,
+                delete=True,
+            )
+
+        self.assertEqual(
+            report["deleted"]["capture_sessions"], 2
+        )
+
+        with database.get_connection() as connection:
+            remaining = {
+                row["session_key"]
+                for row in connection.execute(
+                    "SELECT session_key FROM capture_sessions"
+                ).fetchall()
+            }
+
+        self.assertEqual(
+            remaining,
+            {
+                "failed_retry_pending",
+                "failed_future_window",
+            },
+        )
+
+    def test_retention_rolls_back_all_deletions_on_error(self):
+        import sqlite3
+
+        self._insert_session(
+            "rollback_session",
+            status="expired",
+        )
+        self._insert_segment("rollback_session")
+
+        self._insert_listening_task(
+            "rollback_task",
+            "completed",
+            self.old,
+        )
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO satellite_passes (
+                    norad_id,
+                    satellite_name,
+                    rise_at,
+                    set_at,
+                    max_elevation_deg,
+                    sources
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    25544,
+                    "ISS",
+                    (self.old - timedelta(minutes=10)).isoformat(),
+                    self.old.isoformat(),
+                    45,
+                    "[]",
+                ),
+            )
+
+            connection.execute(
+                """
+                CREATE TRIGGER test_retention_delete_failure
+                BEFORE DELETE ON capture_sessions
+                BEGIN
+                    SELECT RAISE(
+                        ABORT,
+                        'Simulated retention failure'
+                    );
+                END
+                """
+            )
+
+        before = self._counts()
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            dry_run = retention.run_retention_report(
+                now=self.now,
+                delete=False,
+            )
+
+        self.assertEqual(
+            dry_run["listening_tasks"]["total_candidates"], 1
+        )
+        self.assertEqual(
+            dry_run["satellite_passes"]["total_candidates"], 1
+        )
+        self.assertEqual(
+            dry_run["capture_segments"]["safe_candidates"], 1
+        )
+        self.assertEqual(
+            dry_run["capture_sessions"]["safe_candidates"], 1
+        )
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(
+                sqlite3.IntegrityError,
+                "Simulated retention failure",
+            ):
+                retention.run_retention_report(
+                    now=self.now,
+                    delete=True,
+                )
+
+        self.assertEqual(self._counts(), before)
+
+        with database.get_connection() as connection:
+            connection.execute(
+                "DROP TRIGGER test_retention_delete_failure"
+            )
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = retention.run_retention_report(
+                now=self.now,
+                delete=True,
+            )
+
+        for table in (
+            "listening_tasks",
+            "satellite_passes",
+            "capture_segments",
+            "capture_sessions",
+        ):
+            self.assertEqual(report["deleted"][table], 1)
+
+        self.assertEqual(
+            self._counts(),
+            {
+                "sessions": 0,
+                "segments": 0,
+                "messages": 0,
+                "tasks": 0,
+                "passes": 0,
+            },
+        )
+
+    def test_capture_retention_age_boundaries(self):
+        policies = (
+            ("expired", 1),
+            ("cancelled", 1),
+            ("failed", 7),
+            ("completed", 30),
+        )
+
+        expected_remaining = set()
+
+        for status, days in policies:
+            cutoff = self.now - timedelta(days=days)
+
+            cases = (
+                ("older", cutoff - timedelta(seconds=1)),
+                ("boundary", cutoff),
+                ("newer", cutoff + timedelta(seconds=1)),
+            )
+
+            for label, ended_at in cases:
+                session_key = f"{status}_{label}"
+
+                self._insert_session(
+                    session_key,
+                    status=status,
+                    attempts=1,
+                    max_attempts=3,
+                    updated_at=ended_at,
+                )
+
+                self._insert_segment(session_key)
+
+                if label != "older":
+                    expected_remaining.add(session_key)
+
+        before = self._counts()
+
+        self.assertEqual(before["sessions"], 12)
+        self.assertEqual(before["segments"], 12)
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            dry_run = retention.run_retention_report(
+                now=self.now,
+                delete=False,
+            )
+
+        self.assertEqual(self._counts(), before)
+
+        self.assertEqual(
+            dry_run["capture_sessions"]["old_terminal"], 4
+        )
+        self.assertEqual(
+            dry_run["capture_sessions"]["protected"], 0
+        )
+        self.assertEqual(
+            dry_run["capture_sessions"]["safe_candidates"], 4
+        )
+        self.assertEqual(
+            dry_run["capture_segments"]["safe_candidates"], 4
+        )
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = retention.run_retention_report(
+                now=self.now,
+                delete=True,
+            )
+
+        self.assertEqual(
+            report["deleted"]["capture_sessions"], 4
+        )
+        self.assertEqual(
+            report["deleted"]["capture_segments"], 4
+        )
+
+        with database.get_connection() as connection:
+            remaining_sessions = {
+                row["session_key"]
+                for row in connection.execute(
+                    "SELECT session_key FROM capture_sessions"
+                ).fetchall()
+            }
+
+            remaining_segments = {
+                row["capture_session_key"]
+                for row in connection.execute(
+                    "SELECT capture_session_key FROM capture_segments"
+                ).fetchall()
+            }
+
+        self.assertEqual(
+            remaining_sessions,
+            expected_remaining,
+        )
+        self.assertEqual(
+            remaining_segments,
+            expected_remaining,
+        )
+        self.assertEqual(self._counts()["sessions"], 8)
+        self.assertEqual(self._counts()["segments"], 8)
+
+    def test_incremental_vacuum_skips_small_freelist(self):
+        with database.get_connection() as connection:
+            page_size = connection.execute(
+                "PRAGMA page_size"
+            ).fetchone()[0]
+
+            free_pages = connection.execute(
+                "PRAGMA freelist_count"
+            ).fetchone()[0]
+
+        self.assertLess(
+            free_pages * page_size,
+            16 * 1024 * 1024,
+        )
+
+        before = self.database_path.stat().st_size
+
+        reclaimed = retention._reclaim_free_database_pages()
+
+        self.assertEqual(reclaimed, 0)
+        self.assertEqual(
+            self.database_path.stat().st_size,
+            before,
+        )
+
+    def test_incremental_vacuum_reclaims_bounded_pages(self):
+        with database.get_connection() as connection:
+            connection.execute("PRAGMA auto_vacuum = INCREMENTAL")
+            connection.execute("VACUUM")
+            self.assertEqual(
+                connection.execute(
+                    "PRAGMA auto_vacuum"
+                ).fetchone()[0],
+                2,
+            )
+
+            connection.execute(
+                "CREATE TABLE vacuum_test (payload BLOB)"
+            )
+
+            connection.execute(
+                """
+                INSERT INTO vacuum_test (payload)
+                VALUES (zeroblob(40 * 1024 * 1024))
+                """
+            )
+
+            connection.execute("DROP TABLE vacuum_test")
+
+        with database.get_connection() as connection:
+            page_size = connection.execute(
+                "PRAGMA page_size"
+            ).fetchone()[0]
+
+            before_pages = connection.execute(
+                "PRAGMA page_count"
+            ).fetchone()[0]
+
+            before_free = connection.execute(
+                "PRAGMA freelist_count"
+            ).fetchone()[0]
+
+        self.assertGreater(before_free, 4096)
+        self.assertGreaterEqual(
+            before_free * page_size,
+            16 * 1024 * 1024,
+        )
+
+        self._insert_session("vacuum_protected")
+
+        before_counts = self._counts()
+
+        reclaimed = retention._reclaim_free_database_pages()
+
+        with database.get_connection() as connection:
+            after_pages = connection.execute(
+                "PRAGMA page_count"
+            ).fetchone()[0]
+
+            after_free = connection.execute(
+                "PRAGMA freelist_count"
+            ).fetchone()[0]
+
+            integrity = connection.execute(
+                "PRAGMA integrity_check"
+            ).fetchone()[0]
+
+            violations = connection.execute(
+                "PRAGMA foreign_key_check"
+            ).fetchall()
+
+        self.assertGreater(reclaimed, 0)
+        self.assertGreater(after_free, 0)
+        self.assertGreater(before_free, after_free)
+        self.assertLessEqual(
+            before_free - after_free,
+            4096,
+        )
+
+        self.assertEqual(
+            reclaimed,
+            (before_pages - after_pages) * page_size,
+        )
+
+        self.assertEqual(self._counts(), before_counts)
+        self.assertEqual(integrity, "ok")
+        self.assertEqual(violations, [])
+
+    def test_dry_run_never_reclaims_database_pages(self):
+        self._insert_session("dry_run_session")
+
+        before = self._counts()
+
+        with patch.object(
+            retention,
+            "_reclaim_free_database_pages",
+        ) as reclaim:
+            with contextlib.redirect_stdout(io.StringIO()):
+                retention.run_retention_report(
+                    now=self.now,
+                    delete=False,
+                )
+
+            reclaim.assert_not_called()
+
+        self.assertEqual(self._counts(), before)
+
+    def test_vacuum_failure_does_not_undo_retention(self):
+        self._insert_session("vacuum_failure_session")
+        self._insert_segment("vacuum_failure_session")
+
+        with patch.object(
+            retention,
+            "_reclaim_free_database_pages",
+            side_effect=RuntimeError(
+                "Simulated vacuum failure"
+            ),
+        ) as reclaim:
+            with self.assertLogs(
+                retention.logger.name,
+                level="ERROR",
+            ) as logs:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    report = retention.run_retention_report(
+                        now=self.now,
+                        delete=True,
+                    )
+
+            reclaim.assert_called_once_with()
+
+        self.assertTrue(
+            any(
+                "Incremental vacuum failed after retention"
+                in message
+                for message in logs.output
+            )
+        )
+
+        self.assertEqual(
+            report["deleted"]["capture_sessions"], 1
+        )
+        self.assertEqual(
+            report["deleted"]["capture_segments"], 1
+        )
+        self.assertEqual(self._counts()["sessions"], 0)
+        self.assertEqual(self._counts()["segments"], 0)
 
     def test_old_pass_with_pending_task_is_protected(self):
         pass_rise = self.old - timedelta(minutes=10)

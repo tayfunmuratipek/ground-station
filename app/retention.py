@@ -10,7 +10,9 @@ logger = logging.getLogger(__name__)
 LISTENING_TASK_RETENTION_DAYS = 7
 SATELLITE_PASS_RETENTION_DAYS = 7
 CAPTURE_RETENTION_DAYS = 30
-
+EXPIRED_CAPTURE_RETENTION_DAYS = 1
+CANCELLED_CAPTURE_RETENTION_DAYS = 1
+FAILED_CAPTURE_RETENTION_DAYS = 7
 
 def _utc_now():
     return datetime.now(timezone.utc)
@@ -18,7 +20,7 @@ def _utc_now():
 
 def _safe_sessions_cte():
     return """
-        WITH safe_sessions AS (
+        WITH old_sessions AS (
             SELECT cs.session_key
             FROM capture_sessions cs
             WHERE julianday(
@@ -27,16 +29,50 @@ def _safe_sessions_cte():
                     cs.updated_at,
                     cs.created_at
                 )
-            ) < julianday(?)
+            ) < julianday(
+                CASE cs.status
+                    WHEN 'expired' THEN ?
+                    WHEN 'cancelled' THEN ?
+                    WHEN 'failed' THEN ?
+                    ELSE ?
+                END
+            )
             AND (
-                cs.status IN ('completed', 'cancelled', 'expired')
+                cs.status IN (
+                    'completed',
+                    'cancelled',
+                    'expired'
+                )
                 OR (
                     cs.status = 'failed'
-                    AND cs.attempts >= cs.max_attempts
                     AND cs.next_retry_at IS NULL
+                    AND julianday(cs.planned_end_at)
+                        < julianday(?)
                 )
             )
-            AND cs.iq_file_path IS NULL
+        ),
+        safe_sessions AS (
+            SELECT cs.session_key
+            FROM capture_sessions cs
+            JOIN old_sessions old
+              ON old.session_key = cs.session_key
+            WHERE cs.iq_file_path IS NULL
+            AND NOT EXISTS (
+                SELECT 1
+                FROM capture_segments seg
+                WHERE seg.capture_session_key = cs.session_key
+                  AND seg.status IN ('completed', 'recording')
+            )
+            AND NOT EXISTS (
+                SELECT 1
+                FROM decode_jobs dj
+                WHERE dj.capture_session_key = cs.session_key
+                   OR dj.capture_segment_id IN (
+                       SELECT seg.id
+                       FROM capture_segments seg
+                       WHERE seg.capture_session_key = cs.session_key
+                   )
+            )
             AND NOT EXISTS (
                 SELECT 1
                 FROM capture_segments seg
@@ -56,6 +92,53 @@ def _safe_sessions_cte():
         )
     """
 
+def _reclaim_free_database_pages():
+    minimum_free_bytes = 16 * 1024 * 1024
+    maximum_pages = 4096
+
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        auto_vacuum = connection.execute(
+            "PRAGMA auto_vacuum"
+        ).fetchone()[0]
+
+        if auto_vacuum != 2:
+            return 0
+
+        page_size = connection.execute(
+            "PRAGMA page_size"
+        ).fetchone()[0]
+
+        free_pages = connection.execute(
+            "PRAGMA freelist_count"
+        ).fetchone()[0]
+
+        if free_pages * page_size < minimum_free_bytes:
+            return 0
+
+        before_pages = connection.execute(
+            "PRAGMA page_count"
+        ).fetchone()[0]
+
+        pages_to_reclaim = min(
+            free_pages,
+            maximum_pages,
+        )
+
+        connection.execute(
+            f"PRAGMA incremental_vacuum({pages_to_reclaim})"
+        ).fetchall()
+
+        after_pages = connection.execute(
+            "PRAGMA page_count"
+        ).fetchone()[0]
+
+        reclaimed_bytes = (
+            before_pages - after_pages
+        ) * page_size
+
+    return reclaimed_bytes
 
 def run_retention_report(now=None, delete=False):
     """
@@ -85,6 +168,18 @@ def run_retention_report(now=None, delete=False):
         now - timedelta(days=CAPTURE_RETENTION_DAYS)
     ).isoformat()
 
+    expired_capture_cutoff = (
+        now - timedelta(days=EXPIRED_CAPTURE_RETENTION_DAYS)
+    ).isoformat()
+
+    cancelled_capture_cutoff = (
+        now - timedelta(days=CANCELLED_CAPTURE_RETENTION_DAYS)
+    ).isoformat()
+
+    failed_capture_cutoff = (
+        now - timedelta(days=FAILED_CAPTURE_RETENTION_DAYS)
+    ).isoformat()
+
     report = {
         "generated_at": now.isoformat(),
         "mode": "DELETE" if delete else "DRY RUN - READ ONLY",
@@ -96,7 +191,11 @@ def run_retention_report(now=None, delete=False):
     }
 
     with get_connection() as connection:
-
+        if delete:
+            connection.execute("BEGIN IMMEDIATE")
+        else:
+            connection.execute("BEGIN")
+            connection.execute("PRAGMA query_only = ON")
         # ---------------------------------------------------------
         # LISTENING TASKS
         # ---------------------------------------------------------
@@ -172,72 +271,35 @@ def run_retention_report(now=None, delete=False):
 
         cte = _safe_sessions_cte()
 
+        capture_params = (
+            expired_capture_cutoff,
+            cancelled_capture_cutoff,
+            failed_capture_cutoff,
+            capture_cutoff,
+            now.isoformat(),
+        )
+
         row = connection.execute(
             cte
             + """
             SELECT
-                (
-                    SELECT COUNT(*)
-                    FROM capture_sessions cs
-                    WHERE julianday(
-                        COALESCE(
-                            cs.ended_at,
-                            cs.updated_at,
-                            cs.created_at
-                        )
-                    ) < julianday(?)
-                    AND (
-                        cs.status IN (
-                            'completed',
-                            'cancelled',
-                            'expired'
-                        )
-                        OR (
-                            cs.status = 'failed'
-                            AND cs.attempts >= cs.max_attempts
-                            AND cs.next_retry_at IS NULL
-                        )
-                    )
-                ) AS old_terminal,
+                (SELECT COUNT(*) FROM old_sessions)
+                    AS old_terminal,
 
                 (
                     SELECT COUNT(*)
-                    FROM capture_sessions cs
-                    JOIN (
-                        SELECT cs2.session_key
-                        FROM capture_sessions cs2
-                        WHERE julianday(
-                            COALESCE(
-                                cs2.ended_at,
-                                cs2.updated_at,
-                                cs2.created_at
-                            )
-                        ) < julianday(?)
-                        AND (
-                            cs2.status IN (
-                                'completed',
-                                'cancelled',
-                                'expired'
-                            )
-                            OR (
-                                cs2.status = 'failed'
-                                AND cs2.attempts >= cs2.max_attempts
-                                AND cs2.next_retry_at IS NULL
-                            )
-                        )
-                    ) old_sessions
-                    ON old_sessions.session_key = cs.session_key
+                    FROM old_sessions old
                     WHERE NOT EXISTS (
                         SELECT 1
                         FROM safe_sessions safe
-                        WHERE safe.session_key = cs.session_key
+                        WHERE safe.session_key = old.session_key
                     )
                 ) AS protected,
 
                 (SELECT COUNT(*) FROM safe_sessions)
                     AS safe_candidates
             """,
-            (capture_cutoff, capture_cutoff, capture_cutoff),
+            capture_params,
         ).fetchone()
 
         report["capture_sessions"] = {
@@ -265,7 +327,7 @@ def run_retention_report(now=None, delete=False):
                      OR m.capture_session_key = seg.capture_session_key
               )
             """,
-            (capture_cutoff,),
+            capture_params,
         ).fetchone()
 
         report["capture_segments"] = {
@@ -326,7 +388,7 @@ def run_retention_report(now=None, delete=False):
                           capture_segments.capture_session_key
                 )
                 """,
-                (capture_cutoff,),
+                capture_params,
             )
 
             deleted["capture_segments"] = connection.execute(
@@ -342,7 +404,7 @@ def run_retention_report(now=None, delete=False):
                     SELECT session_key FROM safe_sessions
                 )
                 """,
-                (capture_cutoff,),
+                capture_params,
             )
 
             deleted["capture_sessions"] = connection.execute(
@@ -350,6 +412,21 @@ def run_retention_report(now=None, delete=False):
             ).fetchone()[0]
 
             report["deleted"] = deleted
+
+    if delete:
+        try:
+            reclaimed_bytes = _reclaim_free_database_pages()
+
+            if reclaimed_bytes > 0:
+                logger.info(
+                    "Incremental vacuum reclaimed %.2f MiB",
+                    reclaimed_bytes / 1048576,
+                )
+
+        except Exception:
+            logger.exception(
+                "Incremental vacuum failed after retention"
+            )
 
     logger.info("Retention report: %s", report)
 
