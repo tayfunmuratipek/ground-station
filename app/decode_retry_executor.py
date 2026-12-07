@@ -16,7 +16,7 @@ class DecodeRetryExecutor:
     Job ownership is acquired atomically by DecoderPipeline.
     """
 
-    def __init__(self, decoder_pipeline, batch_size=20):
+    def __init__(self, decoder_pipeline, batch_size=20, *, recover_dispatches=None):
         if decoder_pipeline is None:
             raise ValueError("Decoder pipeline is required")
 
@@ -27,8 +27,13 @@ class DecodeRetryExecutor:
 
         self.decoder_pipeline = decoder_pipeline
         self.batch_size = batch_size
+        self.recover_dispatches = recover_dispatches
 
     def execute_once(self, stop_event=None):
+        if self.recover_dispatches is not None:
+            database.recover_stale_decode_jobs()
+            self.recover_dispatches(stop_event=stop_event, limit=self.batch_size)
+
         jobs = database.get_retryable_decode_jobs(
             limit=self.batch_size,
         )

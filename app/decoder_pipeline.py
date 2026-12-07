@@ -129,6 +129,7 @@ class DecoderPipeline:
         status,
         decoder_name=None,
         error=None,
+        dedupe_key=None,
     ):
         message = {
             "captured_at": datetime.now(timezone.utc),
@@ -139,6 +140,7 @@ class DecoderPipeline:
             "protocol": context["protocol"],
             "decoder": decoder_name,
             "decode_status": status,
+            "dedupe_key": dedupe_key,
             "raw_file_path": context.get("raw_file_path"),
             "capture_session_key": context.get(
                 "capture_session_key"
@@ -367,6 +369,8 @@ class DecoderPipeline:
         symbol_rate=None,
         chunk_size=None,
         track_decode_job=False,
+        *,
+        enqueue_only=False,
     ):
         """
         Decode a stored IQ recording using a streaming chunk iterator.
@@ -376,6 +380,12 @@ class DecoderPipeline:
 
         The decoder must consume the iterator incrementally.
         """
+        if enqueue_only and not (
+            track_decode_job and context.get("capture_segment_id")
+            and context.get("capture_session_key")
+        ):
+            raise ValueError("Enqueue-only decode requires a tracked capture segment")
+
         if self.iq_storage is None:
             raise DecoderPipelineError(
                 "IQStorage must be provided for file-based processing"
@@ -432,9 +442,10 @@ class DecoderPipeline:
                     )
 
                 if existing_jobs:
-                    return self.retry_decode_job(
-                        existing_jobs[0]["id"]
-                    )
+                    job_id = existing_jobs[0]["id"]
+                    if enqueue_only:
+                        return {"status": "queued", "job_id": job_id}
+                    return self.retry_decode_job(job_id)
 
         compatible = self.registry.find_compatible(
             protocols=[normalized_context["protocol"]],
@@ -450,6 +461,11 @@ class DecoderPipeline:
                 normalized_context,
                 "unsupported",
                 error="No compatible decoder is available",
+                dedupe_key=(
+                    f"unsupported:{normalized_context['capture_segment_id']}:{signal_key}"
+                    if track_decode_job and normalized_context.get("capture_segment_id")
+                    else None
+                ),
             )
             return {
                 "status": "unsupported",
@@ -493,6 +509,8 @@ class DecoderPipeline:
                     },
                 )
 
+                if enqueue_only:
+                    return {"status": "queued", "job_id": decode_job_id}
                 return self.retry_decode_job(decode_job_id)
 
         return self._decode_recording_with_definition(
@@ -506,8 +524,6 @@ class DecoderPipeline:
         )
 
     def retry_decode_job(self, job_id):
-        import json
-
         job = database.get_decode_job(job_id)
 
         if job is None:
@@ -515,7 +531,8 @@ class DecoderPipeline:
                 f"Decode job {job_id} does not exist"
             )
 
-        if not database.start_decode_job(job_id):
+        attempt_count = database.claim_decode_job(job_id)
+        if attempt_count is None:
             job = database.get_decode_job(job_id)
 
             return {
@@ -526,6 +543,12 @@ class DecoderPipeline:
                 "already_processed": True,
             }
 
+        with database.decode_claim_scope(job_id, attempt_count):
+            return self._run_claimed_decode_job(job, attempt_count)
+
+    def _run_claimed_decode_job(self, job, attempt_count):
+        job_id = job["id"]
+
         def fail_job(error, retryable=False):
             error = str(error)
 
@@ -534,6 +557,7 @@ class DecoderPipeline:
                 "failed",
                 error=error,
                 retryable=retryable,
+                expected_attempt=attempt_count,
             )
 
             if not finished:
@@ -692,6 +716,7 @@ class DecoderPipeline:
                 symbol_rate=symbol_rate,
                 chunk_size=chunk_size,
                 decode_job_id=job_id,
+                attempt_count=attempt_count,
             )
 
         except Exception as unexpected_retry_error:
@@ -706,6 +731,7 @@ class DecoderPipeline:
                         job_id,
                         "failed",
                         error=str(unexpected_retry_error),
+                        expected_attempt=attempt_count,
                     )
 
             except Exception:
@@ -722,6 +748,7 @@ class DecoderPipeline:
         symbol_rate=None,
         chunk_size=None,
         decode_job_id=None,
+        attempt_count=None,
     ):
         def finish_job(status, error=None):
             if decode_job_id is not None:
@@ -729,6 +756,7 @@ class DecoderPipeline:
                     decode_job_id,
                     status,
                     error=error,
+                    expected_attempt=attempt_count,
                 )
                 if not finished:
                     raise DecoderPipelineError(
@@ -917,6 +945,7 @@ class DecoderPipeline:
                             decode_job_id,
                             "failed",
                             error=str(unexpected_decode_job_error),
+                            expected_attempt=attempt_count,
                         )
                 except Exception:
                     pass

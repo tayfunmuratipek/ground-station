@@ -5,6 +5,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import contextmanager
+from contextvars import ContextVar
 from app.signal_identity import build_signal_key
 
 DATABASE_PATH = Path(
@@ -2751,6 +2752,49 @@ def get_capture_segment(segment_id):
     return segment
 
 
+def get_pending_decode_dispatches(limit=20):
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT id, capture_session_key, iq_file_path, metadata
+            FROM capture_segments
+            WHERE status = 'completed' AND iq_file_path IS NOT NULL
+              AND json_extract(metadata, '$.decode_dispatch_pending') = 1
+              AND (
+                  json_extract(metadata, '$.decode_dispatch_retry_at') IS NULL
+                  OR julianday(json_extract(metadata, '$.decode_dispatch_retry_at'))
+                      <= julianday('now')
+              )
+            ORDER BY id
+            LIMIT ?
+        """, (int(limit),)).fetchall()
+
+    return [dict(row) for row in rows]
+
+
+def record_decode_dispatch_result(segment_id, error=None):
+    with get_connection() as connection:
+        if error is None:
+            connection.execute("""
+                UPDATE capture_segments
+                SET metadata = json_remove(
+                    metadata, '$.decode_dispatch_pending',
+                    '$.decode_dispatch_retry_at', '$.decode_dispatch_error'
+                )
+                WHERE id = ? AND status = 'completed'
+            """, (int(segment_id),))
+        else:
+            retry_at = datetime.now(timezone.utc) + timedelta(seconds=60)
+            connection.execute("""
+                UPDATE capture_segments
+                SET metadata = json_set(
+                    metadata, '$.decode_dispatch_retry_at', ?,
+                    '$.decode_dispatch_error', ?
+                )
+                WHERE id = ? AND status = 'completed'
+                  AND json_extract(metadata, '$.decode_dispatch_pending') = 1
+            """, (retry_at.isoformat(), str(error), int(segment_id)))
+
+
 def get_capture_segments(session_key):
     with get_connection() as connection:
         rows = connection.execute("""
@@ -3086,7 +3130,27 @@ DECODE_RETRY_DELAYS_SECONDS = {
     1: 60,
     2: 300,
 }
+class DecodeClaimLostError(RuntimeError):
+    """The decode attempt no longer owns its job."""
+
+
+_decode_claim = ContextVar("decode_claim", default=None)
+
+
+@contextmanager
+def decode_claim_scope(job_id, attempt_count):
+    token = _decode_claim.set((int(job_id), int(attempt_count)))
+    try:
+        yield
+    finally:
+        _decode_claim.reset(token)
+
+
 def start_decode_job(job_id):
+    return claim_decode_job(job_id) is not None
+
+
+def claim_decode_job(job_id):
     now = datetime.now(timezone.utc).isoformat()
 
     with get_connection() as connection:
@@ -3114,6 +3178,7 @@ def start_decode_job(job_id):
                         AND next_retry_at <= ?
                     )
               )
+            RETURNING attempt_count
             """,
             (
                 now,
@@ -3124,7 +3189,8 @@ def start_decode_job(job_id):
             ),
         )
 
-        return cursor.rowcount == 1
+        row = cursor.fetchone()
+        return row["attempt_count"] if row is not None else None
 
 def finish_decode_job(
     job_id,
@@ -3132,6 +3198,8 @@ def finish_decode_job(
     error=None,
     next_retry_at=None,
     retryable=True,
+    *,
+    expected_attempt=None,
 ):
     allowed_statuses = {
         "decoded",
@@ -3159,7 +3227,9 @@ def finish_decode_job(
             (int(job_id),),
         ).fetchone()
 
-        if job is None:
+        if job is None or (
+            expected_attempt is not None and job["attempt_count"] != expected_attempt
+        ):
             return False
 
         attempt_count = int(job["attempt_count"])
@@ -3376,6 +3446,16 @@ def save_message(message):
     normalized = normalize_message(message)
 
     with get_connection() as connection:
+        claim = _decode_claim.get()
+        if claim is not None:
+            connection.execute("BEGIN IMMEDIATE")
+            owner = connection.execute("""
+                SELECT 1 FROM decode_jobs
+                WHERE id = ? AND attempt_count = ? AND status = 'processing'
+            """, claim).fetchone()
+            if owner is None:
+                raise DecodeClaimLostError(f"Decode job {claim[0]} lost attempt {claim[1]}")
+
         cursor = connection.execute("""
             INSERT INTO messages (
                 satellite_name,

@@ -163,20 +163,21 @@ def start_ground_station():
         iq_storage=iq_storage,
     )
 
+    capture_pipeline = CapturePipeline(
+        segment_manager=segment_manager,
+        iq_storage=iq_storage,
+        decoder_pipeline=decoder_pipeline,
+    )
+
     decode_retry_executor = DecodeRetryExecutor(
         decoder_pipeline=decoder_pipeline,
         batch_size=20,
+        recover_dispatches=capture_pipeline.recover_pending_decode_dispatches,
     )
 
     decode_retry_worker = DecodeRetryWorker(
         executor=decode_retry_executor,
         interval_seconds=10,
-    )
-
-    capture_pipeline = CapturePipeline(
-        segment_manager=segment_manager,
-        iq_storage=iq_storage,
-        decoder_pipeline=decoder_pipeline,
     )
 
     recovered_recordings = capture_pipeline.recover_interrupted_recordings()

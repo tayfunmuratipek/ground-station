@@ -46,6 +46,8 @@ class CapturePipeline:
         metadata,
         session_key,
         segment_id,
+        *,
+        enqueue_only=False,
     ):
         if self.decoder_pipeline is None:
             return []
@@ -55,6 +57,8 @@ class CapturePipeline:
         })
 
         results = []
+        dispatch_error = None
+        options = {"enqueue_only": True} if enqueue_only else {}
 
         for context in contexts:
             context["capture_session_key"] = session_key
@@ -67,8 +71,10 @@ class CapturePipeline:
                     data_formats=context.get("data_formats"),
                     symbol_rate=context.get("symbol_rate"),
                     track_decode_job=True,
+                    **options,
                 )
             except Exception as exc:
+                dispatch_error = exc
                 result = {
                     "status": "failed",
                     "error": str(exc),
@@ -81,7 +87,35 @@ class CapturePipeline:
                 **result,
             })
 
+        database.record_decode_dispatch_result(segment_id, dispatch_error)
         return results
+
+    def recover_pending_decode_dispatches(self, stop_event=None, limit=20):
+        if self.decoder_pipeline is None:
+            return
+
+        for segment in database.get_pending_decode_dispatches(limit=limit):
+            if stop_event is not None and stop_event.is_set():
+                break
+
+            segment_id = segment["id"]
+            try:
+                recording = self.iq_storage.read_recording(segment["iq_file_path"])
+                expected_hash = json.loads(segment["metadata"]).get("iq_sha256")
+                if not expected_hash or expected_hash != recording["sha256"]:
+                    raise IQStorageError("Dispatch IQ checksum differs from completed segment")
+
+                self._decode_recording(
+                    recording,
+                    recording["metadata"],
+                    segment["capture_session_key"],
+                    segment_id,
+                    enqueue_only=True,
+                )
+            except Exception as exc:
+                logger.warning("Decode dispatch deferred for segment %s: %s", segment_id, exc)
+                database.record_decode_dispatch_result(segment_id, exc)
+
 
     @staticmethod
     def _build_recording_metadata(source_metadata, session_metadata):
@@ -360,6 +394,9 @@ class CapturePipeline:
                         "metadata_file_path"
                     ),
                     "iq_verified": True,
+                    "decode_dispatch_pending": bool(
+                        self.decoder_pipeline is not None and metadata.get("transmitters")
+                    ),
                 },
             )
 
@@ -722,6 +759,9 @@ class CapturePipeline:
                         "metadata_file_path"
                     ),
                     "iq_verified": True,
+                    "decode_dispatch_pending": bool(
+                        self.decoder_pipeline is not None and metadata.get("transmitters")
+                    ),
                 },
             )
 
