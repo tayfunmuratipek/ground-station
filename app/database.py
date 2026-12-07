@@ -1383,9 +1383,11 @@ def save_radio_frequencies(
 
     return inserted
 
-def save_listening_tasks(tasks, database_path=DATABASE_PATH):
+def save_listening_tasks(tasks, database_path=DATABASE_PATH, *, reconcile_at=None):
     inserted = 0
     updated = 0
+    snapshot_keys = set()
+    missing_reason = "Task is absent from the latest listening schedule."
 
     connection = sqlite3.connect(
         database_path,
@@ -1395,8 +1397,12 @@ def save_listening_tasks(tasks, database_path=DATABASE_PATH):
 
     try:
         with connection:
+            if reconcile_at is not None:
+                connection.execute("BEGIN IMMEDIATE")
+
             for task in tasks:
                 task_key = _task_key(task)
+                snapshot_keys.add(task_key)
 
                 existing = connection.execute("""
                     SELECT id
@@ -1445,10 +1451,36 @@ def save_listening_tasks(tasks, database_path=DATABASE_PATH):
                     json.dumps(task.get("transmitters", [])),
                 ))
 
+                if reconcile_at is not None:
+                    connection.execute("""
+                        UPDATE listening_tasks
+                        SET status = 'pending', last_error = NULL
+                        WHERE task_key = ? AND status = 'skipped' AND last_error = ?
+                    """, (task_key, missing_reason))
+
                 if existing:
                     updated += 1
                 else:
                     inserted += 1
+
+            if reconcile_at is not None:
+                protected = _active_capture_task_keys(connection, reconcile_at)
+                pending = connection.execute("""
+                    SELECT task_key
+                    FROM listening_tasks
+                    WHERE status = 'pending' AND julianday(set_at) > julianday(?)
+                """, (_normalize_timestamp(reconcile_at),))
+                removed_keys = [
+                    (missing_reason, row["task_key"])
+                    for row in pending
+                    if row["task_key"] not in snapshot_keys
+                    and row["task_key"] not in protected
+                ]
+                connection.executemany("""
+                    UPDATE listening_tasks
+                    SET status = 'skipped', last_error = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE task_key = ? AND status = 'pending'
+                """, removed_keys)
 
     finally:
         connection.close()
@@ -1977,36 +2009,33 @@ def get_active_capture_sessions(now=None, limit=20):
     return sessions
 
 def get_active_capture_task_keys(now=None):
-    if now is None:
-        now = datetime.now(timezone.utc)
-
-    if now.tzinfo is None:
-        now = now.replace(tzinfo=timezone.utc)
-
-    now_text = now.astimezone(timezone.utc).isoformat()
-
     with get_connection() as connection:
-        rows = connection.execute("""
-            SELECT metadata
-            FROM capture_sessions
-            WHERE (
-                julianday(planned_end_at) > julianday(?)
-                AND (
-                    status IN ('planned', 'waiting', 'capturing')
-                    OR (
-                        status = 'failed'
-                        AND next_retry_at IS NOT NULL
-                        AND attempts < max_attempts
-                        AND julianday(next_retry_at)
-                            < julianday(planned_end_at)
-                    )
+        return _active_capture_task_keys(connection, now)
+
+
+def _active_capture_task_keys(connection, now):
+    now_text = _normalize_timestamp(now)
+    rows = connection.execute("""
+        SELECT metadata
+        FROM capture_sessions
+        WHERE (
+            julianday(planned_end_at) > julianday(?)
+            AND (
+                status IN ('planned', 'waiting', 'capturing')
+                OR (
+                    status = 'failed'
+                    AND next_retry_at IS NOT NULL
+                    AND attempts < max_attempts
+                    AND julianday(next_retry_at)
+                        < julianday(planned_end_at)
                 )
             )
-            OR (
-                status = 'failed'
-                AND attempts > 0
-            )
-        """, (now_text,)).fetchall()
+        )
+        OR (
+            status = 'failed'
+            AND attempts > 0
+        )
+    """, (now_text,)).fetchall()
 
     task_keys = set()
 

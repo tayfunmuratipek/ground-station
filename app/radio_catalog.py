@@ -58,105 +58,92 @@ class RadioCatalog:
 
         return age < self.CACHE_HOURS * 3600
 
-    def _load_catalog(self, url, cache_path, label):
-        if self._cache_is_fresh(cache_path):
-            logger.info("Using cached %s catalog", label)
+    def _load_catalog(self, url, cache_path, label, parse=None):
+        def read_cache():
+            content = cache_path.read_text(encoding="utf-8")
+            return parse(content) if parse else content
 
-            return cache_path.read_text(
-                encoding="utf-8"
-            )
+        if self._cache_is_fresh(cache_path):
+            try:
+                result = read_cache()
+            except (OSError, ValueError, RuntimeError):
+                logger.warning("Invalid cached %s catalog; refreshing", label)
+            else:
+                logger.info("Using cached %s catalog", label)
+                return result
 
         try:
             logger.info("Downloading %s catalog", label)
-
-            response = self.session.get(
-                url,
-                timeout=90,
-            )
+            response = self.session.get(url, timeout=90)
             response.raise_for_status()
-
             content = response.text
 
             if not content.strip():
-                raise RuntimeError(
-                    "Empty %s catalog response" % label
-                )
+                raise RuntimeError("Empty %s catalog response" % label)
 
-            temporary_path = cache_path.with_suffix(
-                cache_path.suffix + ".tmp"
-            )
-
-            temporary_path.write_text(
-                content,
-                encoding="utf-8",
-            )
-
+            result = parse(content) if parse else content
+            temporary_path = cache_path.with_suffix(cache_path.suffix + ".tmp")
+            temporary_path.write_text(content, encoding="utf-8")
             temporary_path.replace(cache_path)
 
-            logger.info(
-                "%s catalog downloaded: %d bytes",
-                label,
-                len(content),
-            )
-
-            return content
-
+            logger.info("%s catalog downloaded: %d bytes", label, len(content))
+            return result
         except Exception:
-            logger.exception(
-                "Could not download %s catalog",
-                label,
-            )
-
+            logger.exception("Could not download %s catalog", label)
             if cache_path.exists():
-                logger.warning(
-                    "Using previous %s cache",
-                    label,
-                )
-
-                return cache_path.read_text(
-                    encoding="utf-8"
-                )
-
+                logger.warning("Using previous %s cache", label)
+                return read_cache()
             raise
 
-    def _load_satnogs_records(self):
-        import json
+    @staticmethod
+    def _has_norad_record(records, field):
+        for record in records:
+            try:
+                if int(record[field]) > 0:
+                    return True
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+        return False
 
-        content = self._load_catalog(
+    @classmethod
+    def _parse_satnogs_catalog(cls, content):
+        records = json.loads(content)
+        if (
+            not isinstance(records, list)
+            or not cls._has_norad_record(records, "norad_cat_id")
+        ):
+            raise RuntimeError("Invalid or empty SatNOGS catalog")
+        return records
+
+    def _load_satnogs_records(self):
+        return self._load_catalog(
             self.SATNOGS_API_URL,
             self.satnogs_cache_path,
             "SatNOGS",
+            parse=self._parse_satnogs_catalog,
         )
 
-        records = json.loads(content)
-
-        if not isinstance(records, list) or not records:
-            raise RuntimeError(
-                "Invalid or empty SatNOGS catalog"
-            )
-
-        return records
-
-    def _load_amsat_records(self):
+    @classmethod
+    def _parse_amsat_catalog(cls, content):
         import csv
         import io
 
-        content = self._load_catalog(
+        reader = csv.DictReader(io.StringIO(content.lstrip("\ufeff")))
+        fields = set(reader.fieldnames or ())
+        if "norad_id" not in fields or not fields.intersection({"downlink", "beacon"}):
+            raise RuntimeError("Invalid AMSAT catalog columns")
+        records = list(reader)
+        if not cls._has_norad_record(records, "norad_id"):
+            raise RuntimeError("Invalid or empty AMSAT catalog")
+        return records
+
+    def _load_amsat_records(self):
+        return self._load_catalog(
             self.AMSAT_CSV_URL,
             self.amsat_cache_path,
             "AMSAT",
+            parse=self._parse_amsat_catalog,
         )
-
-        records = list(
-            csv.DictReader(io.StringIO(content))
-        )
-
-        if not records:
-            raise RuntimeError(
-                "Invalid or empty AMSAT catalog"
-            )
-
-        return records
 
     def _load_gr_satellites_records(self):
         directory = Path(self.GR_SATELLITES_DIR)

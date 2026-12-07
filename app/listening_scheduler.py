@@ -537,14 +537,13 @@ class ListeningScheduler:
                 ensure_ascii=False,
             )
 
-        temporary_path.replace(
-            self.output_path
-        )
-
         self.last_database_sync = save_listening_tasks(
             schedule,
             database_path=self.database_path,
+            reconcile_at=now,
         )
+
+        temporary_path.replace(self.output_path)
 
         self.last_expired_tasks = skip_expired_listening_tasks()
 
