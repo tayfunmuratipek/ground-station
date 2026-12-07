@@ -58,7 +58,26 @@ class RadioCatalog:
 
         return age < self.CACHE_HOURS * 3600
 
-    def _load_catalog(self, url, cache_path, label, parse=None):
+    @staticmethod
+    def _confirm_removals(cache_path, previous_keys, incoming_keys):
+        marker = cache_path.with_suffix(cache_path.suffix + ".removed.json")
+        removed = previous_keys - incoming_keys
+        if not removed:
+            return True
+
+        fingerprint = json.dumps(sorted(json.dumps(key) for key in removed))
+        try:
+            if marker.read_text(encoding="utf-8") == fingerprint:
+                return True
+        except (FileNotFoundError, UnicodeError):
+            pass
+
+        temporary_path = marker.with_suffix(marker.suffix + ".tmp")
+        temporary_path.write_text(fingerprint, encoding="utf-8")
+        temporary_path.replace(marker)
+        return False
+
+    def _load_catalog(self, url, cache_path, label, parse=None, snapshot_keys=None):
         def read_cache():
             content = cache_path.read_text(encoding="utf-8")
             return parse(content) if parse else content
@@ -89,8 +108,22 @@ class RadioCatalog:
                 raise RuntimeError("Empty %s catalog response" % label)
 
             result = parse(content) if parse else content
+            if snapshot_keys is not None:
+                try:
+                    previous = read_cache()
+                except (FileNotFoundError, ValueError, RuntimeError):
+                    previous = []
+                if not self._confirm_removals(
+                    cache_path, snapshot_keys(previous), snapshot_keys(result),
+                ):
+                    logger.warning("Keeping previous %s catalog pending removal confirmation", label)
+                    return previous
+
             temporary_path = cache_path.with_suffix(cache_path.suffix + ".tmp")
             temporary_path.write_text(content, encoding="utf-8")
+            if snapshot_keys is not None:
+                marker = cache_path.with_suffix(cache_path.suffix + ".removed.json")
+                marker.unlink(missing_ok=True)
             temporary_path.replace(cache_path)
 
             logger.info("%s catalog downloaded: %d bytes", label, len(content))
@@ -122,12 +155,32 @@ class RadioCatalog:
             raise RuntimeError("Invalid or empty SatNOGS catalog")
         return records
 
+    @classmethod
+    def _satnogs_snapshot_keys(cls, records):
+        keys = set()
+        for record in records:
+            try:
+                norad_id = int(record["norad_cat_id"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            low = cls._frequency(record.get("downlink_low"))
+            high = cls._frequency(record.get("downlink_high"))
+            if norad_id > 0 and (low is not None or high is not None):
+                if low is not None and high is not None and low > high:
+                    low, high = high, low
+                keys.add((
+                    norad_id, low, high,
+                    record.get("mode") or "", record.get("status") or "",
+                ))
+        return keys
+
     def _load_satnogs_records(self):
         return self._load_catalog(
             self.SATNOGS_API_URL,
             self.satnogs_cache_path,
             "SatNOGS",
             parse=self._parse_satnogs_catalog,
+            snapshot_keys=self._satnogs_snapshot_keys,
         )
 
     @classmethod
@@ -144,12 +197,30 @@ class RadioCatalog:
             raise RuntimeError("Invalid or empty AMSAT catalog")
         return records
 
+    @classmethod
+    def _amsat_snapshot_keys(cls, records):
+        keys = set()
+        for record in records:
+            try:
+                norad_id = int(record["norad_id"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            if norad_id > 0:
+                for field in ("downlink", "beacon"):
+                    for frequency in cls._parse_amsat_frequency(record.get(field)):
+                        keys.add((
+                            norad_id, frequency,
+                            record.get("mode") or "", record.get("status") or "",
+                        ))
+        return keys
+
     def _load_amsat_records(self):
         return self._load_catalog(
             self.AMSAT_CSV_URL,
             self.amsat_cache_path,
             "AMSAT",
             parse=self._parse_amsat_catalog,
+            snapshot_keys=self._amsat_snapshot_keys,
         )
 
     def _load_gr_satellites_records(self):

@@ -93,6 +93,48 @@ class TestCatalogScheduleRecovery(unittest.TestCase):
         restored, = self.pending()
         self.assertEqual(restored["task_key"], task["task_key"])
 
+    def test_partial_radio_snapshots_keep_tasks_until_removals_repeat(self):
+        self.seed_schedule()
+        task, = self.pending()
+        self.catalog._load_gr_satellites_records = Mock(return_value=[])
+
+        satnogs = (
+            '[{"norad_cat_id":25544,"downlink_low":145800000,'
+            '"downlink_high":145800000,"mode":"FM","status":"active"},'
+            '{"norad_cat_id":12345,"downlink_low":435000000,"status":"active"}]'
+        )
+        amsat = (
+            "norad_id,downlink,beacon,mode,status\n"
+            "25544,145.800,,FM,active\n"
+            "12345,435.000,,FM,active\n"
+        )
+        self.catalog.satnogs_cache_path.write_text(satnogs, encoding="utf-8")
+        self.catalog.amsat_cache_path.write_text(amsat, encoding="utf-8")
+        responses = {
+            self.catalog.SATNOGS_API_URL:
+                '[{"norad_cat_id":12345,"downlink_low":435000000,"status":"active"}]',
+            self.catalog.AMSAT_CSV_URL:
+                "norad_id,downlink,beacon,mode,status\n12345,435.000,,FM,active\n",
+        }
+        self.catalog.session.get.side_effect = lambda url, **kwargs: Mock(
+            status_code=200, headers={}, links={}, text=responses[url],
+        )
+
+        with patch.object(self.catalog, "_cache_is_fresh", return_value=False):
+            self.catalog.classify({25544, 12345})
+            self.scheduler.generate_schedule()
+            pending = self.pending()
+            self.assertEqual(len(pending), 1)
+            retained = pending[0]
+            self.assertEqual(retained["task_key"], task["task_key"])
+            self.assertEqual(set(retained["sources"]), {"satnogs", "amsat"})
+            self.assertEqual(RuntimePlanner().build_plan(now=self.now)["status"], "planned")
+
+            self.catalog.classify({25544, 12345})
+            self.scheduler.generate_schedule()
+            self.assertEqual(self.pending(), [])
+            self.assertEqual(RuntimePlanner().build_plan(now=self.now)["status"], "no_candidate")
+
     def test_remaining_source_keeps_the_same_task_selectable(self):
         self.seed_schedule()
         task, = self.pending()
