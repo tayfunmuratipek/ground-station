@@ -952,11 +952,6 @@ Yalnızca veritabanının yedeğini almak ham IQ dosyalarını kapsamaz.
 
 ------------------------------------------------------------------------
 
-## License / Lisans
-
-Add the project's chosen license and copyright information here before
-distributing the software.
-
 ## Support the Project
 
 Ground Station is free and open-source.
