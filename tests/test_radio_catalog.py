@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -353,7 +354,7 @@ transmitters:
         self.session.get.side_effect = fetch
         records = self.catalog._load_satnogs_records()
         self.assertEqual([row["norad_cat_id"] for row in records], [123, 456])
-        self.assertEqual(self.catalog._parse_satnogs_catalog(cache.read_text()), records)
+        self.assertEqual(json.loads(cache.read_text())["records"], records)
         self.assertEqual(
             self.session.get.call_args.args[0],
             self.catalog.SATNOGS_API_URL + "?page=2",
@@ -391,6 +392,25 @@ transmitters:
         with self.assertRaisesRegex(ValueError, "Incomplete SatNOGS catalog record count"):
             self.catalog._load_satnogs_records()
         self.assertFalse(self.catalog.satnogs_cache_path.exists())
+
+    def test_duplicate_transmitter_uuid_does_not_validate_counted_snapshot(self):
+        cache = self.catalog.satnogs_cache_path
+        previous = '[{"norad_cat_id": 123}, {"norad_cat_id": 456}]'
+        cache.write_text(previous)
+        duplicate = {"uuid": "same-transmitter", "norad_cat_id": 123}
+        self.session.get.side_effect = [
+            self._satnogs_response(json.dumps({
+                "count": 2, "next": "?page=2", "results": [duplicate],
+            })),
+            self._satnogs_response(json.dumps({
+                "count": 2, "next": None, "results": [duplicate],
+            })),
+        ]
+
+        with patch.object(self.catalog, "_cache_is_fresh", return_value=False):
+            self.assertEqual(self.catalog._load_satnogs_records(), json.loads(previous))
+        self.assertEqual(cache.read_text(), previous)
+        self.assertFalse(self.catalog._satnogs_authoritative)
 
     def test_partial_download_without_cache_is_rejected(self):
         self.session.get.return_value = Mock(
@@ -651,7 +671,6 @@ class TestRadioCatalogClassification(unittest.TestCase):
         save_mock.assert_called_once_with(
             result["frequency_details"],
             reconcile_sources={
-                "satnogs",
                 "amsat",
                 "gr_satellites",
             },
@@ -728,10 +747,10 @@ class TestRadioCatalogClassification(unittest.TestCase):
         save_mock.assert_called_once()
         self.assertEqual(
             save_mock.call_args.kwargs["reconcile_sources"],
-            {"satnogs"},
+            set(),
         )
 
-    def test_reconciles_valid_source_without_downlink_frequency(self):
+    def test_uncounted_source_without_downlink_does_not_authorize_reconciliation(self):
         with (
             patch.object(
                 self.catalog,
@@ -763,7 +782,7 @@ class TestRadioCatalogClassification(unittest.TestCase):
 
         self.assertEqual(
             save_mock.call_args.kwargs["reconcile_sources"],
-            {"satnogs"},
+            set(),
         )
 
 if __name__ == "__main__":

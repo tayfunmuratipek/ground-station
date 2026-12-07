@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from app.satellite_tracker import SatelliteTracker
+from skyfield.api import load
 
 
 class TestCelesTrakCatalogDownload(unittest.TestCase):
@@ -112,6 +113,7 @@ class TestSatelliteTrackerOrbitalCache(unittest.TestCase):
         self.tracker = SatelliteTracker.__new__(SatelliteTracker)
         self.tracker.cache_dir = self.cache_dir
         self.tracker.session = Mock()
+        self.tracker.timescale = load.timescale(builtin=True)
 
         self.cache_path = self.cache_dir / "satnogs_orbital.json"
 
@@ -123,10 +125,16 @@ class TestSatelliteTrackerOrbitalCache(unittest.TestCase):
         os.utime(self.cache_path, (old_time, old_time))
 
     def mock_response(self, payload):
-        response = Mock()
-        response.json.return_value = payload
-        response.raise_for_status.return_value = None
-        return response
+        return Mock(status_code=200, headers={}, links={}, text=json.dumps(payload))
+
+    @staticmethod
+    def orbit(norad_id=25544, days=1):
+        template = TestCelesTrakCatalogDownload
+        record = {key.lower(): value for key, value in
+                  zip(template.header.split(","), template.row.split(","))}
+        record["norad_cat_id"] = norad_id
+        record["epoch"] = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        return record
 
     def test_empty_api_response_preserves_previous_cache(self):
         original_content = json.dumps([
@@ -155,11 +163,7 @@ class TestSatelliteTrackerOrbitalCache(unittest.TestCase):
         self.cache_path.write_text(original_content, encoding="utf-8")
         self.make_cache_stale()
 
-        response = Mock()
-        response.raise_for_status.return_value = None
-        response.json.side_effect = json.JSONDecodeError(
-            "Invalid JSON", "invalid", 0
-        )
+        response = Mock(status_code=200, headers={}, links={}, text="invalid")
 
         self.tracker.session.get.return_value = response
 
@@ -178,9 +182,7 @@ class TestSatelliteTrackerOrbitalCache(unittest.TestCase):
         )
 
     def test_valid_api_response_updates_cache(self):
-        records = [
-            {"norad_cat_id": 25544}
-        ]
+        records = [self.orbit()]
 
         self.tracker.session.get.return_value = self.mock_response(records)
 
@@ -193,6 +195,27 @@ class TestSatelliteTrackerOrbitalCache(unittest.TestCase):
         )
 
         self.assertEqual(cached_records, records)
+
+    def test_malformed_download_does_not_replace_valid_orbital_cache(self):
+        previous = json.dumps([self.orbit()])
+        self.cache_path.write_text(previous)
+        self.make_cache_stale()
+        self.tracker.session.get.return_value = self.mock_response([self.orbit(25545), None])
+        satellites, statistics = self.tracker._load_satnogs_orbital({25544, 25545})
+        self.assertEqual(set(satellites), {25544})
+        self.assertEqual(statistics["loaded"], 1)
+        self.assertEqual(self.cache_path.read_text(), previous)
+
+    def test_partial_orbital_snapshot_preserves_missing_and_newer_elements(self):
+        retained = self.orbit()
+        missing = self.orbit(25545)
+        new = self.orbit(25546)
+        self.cache_path.write_text(json.dumps([retained, missing]))
+        self.make_cache_stale()
+        self.tracker.session.get.return_value = self.mock_response([self.orbit(days=2), new])
+        satellites, _ = self.tracker._load_satnogs_orbital({25544, 25545, 25546})
+        self.assertEqual(set(satellites), {25544, 25545, 25546})
+        self.assertEqual(json.loads(self.cache_path.read_text()), [retained, missing, new])
 
 class TestSatelliteTrackerEpochSelection(unittest.TestCase):
 

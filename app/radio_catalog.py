@@ -4,9 +4,9 @@ import math
 import re
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
 import yaml
 from app.database import save_radio_frequencies
+from app.satnogs_snapshot import download_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,7 @@ class RadioCatalog:
     def __init__(self, cache_dir, session):
         self.cache_dir = Path(cache_dir)
         self.session = session
+        self._satnogs_authoritative = False
 
         self.satnogs_cache_path = (
             self.cache_dir / "satnogs_transmitters.json"
@@ -60,8 +61,7 @@ class RadioCatalog:
         return age < self.CACHE_HOURS * 3600
 
     @staticmethod
-    def _confirm_removals(cache_path, previous_keys, incoming_keys):
-        marker = cache_path.with_suffix(cache_path.suffix + ".removed.json")
+    def _confirm_removals(marker, previous_keys, incoming_keys):
         removed = previous_keys - incoming_keys
         if not removed:
             return True
@@ -79,7 +79,7 @@ class RadioCatalog:
         return False
 
     def _load_catalog(
-        self, url, cache_path, label, parse=None, snapshot_keys=None, download=None,
+        self, url, cache_path, label, parse=None, snapshot_keys=None,
     ):
         def read_cache():
             content = cache_path.read_text(encoding="utf-8")
@@ -96,14 +96,11 @@ class RadioCatalog:
 
         try:
             logger.info("Downloading %s catalog", label)
-            if download is None:
-                response = self.session.get(url, timeout=90)
-                self._require_complete_response(response, label)
-                if "next" in response.links:
-                    raise RuntimeError("Incomplete %s catalog response" % label)
-                content = response.text
-            else:
-                content = download(url)
+            response = self.session.get(url, timeout=90)
+            self._require_complete_response(response, label)
+            if "next" in response.links:
+                raise RuntimeError("Incomplete %s catalog response" % label)
+            content = response.text
 
             if not content.strip():
                 raise RuntimeError("Empty %s catalog response" % label)
@@ -115,7 +112,8 @@ class RadioCatalog:
                 except (FileNotFoundError, ValueError, RuntimeError):
                     previous = []
                 if not self._confirm_removals(
-                    cache_path, snapshot_keys(previous), snapshot_keys(result),
+                    cache_path.with_suffix(cache_path.suffix + ".removed.json"),
+                    snapshot_keys(previous), snapshot_keys(result),
                 ):
                     logger.warning("Keeping previous %s catalog pending removal confirmation", label)
                     return previous
@@ -142,64 +140,6 @@ class RadioCatalog:
         if response.status_code != 200 or "Content-Range" in response.headers:
             raise RuntimeError("Incomplete %s catalog response" % label)
 
-    def _download_satnogs_catalog(self, url):
-        endpoint = urlsplit(url)
-        visited = set()
-        records = []
-        expected_count = None
-        page_url = url
-
-        while page_url:
-            target = urlsplit(page_url)
-            if (
-                len(visited) >= 100
-                or page_url in visited
-                or target.fragment
-                or (target.scheme, target.netloc, target.path)
-                != (endpoint.scheme, endpoint.netloc, endpoint.path)
-            ):
-                raise ValueError("Invalid SatNOGS catalog pagination URL")
-            visited.add(page_url)
-
-            response = self.session.get(page_url, timeout=90, allow_redirects=False)
-            self._require_complete_response(response, "SatNOGS")
-            payload = json.loads(response.text)
-            link = response.links.get("next", {}).get("url")
-
-            if isinstance(payload, list) and expected_count is None:
-                page, next_page = payload, link
-                if len(visited) == 1 and not next_page:
-                    return response.text
-            elif isinstance(payload, dict) and {"count", "next", "results"} <= payload.keys():
-                count = payload["count"]
-                if type(count) is not int or count < 0:
-                    raise ValueError("Invalid SatNOGS catalog count")
-                if len(visited) == 1:
-                    expected_count = count
-                if count != expected_count:
-                    raise ValueError("SatNOGS catalog count changed during pagination")
-                page, next_page = payload["results"], payload["next"]
-                if (next_page is not None and not isinstance(next_page, str)) or (
-                    link and (not next_page or urljoin(page_url, link) != urljoin(page_url, next_page))
-                ):
-                    raise ValueError("Invalid SatNOGS next page")
-            else:
-                raise ValueError("Invalid SatNOGS catalog page")
-
-            if not isinstance(page, list) or not page or not all(isinstance(row, dict) for row in page):
-                raise ValueError("Empty or invalid SatNOGS catalog page")
-            records.extend(page)
-            if expected_count is not None and (
-                len(records) > expected_count
-                or (next_page and len(records) == expected_count)
-            ):
-                raise ValueError("Unexpected SatNOGS catalog record count")
-            page_url = urljoin(page_url, next_page) if next_page else None
-
-        if expected_count is not None and len(records) != expected_count:
-            raise ValueError("Incomplete SatNOGS catalog record count")
-        return json.dumps(records)
-
     @staticmethod
     def _has_norad_record(records, field):
         for record in records:
@@ -209,16 +149,6 @@ class RadioCatalog:
             except (KeyError, TypeError, ValueError, OverflowError):
                 continue
         return False
-
-    @classmethod
-    def _parse_satnogs_catalog(cls, content):
-        records = json.loads(content)
-        if (
-            not isinstance(records, list)
-            or not cls._has_norad_record(records, "norad_cat_id")
-        ):
-            raise RuntimeError("Invalid or empty SatNOGS catalog")
-        return records
 
     @classmethod
     def _satnogs_snapshot_keys(cls, records):
@@ -239,15 +169,95 @@ class RadioCatalog:
                 ))
         return keys
 
+    @classmethod
+    def _satnogs_transmitter_key(cls, record):
+        norad = record["norad_cat_id"]
+        if norad is not None and int(norad) <= 0:
+            raise ValueError("Invalid SatNOGS transmitter NORAD ID")
+        for field in ("downlink_low", "downlink_high"):
+            if record.get(field) not in (None, "", 0, "0") and cls._frequency(record[field]) is None:
+                raise ValueError(f"Invalid SatNOGS {field}")
+        for field in ("mode", "status", "description", "uuid"):
+            if record.get(field) is not None and not isinstance(record[field], str):
+                raise ValueError(f"Invalid SatNOGS {field}")
+        uuid = (record.get("uuid") or "").strip().lower()
+        return ("uuid", uuid) if uuid else ("legacy", json.dumps(record, sort_keys=True))
+
     def _load_satnogs_records(self):
-        return self._load_catalog(
-            self.SATNOGS_API_URL,
-            self.satnogs_cache_path,
-            "SatNOGS",
-            parse=self._parse_satnogs_catalog,
-            snapshot_keys=self._satnogs_snapshot_keys,
-            download=self._download_satnogs_catalog,
-        )
+        cache = self.satnogs_cache_path
+        marker = cache.with_suffix(cache.suffix + ".counted-removed.json")
+        self._satnogs_authoritative = False
+        previous = {}
+        previous_authority = False
+        cache_valid = True
+        try:
+            content = json.loads(cache.read_text(encoding="utf-8"))
+            if isinstance(content, dict):
+                if content.get("schema_version") != 1:
+                    raise ValueError("Unknown SatNOGS cache version")
+                previous_authority = content.get("count_verified") is True
+                content = content["records"]
+            if not isinstance(content, list):
+                raise ValueError("Invalid cached transmitter list")
+            for row in content:
+                try:
+                    key = self._satnogs_transmitter_key(row)
+                    if key in previous:
+                        raise ValueError("Duplicate cached SatNOGS transmitter")
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    cache_valid = False
+                else:
+                    previous[key] = row
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, RuntimeError, KeyError):
+            logger.warning("Invalid cached SatNOGS transmitters; refreshing")
+
+        prior_records = list(previous.values())
+        if prior_records and cache_valid and self._cache_is_fresh(cache):
+            self._satnogs_authoritative = previous_authority
+            return prior_records
+
+        try:
+            incoming, counted = download_snapshot(
+                self.session, self.SATNOGS_API_URL, self._satnogs_transmitter_key, timeout=90,
+            )
+            if not self._has_norad_record(incoming, "norad_cat_id"):
+                raise ValueError("SatNOGS catalog contains no usable NORAD IDs")
+            if counted:
+                if not self._confirm_removals(
+                    marker, self._satnogs_snapshot_keys(prior_records), self._satnogs_snapshot_keys(incoming),
+                ):
+                    logger.warning("Keeping previous SatNOGS transmitters pending counted removal confirmation")
+                    return prior_records
+                result = incoming
+            else:
+                # A complete link traversal does not prove that the server
+                # supplied every record. Keep missing entries and only upsert SQLite.
+                updates = {}
+                for row in incoming:
+                    key = self._satnogs_transmitter_key(row)
+                    older = previous.get(key)
+                    if older is not None and self._satnogs_snapshot_keys([older]):
+                        if not self._satnogs_snapshot_keys([row]):
+                            continue
+                    updates[key] = row
+                result = list((previous | updates).values())
+
+            temporary = cache.with_suffix(cache.suffix + ".tmp")
+            temporary.write_text(json.dumps({
+                "schema_version": 1, "records": result, "count_verified": counted,
+            }), encoding="utf-8")
+            temporary.replace(cache)
+            marker.unlink(missing_ok=True)
+            self._satnogs_authoritative = counted
+            return result
+        except Exception:
+            logger.exception("Could not refresh SatNOGS transmitters")
+            # A failed traversal cannot authorize a deletion in SQLite.
+            if prior_records:
+                return prior_records
+            raise
 
     @classmethod
     def _parse_amsat_catalog(cls, content):
@@ -432,6 +442,7 @@ class RadioCatalog:
             for norad_id in satellite_ids
         }
 
+        self._satnogs_authoritative = False
         satnogs_records = self._load_satnogs_records()
         amsat_records = self._load_amsat_records()
         gr_satellites_records = self._load_gr_satellites_records()
@@ -677,7 +688,7 @@ class RadioCatalog:
             reconcile_sources={
                 source
                 for source, count in valid_source_records.items()
-                if count > 0
+                if count > 0 and (source != "satnogs" or self._satnogs_authoritative)
             },
         )
 

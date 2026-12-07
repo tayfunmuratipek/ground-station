@@ -12,6 +12,7 @@ from skyfield.api import EarthSatellite, load, wgs84
 from app.database import save_satellite_passes
 from app.doppler import calculate_doppler_from_state
 from app.radio_catalog import RadioCatalog
+from app.satnogs_snapshot import download_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -258,127 +259,113 @@ class SatelliteTracker:
             return epoch.replace(tzinfo=timezone.utc)
         return epoch.astimezone(timezone.utc)
 
+    def _satnogs_omm(self, record):
+        if not isinstance(record, dict):
+            raise ValueError("Invalid SatNOGS orbital record")
+        omm = {key.upper(): value for key, value in record.items()}
+        norad_id = int(omm["NORAD_CAT_ID"])
+        if norad_id <= 0:
+            raise ValueError("Invalid NORAD ID")
+        epoch = self._parse_omm_epoch(omm["EPOCH"])
+        omm["EPOCH"] = epoch.strftime("%Y-%m-%dT%H:%M:%S.%f")
+        return norad_id, epoch, omm
+
+    def _validate_satnogs_orbit(self, record):
+        norad_id, epoch, omm = self._satnogs_omm(record)
+        numeric_fields = (
+            "MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE",
+            "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR", "MEAN_MOTION_DOT",
+            "MEAN_MOTION_DDOT",
+        )
+        if (
+            not all(math.isfinite(float(omm[field])) for field in numeric_fields)
+            or float(omm["MEAN_MOTION"]) <= 0
+            or not 0 <= float(omm["ECCENTRICITY"]) < 1
+        ):
+            raise ValueError("Invalid SatNOGS orbital elements")
+        satellite = EarthSatellite.from_omm(self.timescale, omm)
+        if satellite.model.error:
+            raise ValueError(f"Unusable SatNOGS orbital elements for {norad_id}")
+        return norad_id, epoch
+
     def _load_satnogs_orbital(self, candidate_ids):
-        """Load recent orbital elements from the SatNOGS API."""
-        cache_path = self.cache_dir / "satnogs_orbital.json"
-        cache_hours = 24
+        """Keep the newest valid elements per NORAD ID across refreshes."""
+        cache = self.cache_dir / "satnogs_orbital.json"
+        now = datetime.now(timezone.utc)
+        previous = []
+        fresh = False
+        try:
+            content = json.loads(cache.read_text(encoding="utf-8"))
+            if not isinstance(content, list) or not content:
+                raise ValueError("Invalid SatNOGS orbital cache")
+            previous = content
+            for row in previous:
+                self._satnogs_omm(row)
+            fresh = now.timestamp() - cache.stat().st_mtime < 24 * 3600
+        except FileNotFoundError:
+            pass
+        except (OSError, KeyError, TypeError, ValueError, OverflowError):
+            logger.warning("SatNOGS orbital cache is invalid")
 
-        records = None
-
-        if cache_path.exists():
-            age = datetime.now().timestamp() - cache_path.stat().st_mtime
-            if age < cache_hours * 3600:
-                try:
-                    records = json.loads(
-                        cache_path.read_text(encoding="utf-8")
-                    )
-                    logger.info(
-                        "Using cached SatNOGS orbital records: %d",
-                        len(records),
-                    )
-                except (OSError, json.JSONDecodeError):
-                    logger.warning("SatNOGS orbital cache is invalid")
-
-        if records is None:
+        records = previous
+        if not fresh:
             try:
-                response = self.session.get(
-                    "https://db.satnogs.org/api/orbital/",
-                    timeout=60,
+                def identity(record):
+                    norad_id, epoch = self._validate_satnogs_orbit(record)
+                    return norad_id, epoch, record.get("source_name")
+
+                incoming, _ = download_snapshot(
+                    self.session, "https://db.satnogs.org/api/orbital/", identity, timeout=60,
                 )
-                response.raise_for_status()
-                records = response.json()
-
-                if not isinstance(records, list):
-                    raise ValueError("Invalid SatNOGS orbital response")
-
-                if not records:
-                    raise ValueError("SatNOGS orbital response is empty")
-
-                temporary_path = cache_path.with_suffix(".tmp")
-                temporary_path.write_text(
-                    json.dumps(records),
-                    encoding="utf-8",
-                )
-                temporary_path.replace(cache_path)
-
-                logger.info(
-                    "Downloaded SatNOGS orbital records: %d",
-                    len(records),
-                )
-
-            except Exception:
-                logger.exception("Could not download SatNOGS orbital data")
-                if cache_path.exists():
+                latest = {}
+                for row in previous:
                     try:
-                        records = json.loads(
-                            cache_path.read_text(encoding="utf-8")
-                        )
-                    except (OSError, json.JSONDecodeError):
-                        return {}, {"loaded": 0, "stale": 0, "invalid": 0}
-                else:
-                    return {}, {"loaded": 0, "stale": 0, "invalid": 0}
+                        norad_id, epoch = self._validate_satnogs_orbit(row)
+                    except (KeyError, TypeError, ValueError, OverflowError):
+                        continue
+                    if epoch <= now and (norad_id not in latest or epoch > latest[norad_id][0]):
+                        latest[norad_id] = (epoch, row)
+                for row in incoming:
+                    norad_id, epoch, _ = self._satnogs_omm(row)
+                    if epoch <= now and (norad_id not in latest or epoch >= latest[norad_id][0]):
+                        latest[norad_id] = (epoch, row)
+                if not latest:
+                    raise ValueError("No usable SatNOGS orbital elements")
+                merged = [row for _, row in latest.values()]
+                temporary = cache.with_suffix(".tmp")
+                temporary.write_text(json.dumps(merged), encoding="utf-8")
+                temporary.replace(cache)
+                records = merged
+                logger.info("SatNOGS orbital cache contains %d records", len(records))
+            except Exception:
+                logger.exception("Could not refresh SatNOGS orbital data; keeping previous cache")
 
         satellites = {}
         selected_epochs = {}
         statistics = {"loaded": 0, "stale": 0, "invalid": 0}
-
-        now = datetime.now(timezone.utc)
-
         for record in records:
             try:
-                norad_id = int(record["norad_cat_id"])
-
-                if norad_id not in candidate_ids:
+                if isinstance(record, dict) and int(record["norad_cat_id"]) not in candidate_ids:
                     continue
-
-                omm = {
-                    key.upper(): value
-                    for key, value in record.items()
-                    if key not in {
-                        "sat_id",
-                        "source_name",
-                        "source_uri",
-                        "updated_on",
-                    }
-                }
-
-                epoch = self._parse_omm_epoch(omm["EPOCH"])
-
+                norad_id, epoch, omm = self._satnogs_omm(record)
                 age_days = (now - epoch).total_seconds() / 86400
-
                 if age_days < 0:
                     statistics["invalid"] += 1
                     continue
-
                 if age_days > 30:
                     statistics["stale"] += 1
                     continue
-
                 if norad_id in selected_epochs and epoch <= selected_epochs[norad_id]:
                     continue
-
-                omm["EPOCH"] = epoch.strftime(
-                    "%Y-%m-%dT%H:%M:%S.%f"
-                )
-
-                satellite = EarthSatellite.from_omm(
-                    self.timescale,
-                    omm,
-                )
-
-                satellites[norad_id] = satellite
+                satellites[norad_id] = EarthSatellite.from_omm(self.timescale, omm)
                 selected_epochs[norad_id] = epoch
-
-            except Exception:
+            except (KeyError, TypeError, ValueError, OverflowError):
                 statistics["invalid"] += 1
-                logger.warning(
-                    "Invalid SatNOGS orbital record: %s",
-                    record.get("norad_cat_id"),
-                )
+                logger.warning("Invalid SatNOGS orbital record: %s",
+                               record.get("norad_cat_id") if isinstance(record, dict) else None)
 
         statistics["loaded"] = len(satellites)
         logger.info("SatNOGS orbital fallback: %s", statistics)
-
         return satellites, statistics
 
     def load_satellites(self, stop_event=None):

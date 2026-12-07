@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile
@@ -47,7 +48,7 @@ class TestCatalogScheduleRecovery(unittest.TestCase):
         self.catalog.session.get.return_value.text = valid
 
         self.assertEqual(self.catalog._load_satnogs_records()[0]["norad_cat_id"], 25544)
-        self.assertEqual(path.read_text(encoding="utf-8"), valid)
+        self.assertEqual(json.loads(path.read_text())["records"], json.loads(valid))
 
     def test_invalid_response_without_cache_is_not_published(self):
         self.catalog.session.get.return_value.text = "<html>outage</html>"
@@ -93,7 +94,7 @@ class TestCatalogScheduleRecovery(unittest.TestCase):
         restored, = self.pending()
         self.assertEqual(restored["task_key"], task["task_key"])
 
-    def test_partial_radio_snapshots_keep_tasks_until_removals_repeat(self):
+    def test_uncounted_snapshots_keep_tasks_until_counted_removals_repeat(self):
         self.seed_schedule()
         task, = self.pending()
         self.catalog._load_gr_satellites_records = Mock(return_value=[])
@@ -130,6 +131,17 @@ class TestCatalogScheduleRecovery(unittest.TestCase):
             self.assertEqual(set(retained["sources"]), {"satnogs", "amsat"})
             self.assertEqual(RuntimePlanner().build_plan(now=self.now)["status"], "planned")
 
+            self.catalog.classify({25544, 12345})
+            self.scheduler.generate_schedule()
+            retained, = self.pending()
+            self.assertEqual(retained["sources"], ["satnogs"])
+            responses[self.catalog.SATNOGS_API_URL] = json.dumps({
+                "count": 1, "next": None,
+                "results": json.loads(responses[self.catalog.SATNOGS_API_URL]),
+            })
+            self.catalog.classify({25544, 12345})
+            self.scheduler.generate_schedule()
+            self.assertEqual(len(self.pending()), 1)
             self.catalog.classify({25544, 12345})
             self.scheduler.generate_schedule()
             self.assertEqual(self.pending(), [])
