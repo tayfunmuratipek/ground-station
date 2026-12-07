@@ -4,6 +4,7 @@ import math
 import re
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 import yaml
 from app.database import save_radio_frequencies
 
@@ -77,7 +78,9 @@ class RadioCatalog:
         temporary_path.replace(marker)
         return False
 
-    def _load_catalog(self, url, cache_path, label, parse=None, snapshot_keys=None):
+    def _load_catalog(
+        self, url, cache_path, label, parse=None, snapshot_keys=None, download=None,
+    ):
         def read_cache():
             content = cache_path.read_text(encoding="utf-8")
             return parse(content) if parse else content
@@ -93,16 +96,14 @@ class RadioCatalog:
 
         try:
             logger.info("Downloading %s catalog", label)
-            response = self.session.get(url, timeout=90)
-            response.raise_for_status()
-            if (
-                response.status_code == 206
-                or "Content-Range" in response.headers
-                or "next" in response.links
-            ):
-                raise RuntimeError("Incomplete %s catalog response" % label)
-
-            content = response.text
+            if download is None:
+                response = self.session.get(url, timeout=90)
+                self._require_complete_response(response, label)
+                if "next" in response.links:
+                    raise RuntimeError("Incomplete %s catalog response" % label)
+                content = response.text
+            else:
+                content = download(url)
 
             if not content.strip():
                 raise RuntimeError("Empty %s catalog response" % label)
@@ -134,6 +135,70 @@ class RadioCatalog:
                 logger.warning("Using previous %s cache", label)
                 return read_cache()
             raise
+
+    @staticmethod
+    def _require_complete_response(response, label):
+        response.raise_for_status()
+        if response.status_code != 200 or "Content-Range" in response.headers:
+            raise RuntimeError("Incomplete %s catalog response" % label)
+
+    def _download_satnogs_catalog(self, url):
+        endpoint = urlsplit(url)
+        visited = set()
+        records = []
+        expected_count = None
+        page_url = url
+
+        while page_url:
+            target = urlsplit(page_url)
+            if (
+                len(visited) >= 100
+                or page_url in visited
+                or target.fragment
+                or (target.scheme, target.netloc, target.path)
+                != (endpoint.scheme, endpoint.netloc, endpoint.path)
+            ):
+                raise ValueError("Invalid SatNOGS catalog pagination URL")
+            visited.add(page_url)
+
+            response = self.session.get(page_url, timeout=90, allow_redirects=False)
+            self._require_complete_response(response, "SatNOGS")
+            payload = json.loads(response.text)
+            link = response.links.get("next", {}).get("url")
+
+            if isinstance(payload, list) and expected_count is None:
+                page, next_page = payload, link
+                if len(visited) == 1 and not next_page:
+                    return response.text
+            elif isinstance(payload, dict) and {"count", "next", "results"} <= payload.keys():
+                count = payload["count"]
+                if type(count) is not int or count < 0:
+                    raise ValueError("Invalid SatNOGS catalog count")
+                if len(visited) == 1:
+                    expected_count = count
+                if count != expected_count:
+                    raise ValueError("SatNOGS catalog count changed during pagination")
+                page, next_page = payload["results"], payload["next"]
+                if (next_page is not None and not isinstance(next_page, str)) or (
+                    link and (not next_page or urljoin(page_url, link) != urljoin(page_url, next_page))
+                ):
+                    raise ValueError("Invalid SatNOGS next page")
+            else:
+                raise ValueError("Invalid SatNOGS catalog page")
+
+            if not isinstance(page, list) or not page or not all(isinstance(row, dict) for row in page):
+                raise ValueError("Empty or invalid SatNOGS catalog page")
+            records.extend(page)
+            if expected_count is not None and (
+                len(records) > expected_count
+                or (next_page and len(records) == expected_count)
+            ):
+                raise ValueError("Unexpected SatNOGS catalog record count")
+            page_url = urljoin(page_url, next_page) if next_page else None
+
+        if expected_count is not None and len(records) != expected_count:
+            raise ValueError("Incomplete SatNOGS catalog record count")
+        return json.dumps(records)
 
     @staticmethod
     def _has_norad_record(records, field):
@@ -181,6 +246,7 @@ class RadioCatalog:
             "SatNOGS",
             parse=self._parse_satnogs_catalog,
             snapshot_keys=self._satnogs_snapshot_keys,
+            download=self._download_satnogs_catalog,
         )
 
     @classmethod

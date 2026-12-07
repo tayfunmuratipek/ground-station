@@ -336,6 +336,62 @@ transmitters:
                 self.assertEqual([record["norad_cat_id"] for record in records], [123, 456])
                 self.assertEqual(cache.read_text(encoding="utf-8"), previous)
 
+    def _satnogs_response(self, text, next_url=None):
+        links = {"next": {"url": next_url}} if next_url else {}
+        return Mock(status_code=200, headers={}, links=links, text=text)
+
+    def test_satnogs_loads_all_link_pages_before_publishing(self):
+        cache = self.catalog.satnogs_cache_path
+        first = self._satnogs_response('[{"norad_cat_id": 123}]', "?page=2")
+
+        def fetch(url, **kwargs):
+            if url == self.catalog.SATNOGS_API_URL:
+                return first
+            self.assertFalse(cache.exists())
+            return self._satnogs_response('[{"norad_cat_id": 456}]')
+
+        self.session.get.side_effect = fetch
+        records = self.catalog._load_satnogs_records()
+        self.assertEqual([row["norad_cat_id"] for row in records], [123, 456])
+        self.assertEqual(self.catalog._parse_satnogs_catalog(cache.read_text()), records)
+        self.assertEqual(
+            self.session.get.call_args.args[0],
+            self.catalog.SATNOGS_API_URL + "?page=2",
+        )
+
+    def test_satnogs_loads_counted_json_pages(self):
+        self.session.get.side_effect = [
+            self._satnogs_response(
+                '{"count":2,"next":"?page=2","results":[{"norad_cat_id":123}]}'
+            ),
+            self._satnogs_response(
+                '{"count":2,"next":null,"results":[{"norad_cat_id":456}]}'
+            ),
+        ]
+        records = self.catalog._load_satnogs_records()
+        self.assertEqual([row["norad_cat_id"] for row in records], [123, 456])
+
+    def test_satnogs_missing_page_keeps_existing_cache(self):
+        cache = self.catalog.satnogs_cache_path
+        previous = '[{"norad_cat_id": 123}, {"norad_cat_id": 456}]'
+        cache.write_text(previous, encoding="utf-8")
+        self.session.get.side_effect = [
+            self._satnogs_response('[{"norad_cat_id": 123}]', "?page=2"),
+            OSError("second request failed"),
+        ]
+        with patch.object(self.catalog, "_cache_is_fresh", return_value=False):
+            self.assertEqual(len(self.catalog._load_satnogs_records()), 2)
+        self.assertEqual(cache.read_text(encoding="utf-8"), previous)
+        self.assertEqual(self.session.get.call_count, 2)
+
+    def test_satnogs_count_mismatch_does_not_create_cache(self):
+        self.session.get.return_value = self._satnogs_response(
+            '{"count":2,"next":null,"results":[{"norad_cat_id":123}]}'
+        )
+        with self.assertRaisesRegex(ValueError, "Incomplete SatNOGS catalog record count"):
+            self.catalog._load_satnogs_records()
+        self.assertFalse(self.catalog.satnogs_cache_path.exists())
+
     def test_partial_download_without_cache_is_rejected(self):
         self.session.get.return_value = Mock(
             status_code=206,
