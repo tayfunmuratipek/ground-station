@@ -602,7 +602,10 @@ class SatelliteTracker:
         minimum_elevation=10,
         sample_minutes=5,
     ):
-        """Find passes after a coarse visibility screening."""
+        """Find passes for every radio candidate using Skyfield's event search.
+
+        sample_minutes is retained for compatibility with existing callers.
+        """
 
         if not self.satellites:
             raise RuntimeError("No satellites loaded. Run update() first.")
@@ -614,16 +617,7 @@ class SatelliteTracker:
         start_time = self.timescale.from_datetime(event_search_start)
         end_time = self.timescale.from_datetime(end_datetime)
 
-        sample_count = max(
-            2,
-            int(hours * 60 / sample_minutes) + 1,
-        )
-
-        sample_datetimes = [
-            start_datetime + timedelta(minutes=index * sample_minutes)
-            for index in range(sample_count)
-        ]
-        sample_times = self.timescale.from_datetimes(sample_datetimes)
+        reference_time = self.timescale.from_datetime(start_datetime)
 
         passes = []
         candidate_ids = self.pass_candidate_ids
@@ -648,23 +642,6 @@ class SatelliteTracker:
                 satellite.name,
             )
             try:
-                # Fast vectorized screening before the expensive event search.
-                topocentric = (
-                    satellite - self.observer
-                ).at(sample_times)
-
-                sampled_altitudes = topocentric.altaz()[0].degrees
-                screening_elapsed = time.perf_counter() - candidate_started
-
-                logger.info(
-                    "Pass candidate screening completed: NORAD=%s elapsed=%.3fs max_elevation=%.2f",
-                    norad_id,
-                    screening_elapsed,
-                    max(sampled_altitudes),
-                )
-                if max(sampled_altitudes) < minimum_elevation - 5:
-                    continue
-
                 times, events = satellite.find_events(
                     self.observer,
                     start_time,
@@ -685,7 +662,12 @@ class SatelliteTracker:
                 # If the satellite is already above the elevation
                 # threshold when the search starts, its rise event
                 # occurred before this search window.
-                if sampled_altitudes[0] >= minimum_elevation:
+                if (
+                    len(events)
+                    and events[0] != 0
+                    and (satellite - self.observer).at(reference_time).altaz()[0].degrees
+                    >= minimum_elevation
+                ):
                     current_pass = {
                         "satellite": satellite.name,
                         "norad_id": norad_id,
@@ -745,7 +727,7 @@ class SatelliteTracker:
 
             if index % 50 == 0:
                 logger.info(
-                    "Pass screening progress: %d/%d",
+                    "Pass search progress: %d/%d",
                     index,
                     len(candidate_ids),
                 )
