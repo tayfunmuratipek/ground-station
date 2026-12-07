@@ -206,6 +206,30 @@ class TestSatelliteTrackerOrbitalCache(unittest.TestCase):
         self.assertEqual(statistics["loaded"], 1)
         self.assertEqual(self.cache_path.read_text(), previous)
 
+    def test_equivalent_orbital_rows_across_pages_count_as_raw_rows(self):
+        record = self.orbit()
+        duplicate = {**record, "updated_on": "different", "source_uri": "alternate"}
+        self.tracker.session.get.side_effect = [
+            self.mock_response({"count": 2, "next": "?page=2", "results": [record]}),
+            self.mock_response({"count": 2, "next": None, "results": [duplicate]}),
+        ]
+        satellites, _ = self.tracker._load_satnogs_orbital({25544})
+        self.assertEqual(set(satellites), {25544})
+        self.assertEqual(json.loads(self.cache_path.read_text()), [record])
+
+    def test_conflicting_orbital_duplicate_preserves_previous_cache(self):
+        previous = json.dumps([self.orbit(days=2)])
+        self.cache_path.write_text(previous)
+        self.make_cache_stale()
+        record = self.orbit()
+        conflicting = {**record, "mean_motion": "15.6"}
+        self.tracker.session.get.return_value = self.mock_response([record, conflicting])
+        with self.assertLogs("app.satellite_tracker", level="ERROR") as logs:
+            satellites, _ = self.tracker._load_satnogs_orbital({25544})
+        self.assertEqual(set(satellites), {25544})
+        self.assertIn("Conflicting SatNOGS records", "\n".join(logs.output))
+        self.assertEqual(self.cache_path.read_text(), previous)
+
     def test_partial_orbital_snapshot_preserves_missing_and_newer_elements(self):
         retained = self.orbit()
         missing = self.orbit(25545)

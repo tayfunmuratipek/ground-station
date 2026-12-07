@@ -1,14 +1,18 @@
 """Read a complete traversal of a SatNOGS JSON endpoint."""
 
 import json
+import logging
 from urllib.parse import urljoin, urlsplit
 
 
-def download_snapshot(session, url, key, *, timeout):
+logger = logging.getLogger(__name__)
+
+
+def download_snapshot(session, url, key, *, timeout, equivalent=None):
     endpoint = urlsplit(url)
     visited = set()
-    records = []
-    keys = set()
+    records = {}
+    received_count = 0
     expected_count = None
     page_url = url
 
@@ -55,16 +59,24 @@ def download_snapshot(session, url, key, *, timeout):
 
         for record in page:
             identity = key(record)
-            if identity in keys:
-                raise ValueError("Duplicate record in SatNOGS pagination")
-            keys.add(identity)
-        records.extend(page)
+            if identity in records:
+                if equivalent is None:
+                    raise ValueError("Duplicate record in SatNOGS pagination")
+                if not equivalent(records[identity], record):
+                    raise ValueError(f"Conflicting SatNOGS records for {identity}")
+                continue
+            records[identity] = record
+        # Server counts describe raw response rows, including equivalent copies.
+        received_count += len(page)
         if expected_count is not None and (
-            len(records) > expected_count or (next_page and len(records) == expected_count)
+            received_count > expected_count or (next_page and received_count == expected_count)
         ):
             raise ValueError("Unexpected SatNOGS record count")
         page_url = urljoin(page_url, next_page) if next_page else None
 
-    if expected_count is not None and len(records) != expected_count:
+    if expected_count is not None and received_count != expected_count:
         raise ValueError("Incomplete SatNOGS catalog record count")
-    return records, expected_count is not None
+    duplicates = received_count - len(records)
+    if duplicates:
+        logger.info("Coalesced %d equivalent SatNOGS rows from %s", duplicates, endpoint.path)
+    return list(records.values()), expected_count is not None

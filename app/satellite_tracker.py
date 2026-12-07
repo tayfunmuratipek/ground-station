@@ -270,6 +270,15 @@ class SatelliteTracker:
         omm["EPOCH"] = epoch.strftime("%Y-%m-%dT%H:%M:%S.%f")
         return norad_id, epoch, omm
 
+    def _same_satnogs_orbital_elements(self, first, second):
+        metadata = {"SAT_ID", "SOURCE_NAME", "SOURCE_URI", "UPDATED_ON"}
+        _, _, first_omm = self._satnogs_omm(first)
+        _, _, second_omm = self._satnogs_omm(second)
+        return (
+            {key: value for key, value in first_omm.items() if key not in metadata}
+            == {key: value for key, value in second_omm.items() if key not in metadata}
+        )
+
     def _validate_satnogs_orbit(self, record):
         norad_id, epoch, omm = self._satnogs_omm(record)
         numeric_fields = (
@@ -316,6 +325,7 @@ class SatelliteTracker:
 
                 incoming, _ = download_snapshot(
                     self.session, "https://db.satnogs.org/api/orbital/", identity, timeout=60,
+                    equivalent=self._same_satnogs_orbital_elements,
                 )
                 latest = {}
                 for row in previous:
