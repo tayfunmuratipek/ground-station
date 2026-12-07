@@ -1,10 +1,16 @@
+import logging
 from datetime import datetime, timezone
 
 from app.database import (
     get_active_capture_task_keys,
     get_listening_tasks_in_window,
 )
+from app.decoder_context import build_decoder_contexts
 from app.rf_window_selector import RFWindowSelector
+from app.signal_identity import build_signal_key
+
+
+logger = logging.getLogger(__name__)
 
 
 class RuntimePlanner:
@@ -16,18 +22,46 @@ class RuntimePlanner:
         frequency_tracker=None,
         guard_hz=0,
         estimate_doppler_bounds=False,
+        decoder_registry=None,
     ):
         self.bandwidth_hz = int(bandwidth_hz)
         self.lookahead_seconds = int(lookahead_seconds)
         self.task_limit = int(task_limit)
         self.frequency_tracker = frequency_tracker
         self.estimate_doppler_bounds = estimate_doppler_bounds
+        self.decoder_registry = decoder_registry
 
         self.selector = RFWindowSelector(
             bandwidth_hz=self.bandwidth_hz,
             lookahead_seconds=self.lookahead_seconds,
             guard_hz=guard_hz,
         )
+
+    def _has_compatible_decoder(self, task):
+        transmitters = [{
+            "norad_id": task["norad_id"],
+            "satellite_name": task["satellite_name"],
+            **transmitter,
+        } for transmitter in task.get("transmitters", [])]
+
+        for context in build_decoder_contexts({"transmitters": transmitters}):
+            try:
+                build_signal_key(
+                    context, data_formats=context["data_formats"],
+                    symbol_rate=context["symbol_rate"],
+                )
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if self.decoder_registry.find_compatible(
+                protocols=[context["protocol"]],
+                modulations=[context["modulation"]],
+                data_formats=context["data_formats"],
+                symbol_rate=context["symbol_rate"],
+                norad_id=context["norad_id"],
+                available_only=True,
+            ):
+                return True
+        return False
 
     def build_plan(self, now=None):
         if now is None:
@@ -66,10 +100,33 @@ class RuntimePlanner:
         if self.estimate_doppler_bounds and self.frequency_tracker is not None:
             tasks = self.frequency_tracker.estimate_task_rf_bounds(tasks, at_time=now)
 
-        selection = self.selector.select(
-            tasks,
-            now=now,
-        )
+        selection = None
+        compatible_count = None
+        policy = "rf_score"
+        if self.decoder_registry is not None:
+            compatible = [task for task in tasks if self._has_compatible_decoder(task)]
+            compatible_count = len(compatible)
+            if compatible:
+                selection = self.selector.select(compatible, now=now)
+            policy = "decoder_preferred" if selection is not None else "rf_fallback"
+        if selection is None:
+            selection = self.selector.select(tasks, now=now)
+
+        decoder_summary = {}
+        if compatible_count is not None:
+            selected_count = selection["task_count"] if policy == "decoder_preferred" else 0
+            decoder_summary = {
+                "selection_policy": policy,
+                "decoder_compatible_candidate_count": compatible_count,
+                "decoder_compatible_selected_count": selected_count,
+            }
+            if selection is not None:
+                logger.info(
+                    "RF window strategy=%s compatible_candidates=%d compatible_selected=%d center_hz=%.0f",
+                    "compatible decoder" if policy == "decoder_preferred" else
+                    "no compatible candidates" if not compatible_count else "compatible candidates outside fit",
+                    compatible_count, selected_count, selection["center_frequency_hz"],
+                )
 
         if selection is None:
             return {
@@ -79,6 +136,7 @@ class RuntimePlanner:
                 "candidate_count": candidate_count,
                 "session": None,
                 "available_candidate_count": available_candidate_count,
+                **decoder_summary,
             }
 
         common_start = datetime.fromisoformat(
@@ -107,6 +165,7 @@ class RuntimePlanner:
                 "candidate_count": candidate_count,
                 "session": None,
                 "available_candidate_count": available_candidate_count,
+                **decoder_summary,
             }
 
         selected_tasks = selection["tasks"]
@@ -177,4 +236,5 @@ class RuntimePlanner:
                 ],
             },
             "available_candidate_count": available_candidate_count,
+            **decoder_summary,
         }

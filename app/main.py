@@ -176,14 +176,6 @@ def start_ground_station():
         ),
     )
 
-    frequency_tracker = FrequencyTracker(tracker)
-    planner = RuntimePlanner(
-        bandwidth_hz=source_factory.keywords["sample_rate_hz"] if source_factory else 2_000_000,
-        frequency_tracker=frequency_tracker,
-        guard_hz=config["sdr"].get("rf_guard_hz", 0),
-        estimate_doppler_bounds=True,
-    )
-
     iq_storage = IQStorage(
         base_dir=config["storage"]["raw_dir"],
         max_storage_bytes=limits.get("raw_max_bytes", 70 * 1024**3),
@@ -203,6 +195,15 @@ def start_ground_station():
         scratch_max_bytes=limits.get("scratch_max_bytes", 2 * 1024**3),
         scratch_min_free_bytes=limits.get("scratch_min_free_bytes", 512 * 1024**2),
         scratch_volume=scratch_volume,
+    )
+
+    frequency_tracker = FrequencyTracker(tracker)
+    planner = RuntimePlanner(
+        bandwidth_hz=source_factory.keywords["sample_rate_hz"] if source_factory else 2_000_000,
+        frequency_tracker=frequency_tracker,
+        guard_hz=config["sdr"].get("rf_guard_hz", 0),
+        estimate_doppler_bounds=True,
+        decoder_registry=decoder_registry if source_factory is not None else None,
     )
 
     decoder_pipeline = DecoderPipeline(

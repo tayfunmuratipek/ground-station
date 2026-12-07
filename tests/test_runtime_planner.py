@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 from unittest.mock import Mock, patch
+from app.decoder_registry import DecoderDefinition, DecoderRegistry
 from app.frequency_tracker import FrequencyTracker
 from app.runtime_planner import RuntimePlanner
 
@@ -41,6 +42,47 @@ class TestRuntimePlanner(unittest.TestCase):
             "max_elevation_deg": 45,
             "modes": ["GMSK"],
         }
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_prefers_decoder_window_over_stronger_unsupported_window(self, get_tasks):
+        unsupported = [
+            self.make_task(norad_id, frequency, 0, 300)
+            for norad_id, frequency in enumerate((121_100_000, 121_275_000, 121_750_000), 10001)
+        ]
+        for task in unsupported:
+            task["transmitters"] = [{
+                "frequency_type": "exact",
+                "low_hz": task["low_hz"],
+                "high_hz": task["high_hz"],
+                "mode": "FM",
+            }]
+
+        compatible = self.make_task(25544, 145_825_000, 0, 300)
+        compatible["transmitters"] = [{
+            "frequency_type": "exact", "low_hz": 145_825_000, "high_hz": 145_825_000,
+            "modulation": "AFSK", "framing": "AX.25",
+        }]
+        get_tasks.return_value = [*unsupported, compatible]
+        registry = DecoderRegistry()
+        registry.register(DecoderDefinition(
+            name="test-profile", description="ISS fixture", decoder=Mock(),
+            available=True, fallback=True, supported_norad_ids={25544},
+        ))
+
+        old_plan = RuntimePlanner().build_plan(now=self.now)
+        new_plan = RuntimePlanner(decoder_registry=registry).build_plan(now=self.now)
+
+        self.assertEqual(old_plan["session"]["task_count"], 3)
+        self.assertEqual(new_plan["selection_policy"], "decoder_preferred")
+        self.assertEqual(new_plan["decoder_compatible_candidate_count"], 1)
+        self.assertEqual(new_plan["decoder_compatible_selected_count"], 1)
+        self.assertEqual([task["norad_id"] for task in new_plan["session"]["tasks"]], [25544])
+
+        # An empty registry retains normal RF selection and explains the fallback.
+        fallback = RuntimePlanner(decoder_registry=DecoderRegistry()).build_plan(now=self.now)
+        self.assertEqual(fallback["selection_policy"], "rf_fallback")
+        self.assertEqual(fallback["decoder_compatible_selected_count"], 0)
+        self.assertEqual(fallback["session"], old_plan["session"])
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_builds_session_for_sequential_tasks(self, mock_get_tasks):
