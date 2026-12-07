@@ -140,7 +140,7 @@ class SatellitePassReconciliationTests(unittest.TestCase):
             "satellite": "TEST SATELLITE",
             "rise": new_rise,
             "set": new_set,
-            "max_elevation_deg": 45.0,
+            "max_elevation_deg": 35.0,
             "sources": ["test", "updated"],
         }
 
@@ -165,7 +165,8 @@ class SatellitePassReconciliationTests(unittest.TestCase):
 
         self.assertEqual(pass_row["rise_at"], new_rise)
         self.assertEqual(pass_row["set_at"], new_set)
-        self.assertEqual(pass_row["max_elevation_deg"], 45.0)
+        self.assertEqual(pass_row["max_elevation_deg"], 35.0)
+        self.assertEqual(task_row["max_elevation_deg"], 35.0)
 
         self.assertEqual(task_row["rise_at"], new_rise)
         self.assertEqual(task_row["set_at"], new_set)

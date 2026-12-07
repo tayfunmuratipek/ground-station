@@ -675,67 +675,63 @@ class SatelliteTracker:
                     len(events),
                 )
 
-                current_pass = {}
+                if stop_event is not None and stop_event.is_set():
+                    return []
 
-                # If the satellite is already above the elevation
-                # threshold when the search starts, its rise event
-                # occurred before this search window.
-                if (
-                    len(events)
-                    and events[0] != 0
-                    and (satellite - self.observer).at(reference_time).altaz()[0].degrees
-                    >= minimum_elevation
-                ):
-                    current_pass = {
-                        "satellite": satellite.name,
-                        "norad_id": norad_id,
-                        "rise": start_datetime.isoformat(),
-                        "sources": sorted(
-                            self.source_membership.get(
-                                norad_id,
-                                set(),
-                            )
-                        ),
-                    }
+                relative = satellite - self.observer
+                sources = sorted(self.source_membership.get(norad_id, set()))
+                current_pass = None
 
-                for event_time, event in zip(times, events):
-                    event_datetime = event_time.utc_datetime()
-
-                    if event == 0:
+                if not len(events) or events[0] != 0:
+                    elevation = relative.at(reference_time).altaz()[0].degrees
+                    if elevation >= minimum_elevation:
                         current_pass = {
                             "satellite": satellite.name,
                             "norad_id": norad_id,
-                            "rise": event_datetime.isoformat(),
-                            "sources": sorted(
-                                self.source_membership.get(
-                                    norad_id,
-                                    set(),
-                                )
-                            ),
+                            "rise": start_datetime.isoformat(),
+                            "sources": sources,
+                            "max_elevation_deg": round(elevation, 2),
                         }
 
-                    elif event == 1 and current_pass:
-                        topocentric = (
-                            satellite - self.observer
-                        ).at(event_time)
+                def consume_events(event_times, event_codes, *, closing_only=False):
+                    nonlocal current_pass
+                    for event_time, event in zip(event_times, event_codes):
+                        event_datetime = event_time.utc_datetime()
+                        if event == 0:
+                            if closing_only:
+                                break
+                            current_pass = {
+                                "satellite": satellite.name,
+                                "norad_id": norad_id,
+                                "rise": event_datetime.isoformat(),
+                                "sources": sources,
+                                "max_elevation_deg": round(minimum_elevation, 2),
+                            }
+                        elif event == 1 and current_pass is not None:
+                            elevation = relative.at(event_time).altaz()[0].degrees
+                            current_pass["max_elevation_deg"] = max(
+                                current_pass["max_elevation_deg"], round(elevation, 2),
+                            )
+                        elif event == 2 and current_pass is not None:
+                            if event_datetime > start_datetime:
+                                current_pass["set"] = event_datetime.isoformat()
+                                passes.append(current_pass)
+                            current_pass = None
+                            if closing_only:
+                                break
 
-                        altitude = topocentric.altaz()[0]
-
-                        current_pass["max_elevation_deg"] = round(
-                            altitude.degrees,
-                            2,
-                        )
-
-                    elif event == 2 and current_pass:
-                        current_pass["set"] = event_datetime.isoformat()
-
-                        if (
-                            event_datetime >= start_datetime
-                            and "max_elevation_deg" in current_pass
-                        ):
-                            passes.append(current_pass)
-
-                        current_pass = {}
+                consume_events(times, events)
+                if current_pass is not None:
+                    # Only extend a window with an open pass. Use the actual
+                    # setting event so capture never relies on a made-up set time.
+                    continuation_end = self.timescale.from_datetime(end_datetime + timedelta(hours=3))
+                    more_times, more_events = satellite.find_events(
+                        self.observer, end_time, continuation_end,
+                        altitude_degrees=minimum_elevation,
+                    )
+                    consume_events(more_times, more_events, closing_only=True)
+                    if current_pass is not None:
+                        logger.debug("No setting event found for open pass NORAD=%s", norad_id)
 
             except Exception:
                 logger.exception(

@@ -1177,11 +1177,6 @@ def save_satellite_passes(passes):
                     set(existing_sources) | set(sources)
                 )
 
-                merged_max_elevation = max(
-                    max_elevation,
-                    float(best_match["max_elevation_deg"]),
-                )
-
                 connection.execute("""
                     UPDATE satellite_passes
                     SET
@@ -1195,7 +1190,7 @@ def save_satellite_passes(passes):
                     satellite_name,
                     rise_at,
                     set_at,
-                    merged_max_elevation,
+                    max_elevation,
                     json.dumps(merged_sources),
                     best_match["id"],
                 ))
@@ -1208,7 +1203,7 @@ def save_satellite_passes(passes):
                     new_rise_at=rise_at,
                     new_set_at=set_at,
                     satellite_name=satellite_name,
-                    max_elevation=merged_max_elevation,
+                    max_elevation=max_elevation,
                     session_reference_updates=session_reference_updates,
                 )
 

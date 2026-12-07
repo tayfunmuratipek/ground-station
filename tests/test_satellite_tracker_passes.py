@@ -69,6 +69,40 @@ class TestSatelliteTrackerPasses(unittest.TestCase):
         self.assertGreater(passes[0]["max_elevation_deg"], 85)
         save_passes.assert_called_once_with(passes)
 
+    def test_retains_highest_peak_and_closes_pass_beyond_search_window(self):
+        start = datetime(2026, 12, 7, 18, tzinfo=timezone.utc)
+        minutes = lambda value: FakeSkyfieldTime(start + timedelta(minutes=value))
+        tracker = SatelliteTracker.__new__(SatelliteTracker)
+        tracker.timescale = Mock()
+        tracker.timescale.from_datetime.side_effect = FakeSkyfieldTime
+        tracker.observer = object()
+        tracker.pass_candidate_ids = {12345}
+        tracker.source_membership = {12345: {"stations"}}
+        satellite = MagicMock()
+        satellite.name = "Two peaks"
+        tracker.satellites = {12345: satellite}
+        satellite.find_events.side_effect = [
+            ([minutes(55), minutes(57), minutes(59)], [0, 1, 1]),
+            ([minutes(65), minutes(75), minutes(80), minutes(85)], [2, 0, 1, 2]),
+        ]
+        satellite.__sub__.return_value.at.side_effect = [
+            Mock(altaz=Mock(return_value=[SimpleNamespace(degrees=elevation)]))
+            for elevation in [70, 30]
+        ]
+
+        with (
+            patch("app.satellite_tracker.datetime") as clock,
+            patch("app.satellite_tracker.save_satellite_passes") as save,
+        ):
+            clock.now.return_value = start
+            passes = tracker.find_passes(hours=1)
+
+        self.assertEqual(len(passes), 1)
+        self.assertEqual(passes[0]["max_elevation_deg"], 70)
+        self.assertEqual(passes[0]["set"], minutes(65).value.isoformat())
+        self.assertEqual(satellite.find_events.call_args_list[1].args[1].value, minutes(60).value)
+        save.assert_called_once_with(passes)
+
     def test_shutdown_during_last_candidate_skips_pass_publication(self):
         stop_event = threading.Event()
         tracker = SatelliteTracker.__new__(SatelliteTracker)
