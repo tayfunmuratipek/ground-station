@@ -65,13 +65,41 @@ class TestCelesTrakCatalogDownload(unittest.TestCase):
         self.assertEqual(self.download(previous, status_code=206), "stale")
         self.assertEqual(self.cache.read_text(encoding="utf-8"), previous)
 
-    def test_complete_replacement_can_remove_records(self):
+    def test_repeated_valid_snapshot_confirms_catalog_removal(self):
         complete = f"{self.header}\n{self.row}\n"
         previous = complete + self.row.replace(",25544,", ",25545,") + "\n"
         self.cache.write_text(previous, encoding="utf-8")
 
+        self.assertEqual(self.download(complete), "stale")
+        self.assertEqual(self.cache.read_text(encoding="utf-8"), previous)
+
+        # Confirmation survives a tracker restart and changes in orbital values.
+        restarted = SatelliteTracker.__new__(SatelliteTracker)
+        restarted.cache_dir = self.tracker.cache_dir
+        restarted.session = self.tracker.session
+        self.tracker = restarted
+        refreshed = complete.replace(",15.5,", ",15.6,")
+        self.assertEqual(self.download(refreshed), "downloaded")
+        self.assertEqual(self.cache.read_text(encoding="utf-8"), refreshed)
+
+    def test_complete_response_clears_an_unconfirmed_removal(self):
+        partial = f"{self.header}\n{self.row}\n"
+        complete = partial + self.row.replace(",25544,", ",25545,") + "\n"
+        self.cache.write_text(complete, encoding="utf-8")
+
+        self.assertEqual(self.download(partial), "stale")
         self.assertEqual(self.download(complete), "downloaded")
+        self.assertEqual(self.download(partial), "stale")
         self.assertEqual(self.cache.read_text(encoding="utf-8"), complete)
+
+    def test_equal_record_count_does_not_hide_unconfirmed_removal(self):
+        first = f"{self.header}\n{self.row}\n"
+        previous = first + self.row.replace(",25544,", ",25545,") + "\n"
+        self.cache.write_text(previous, encoding="utf-8")
+        replacement = first + self.row.replace(",25544,", ",25546,") + "\n"
+
+        self.assertEqual(self.download(replacement), "stale")
+        self.assertEqual(self.cache.read_text(encoding="utf-8"), previous)
 
 
 class TestSatelliteTrackerOrbitalCache(unittest.TestCase):

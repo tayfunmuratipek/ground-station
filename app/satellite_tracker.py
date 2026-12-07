@@ -121,12 +121,14 @@ class SatelliteTracker:
         if not required_fields.issubset(headers) or len(headers) != len(set(headers)):
             raise ValueError("Invalid CelesTrak OMM CSV header")
 
+        norad_ids = set()
         record_count = 0
         for row in reader:
             try:
                 if None in row or None in row.values():
                     raise ValueError("CSV row width differs from header")
-                if int(row["NORAD_CAT_ID"]) <= 0:
+                norad_id = int(row["NORAD_CAT_ID"])
+                if norad_id <= 0:
                     raise ValueError("Invalid NORAD ID")
                 self._parse_omm_epoch(row["EPOCH"])
                 for field in integer_fields:
@@ -137,11 +139,42 @@ class SatelliteTracker:
                     raise ValueError("Invalid mean motion or eccentricity")
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"Invalid CelesTrak OMM record at line {reader.line_num}") from exc
+            norad_ids.add(norad_id)
             record_count += 1
 
         if not record_count:
             raise ValueError("CelesTrak OMM CSV contains no records")
-        return record_count
+        return record_count, norad_ids
+
+    def _catalog_removals_confirmed(self, cache_path, incoming_ids, pending_path):
+        try:
+            previous_content = cache_path.read_text(encoding="utf-8-sig")
+            _, previous_ids = self._validate_omm_csv(previous_content)
+        except (FileNotFoundError, UnicodeError, ValueError, csv.Error):
+            # A missing or malformed cache must not block a valid replacement.
+            return True
+
+        removed_ids = previous_ids - incoming_ids
+        if not removed_ids:
+            return True
+
+        # A structurally valid but partial HTTP 200 can omit whole rows.
+        # Require the same removals in a subsequent validated download.
+        candidate = json.dumps(sorted(removed_ids))
+        try:
+            if pending_path.read_text(encoding="utf-8") == candidate:
+                return True
+        except (FileNotFoundError, UnicodeError):
+            pass
+
+        temporary_path = pending_path.with_suffix(pending_path.suffix + ".tmp")
+        temporary_path.write_text(candidate, encoding="utf-8")
+        temporary_path.replace(pending_path)
+        logger.warning(
+            "Keeping %s until the removal of %d NORAD IDs is confirmed",
+            cache_path.name, len(removed_ids),
+        )
+        return False
 
     def _download_source(
         self,
@@ -177,10 +210,14 @@ class SatelliteTracker:
                 raise ValueError("Incomplete CelesTrak catalog response")
 
             content = response.text.lstrip("\ufeff")
-            record_count = self._validate_omm_csv(content)
+            record_count, incoming_ids = self._validate_omm_csv(content)
+            pending_path = cache_path.with_suffix(".removed.json")
+            if not self._catalog_removals_confirmed(cache_path, incoming_ids, pending_path):
+                return "stale"
 
             temporary_path = cache_path.with_suffix(".tmp")
             temporary_path.write_text(content, encoding="utf-8")
+            pending_path.unlink(missing_ok=True)
             temporary_path.replace(cache_path)
 
             logger.info(
