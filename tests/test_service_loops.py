@@ -7,6 +7,15 @@ from app import main
 
 class TestServiceLoops(unittest.TestCase):
 
+    def test_hardware_capture_requires_explicit_live_mode_and_executable(self):
+        with patch("app.main.shutil.which", return_value=None) as which:
+            self.assertIsNone(main.live_capture_source({"enabled": True}))
+            which.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "requires sdr.enabled"):
+                main.live_capture_source({"enabled": False, "capture_mode": "live"})
+            with self.assertRaisesRegex(RuntimeError, "RTL-SDR Blog V4L"):
+                main.live_capture_source({"enabled": True, "capture_mode": "live"})
+
     def test_capture_runs_while_pass_prediction_is_blocked(self):
         pass_started = threading.Event()
         release_pass = threading.Event()

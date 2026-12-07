@@ -1,9 +1,11 @@
 import json
 import logging
 import signal
+import shutil
 import threading
 import time
 
+from functools import partial
 from pathlib import Path
 from datetime import datetime, timezone
 from app.capture_segment_manager import CaptureSegmentManager
@@ -22,6 +24,7 @@ from app.capture_pipeline import CapturePipeline
 from app.retention import run_retention_report
 from app.iq_storage import IQStorage
 from app.storage_volume import StorageVolume
+from app.rtl_sdr_iq_source import RtlSdrIQSource
 from app.decoder_registry import DecoderRegistry
 from app.decoder_pipeline import DecoderPipeline
 from app.decode_retry_executor import DecodeRetryExecutor
@@ -39,12 +42,14 @@ WORKER_SHUTDOWN_GRACE_SECONDS = 5
 RETENTION_INTERVAL = 24 * 60 * 60
 
 running = True
+capture_stop = threading.Event()
 
 
 def handle_shutdown(signum, frame):
     global running
     logging.info("Shutdown signal received: %s", signum)
     running = False
+    capture_stop.set()
 
 
 def load_config():
@@ -98,13 +103,40 @@ def run_task(name, callback):
         return False
 
 
+def live_capture_source(sdr):
+    mode = sdr.get("capture_mode", "dry_run")
+    if mode == "dry_run":
+        return None
+    if mode != "live" or sdr.get("enabled") is not True:
+        raise ValueError("Live capture requires sdr.enabled=true and sdr.capture_mode=live")
+
+    executable = sdr.get("executable", "rtl_sdr")
+    if not shutil.which(executable):
+        raise RuntimeError(f"RTL-SDR Blog V4L capture program not found: {executable}")
+    sample_rate = int(sdr.get("sample_rate_hz", 2_000_000))
+    if not 0 < sample_rate < 2**32:
+        raise ValueError("Invalid live SDR sample rate")
+    gain = sdr.get("gain_db")
+    return partial(
+        RtlSdrIQSource,
+        executable=executable,
+        sample_rate_hz=sample_rate,
+        device_index=sdr.get("device_index", 0),
+        gain_db=None if gain == "auto" else gain,
+        ppm=sdr.get("ppm", 0),
+        stop_event=capture_stop,
+    )
+
+
 def start_ground_station():
     global running
 
+    capture_stop.clear()
     signal.signal(signal.SIGTERM, handle_shutdown)
     signal.signal(signal.SIGINT, handle_shutdown)
 
     config = load_config()
+    source_factory = live_capture_source(config["sdr"])
     setup_logging(config)
 
     station = config["station"]
@@ -135,14 +167,6 @@ def start_ground_station():
         "Interrupted decode job recovery completed: %s job(s) recovered",
         recovered_decode_jobs,
     )
-    if config["sdr"]["enabled"]:
-        logging.warning(
-            "SDR is enabled in configuration, but real capture "
-            "is not implemented."
-        )
-    else:
-        logging.info("SDR disabled - hardware not connected")
-
     tracker = SatelliteTracker(config_path=str(CONFIG_PATH))
     scheduler = ListeningScheduler(
         database_path=database_path,
@@ -154,6 +178,7 @@ def start_ground_station():
 
     frequency_tracker = FrequencyTracker(tracker)
     planner = RuntimePlanner(
+        bandwidth_hz=source_factory.keywords["sample_rate_hz"] if source_factory else 2_000_000,
         frequency_tracker=frequency_tracker,
         guard_hz=config["sdr"].get("rf_guard_hz", 0),
         estimate_doppler_bounds=True,
@@ -189,6 +214,7 @@ def start_ground_station():
         segment_manager=segment_manager,
         iq_storage=iq_storage,
         decoder_pipeline=decoder_pipeline,
+        source_factory=source_factory,
     )
 
     decode_retry_executor = DecodeRetryExecutor(
@@ -213,14 +239,14 @@ def start_ground_station():
 
     executor = CaptureExecutor(
         planner=planner,
-        dry_run=True,
+        dry_run=source_factory is None,
         segment_manager=segment_manager,
         iq_storage=iq_storage,
         pipeline=capture_pipeline,
     )
 
     logging.info("Ground Station components initialized")
-    logging.info("Operating mode: DRY RUN")
+    logging.info("Operating mode: %s", "DRY RUN" if source_factory is None else "LIVE RTL-SDR Blog V4L")
 
     run_service_loops(tracker, scheduler, executor, decode_retry_worker)
     logging.info("Ground Station stopped cleanly")
@@ -290,6 +316,9 @@ def run_service_loops(tracker, scheduler, executor, decode_retry_worker):
         decode_retry_worker.start()
         maintenance_thread.start()
         next_capture = time.monotonic()
+        next_timing_report = next_capture + 60
+        checks = failures = 0
+        max_delay = max_runtime = 0.0
 
         while running:
             now = time.monotonic()
@@ -298,6 +327,8 @@ def run_service_loops(tracker, scheduler, executor, decode_retry_worker):
                 continue
 
             delay_seconds = now - next_capture
+            max_delay = max(max_delay, delay_seconds)
+            checks += 1
             logging.debug("Capture check schedule delay: %.3fs", delay_seconds)
             next_capture = now + CAPTURE_INTERVAL
             try:
@@ -309,7 +340,19 @@ def run_service_loops(tracker, scheduler, executor, decode_retry_worker):
                         result.get("session_key"),
                     )
             except Exception:
+                failures += 1
                 logging.exception("Capture executor check failed")
+
+            completed = time.monotonic()
+            max_runtime = max(max_runtime, completed - now)
+            if completed >= next_timing_report:
+                logging.info(
+                    "Capture timing checks=%d failures=%d max_delay_ms=%.1f max_runtime_ms=%.1f",
+                    checks, failures, max_delay * 1000, max_runtime * 1000,
+                )
+                next_timing_report = completed + 60
+                checks = failures = 0
+                max_delay = max_runtime = 0.0
 
     finally:
         maintenance_stop.set()

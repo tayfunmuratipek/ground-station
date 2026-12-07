@@ -417,8 +417,9 @@ The current runtime loop periodically performs:
 -   Capture-executor checks.
 -   Retention reporting and cleanup of eligible database records.
 
-The capture executor is instantiated with `dry_run=True` by the main
-application.
+The receiver defaults to dry-run. Live RTL-SDR Blog V4L capture requires
+`sdr.enabled` set to `true`, `sdr.capture_mode` set to `live`, and the
+configured `rtl_sdr` executable available to the service account.
 
 ## Testing
 
@@ -479,14 +480,13 @@ directories. A database backup alone does not include raw IQ files.
 
 ## Operational notes and limitations
 
-1.  **No live SDR capture yet.** The real SDR adapter is not
-    implemented. `CaptureExecutor` rejects `dry_run=False`.
-2.  **Runtime dry-run behavior.** The main application uses
-    `dry_run=True`; it plans and tracks capture lifecycle state without
-    receiving live RF samples.
-3.  **Simulated IQ only.** `CapturePipeline` defaults to
-    `SimulatedIQSource`. This supports pipeline development and tests,
-    not live reception.
+1.  **Live SDR capture requires explicit activation.** The RTL-SDR Blog
+    V4L path is exercised with a test executable. Physical acceptance is pending.
+2.  **Runtime dry-run behavior.** The default service plans and tracks
+    capture lifecycle state without receiving live RF samples.
+3.  **Capture source.** `CapturePipeline` defaults to simulated IQ for
+    direct calls. The live service injects the RTL-SDR adapter and queues
+    decode work for the decoder worker.
 4.  **Planning bandwidth.** The 2 MHz RF-window bandwidth is a planning
     assumption and has not been verified against physical hardware.
 5.  **Decoder prerequisites.** The `gr-satellites` executable and
@@ -868,7 +868,9 @@ Uygulamanın periyodik çalışma döngüsü şunları gerçekleştirir:
 -   Saklama politikası raporlaması ve uygun veritabanı kayıtlarını
     temizleme.
 
-Ana uygulama `CaptureExecutor` bileşenini `dry_run=True` ile başlatır.
+Varsayılan servis modu dry-run'dır. RTL-SDR Blog V4L ile canlı alım için
+`sdr.enabled` değeri `true`, `sdr.capture_mode` değeri `live` olmalı ve
+`rtl_sdr` yürütülebilir dosyası servis hesabından kullanılabilmelidir.
 
 ## Testler
 
@@ -929,15 +931,13 @@ Yalnızca veritabanının yedeğini almak ham IQ dosyalarını kapsamaz.
 
 ## Operasyonel notlar ve kısıtlamalar
 
-1.  **Gerçek SDR yakalaması henüz yoktur.** Gerçek SDR adaptörü
-    uygulanmamıştır. `CaptureExecutor`, `dry_run=False` değerini
-    reddeder.
-2.  **Çalışma zamanı dry-run modundadır.** Ana uygulama `dry_run=True`
-    kullanır; canlı RF örnekleri almadan yakalama yaşam döngüsü
-    durumlarını planlar ve takip eder.
-3.  **IQ kaynağı simülasyondur.** `CapturePipeline` varsayılan olarak
-    `SimulatedIQSource` kullanır. Bu geliştirme ve test içindir; canlı
-    uydu alımı değildir.
+1.  **Canlı SDR alımı açıkça etkinleştirilir.** RTL-SDR Blog V4L yolu test
+    yürütülebiliriyle sınanmıştır. Fiziksel cihaz kabulü beklemektedir.
+2.  **Varsayılan çalışma modu dry-run'dır.** Servis canlı RF örneği
+    almadan yakalama oturumlarını planlar ve izler.
+3.  **IQ kaynağı.** Doğrudan `CapturePipeline` çağrıları varsayılan olarak
+    simülasyon kullanır. Canlı servis RTL-SDR adaptörünü kullanır ve decode
+    işlerini decoder kuyruğuna ekler.
 4.  **Planlama bant genişliği.** 2 MHz RF pencere bant genişliği
     varsayımı fiziksel donanımda doğrulanmamıştır.
 5.  **Decoder ön koşulları.** Gerçek decoder çalıştırmak için

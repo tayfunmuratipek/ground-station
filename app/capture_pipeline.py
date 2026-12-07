@@ -17,8 +17,7 @@ class CapturePipeline:
     """
     Runs a hardware-independent IQ capture pipeline.
 
-    This implementation uses SimulatedIQSource only.
-    It does not communicate with SDR hardware.
+    It defaults to simulated IQ unless the caller supplies a source factory.
     """
 
     def __init__(
@@ -260,6 +259,8 @@ class CapturePipeline:
         segment,
         source_options=None,
         capture_now=None,
+        *,
+        defer_decode=False,
     ):
         segment_id = segment["id"]
         segment_metadata = dict(segment.get("metadata") or {})
@@ -421,19 +422,22 @@ class CapturePipeline:
 
             decode_results = []
 
-            try:
-                decode_results = self._decode_recording(
-                    recording=verified,
-                    metadata=metadata,
-                    session_key=session_key,
-                    segment_id=segment_id,
-                )
-            except Exception as decode_exc:
-                decode_results = [{
-                    "status": "failed",
-                    "error": str(decode_exc),
-                    "messages_saved": 0,
-                }]
+            # The completed segment is already marked pending, so the worker
+            # can enqueue its decode jobs without re-reading IQ on the capture thread.
+            if not defer_decode:
+                try:
+                    decode_results = self._decode_recording(
+                        recording=verified,
+                        metadata=metadata,
+                        session_key=session_key,
+                        segment_id=segment_id,
+                    )
+                except Exception as decode_exc:
+                    decode_results = [{
+                        "status": "failed",
+                        "error": str(decode_exc),
+                        "messages_saved": 0,
+                    }]
 
             return {
                 "status": "completed",
@@ -545,6 +549,8 @@ class CapturePipeline:
         session_key,
         now=None,
         source_options=None,
+        *,
+        defer_decode=False,
     ):
         """
         Process only planned segments whose scheduled time window
@@ -624,6 +630,7 @@ class CapturePipeline:
                     segment=segment,
                     source_options=source_options,
                     capture_now=now,
+                    defer_decode=defer_decode,
                 )
             )
 

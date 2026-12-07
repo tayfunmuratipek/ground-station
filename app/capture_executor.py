@@ -3,6 +3,7 @@ import json
 
 from datetime import datetime, timezone
 from app.capture_pipeline import CapturePipeline
+from app.simulated_iq_source import SimulatedIQSource
 from app.database import (
     create_capture_session,
     get_capture_session,
@@ -26,8 +27,7 @@ class CaptureExecutor:
     """
     Coordinates listening sessions.
 
-    Current implementation is dry-run only.
-    It persists capture sessions and their planned IQ segments.
+    Persists capture sessions and their planned IQ segments.
     """
 
     def __init__(
@@ -46,18 +46,17 @@ class CaptureExecutor:
         self.segment_manager = (
             segment_manager or CaptureSegmentManager()
         )
+        self.dry_run = bool(dry_run)
+        self.capture_mode = "dry_run" if self.dry_run else "live"
+        if not self.dry_run and (
+            pipeline is None or pipeline.source_factory is SimulatedIQSource
+        ):
+            raise ValueError("Live capture requires an explicit hardware source")
+
         self.pipeline = pipeline or CapturePipeline(
             segment_manager=self.segment_manager,
             iq_storage=iq_storage,
         )
-        self.dry_run = bool(dry_run)
-
-        if not self.dry_run:
-            raise RuntimeError(
-                "Real capture is unavailable: SDR hardware "
-                "adapter has not been implemented."
-            )
-
     @staticmethod
     def _parse_time(value):
         result = datetime.fromisoformat(value)
@@ -163,6 +162,9 @@ class CaptureExecutor:
             ),
         }
 
+        if session.get("capture_mode") == "live":
+            identity["capture_mode"] = "live"
+
         serialized = json.dumps(
             identity,
             sort_keys=True,
@@ -222,7 +224,7 @@ class CaptureExecutor:
                 "bandwidth_hz": segment["bandwidth_hz"],
                 "tasks": segment["tasks"],
                 "transmitters": segment["transmitters"],
-                "capture_mode": "dry_run",
+                "capture_mode": self.capture_mode,
             }
 
             created = self.segment_manager.create_next_segment(
@@ -276,7 +278,7 @@ class CaptureExecutor:
         expiration = expire_capture_sessions(now=now)
 
         result = {
-            "mode": "dry_run",
+            "mode": self.capture_mode,
             "checked_at": now.isoformat(),
             "sessions_expired": expiration["sessions_expired"],
             "segments_cancelled": expiration["segments_cancelled"],
@@ -296,7 +298,8 @@ class CaptureExecutor:
 
         active_sessions = get_active_capture_sessions(
             now=now,
-            limit=20,
+            limit=1,
+            capture_mode=self.capture_mode,
         )
 
         if active_sessions:
@@ -324,7 +327,8 @@ class CaptureExecutor:
         else:
             retryable_sessions = get_retryable_capture_sessions(
                 now=now,
-                limit=20,
+                limit=1,
+                capture_mode=self.capture_mode,
             )
 
             if retryable_sessions:
@@ -354,6 +358,8 @@ class CaptureExecutor:
             result["plan_status"] = plan["status"]
             result["candidate_count"] = plan["candidate_count"]
             session = plan.get("session")
+            if session is not None and not self.dry_run:
+                session = {**session, "capture_mode": self.capture_mode}
 
         if session is None:
             result["status"] = "idle"
@@ -540,6 +546,7 @@ class CaptureExecutor:
                 pipeline_result = self.pipeline.process_due_segments(
                     session_key=session_key,
                     now=now,
+                    defer_decode=True,
                 )
         except Exception as exc:
 

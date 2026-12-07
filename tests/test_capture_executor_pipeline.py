@@ -1,10 +1,11 @@
 
+import sys
 import tempfile
 import unittest
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from app import database
 from app.capture_executor import CaptureExecutor
@@ -12,6 +13,7 @@ from app.capture_pipeline import CapturePipeline
 from app.capture_segment_manager import CaptureSegmentManager
 from app.capture_segment_planner import CaptureSegmentPlanner
 from app.iq_storage import IQStorage
+from app.main import live_capture_source
 from app.simulated_iq_source import SimulatedIQSource
 
 
@@ -97,6 +99,73 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
             ):
                 database.initialize_database()
                 test_function(temp_dir)
+
+    def test_live_executor_reads_v4l_adapter_and_leaves_dry_run_sessions_alone(self):
+        def run_test(temp_dir):
+            baseline, manager, storage = self.make_executor(temp_dir)
+            session = self.make_session()
+            self.assertTrue(database.create_capture_session(session, "legacy-dry-run"))
+            self.assertTrue(database.update_capture_session_status("legacy-dry-run", "waiting"))
+
+            executable = Path(temp_dir) / "fake-rtl_sdr"
+            executable.write_text(
+                f"#!{sys.executable}\n"
+                "import sys\n"
+                "assert sys.argv[sys.argv.index('-d') + 1] == '1'\n"
+                "assert sys.argv[sys.argv.index('-f') + 1] == '145800000'\n"
+                "assert sys.argv[sys.argv.index('-s') + 1] == '1000'\n"
+                "count = int(sys.argv[sys.argv.index('-n') + 1])\n"
+                "assert count == 100\n"
+                "sys.stdout.buffer.write(bytes([0, 255]) * count)\n"
+            )
+            executable.chmod(0o700)
+            source_factory = live_capture_source({
+                "capture_mode": "live", "enabled": True,
+                "executable": str(executable), "device_index": 1, "sample_rate_hz": 1000,
+            })
+            planner_result = baseline.planner.build_plan()
+            planner_result["session"]["tasks"][0]["transmitters"] = [{
+                "frequency_type": "exact",
+                "low_hz": 145_800_000,
+                "high_hz": 145_800_000,
+                "modulation": "AFSK",
+                "framing": "AX.25",
+            }]
+            decoder = Mock()
+            executor = CaptureExecutor(
+                planner=Mock(build_plan=Mock(return_value=planner_result)), segment_manager=manager,
+                dry_run=False, pipeline=CapturePipeline(
+                    segment_manager=manager, iq_storage=storage,
+                    source_factory=source_factory, decoder_pipeline=decoder,
+                ),
+            )
+
+            at = datetime.fromisoformat("2026-12-03T10:00:59.900+00:00")
+            result = executor.execute_once(now=at)
+            self.assertEqual(result["mode"], "live")
+            self.assertEqual(result["status"], "capturing", result)
+            self.assertEqual(database.get_capture_session("legacy-dry-run")["status"], "waiting")
+
+            live_session = database.get_capture_session(result["session_key"])
+            self.assertEqual(live_session["metadata"]["capture_mode"], "live")
+            segment = manager.get_segments(result["session_key"])[0]
+            recording = storage.read_recording(segment["iq_file_path"])
+            self.assertEqual(segment["status"], "completed")
+            self.assertTrue(segment["metadata"]["decode_dispatch_pending"])
+            decoder.process_recording.assert_not_called()
+            self.assertEqual(recording["metadata"]["source_type"], "rtl_sdr")
+            self.assertEqual(Path(recording["iq_file_path"]).read_bytes(), bytes([128, 127]) * 100)
+
+            executable.write_text(f"#!{sys.executable}\nraise SystemExit(4)\n")
+            later = datetime.fromisoformat("2026-12-03T10:01:00+00:00")
+            failure = executor.execute_once(now=later)
+            self.assertEqual(failure["status"], "failed")
+            self.assertTrue(failure["retry_scheduled"])
+            self.assertIn("exited with status 4", failure["error"])
+            segments = manager.get_segments(result["session_key"])
+            self.assertEqual([item["status"] for item in segments], ["completed", "failed"])
+
+        self.run_with_database(run_test)
 
     def test_future_active_and_completed_segments(self):
 

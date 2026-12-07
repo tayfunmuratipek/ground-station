@@ -1756,6 +1756,8 @@ def create_capture_session(session, session_key):
         "tasks": session.get("tasks", []),
         "score": session.get("score"),
     }
+    if session.get("capture_mode") is not None:
+        metadata["capture_mode"] = session["capture_mode"]
 
     task_keys = {
         str(task["task_key"])
@@ -2000,7 +2002,7 @@ def reconcile_capture_segments(now=None):
             "segments_failed": recording_cursor.rowcount,
         }
 
-def get_active_capture_sessions(now=None, limit=20):
+def get_active_capture_sessions(now=None, limit=20, *, capture_mode=None):
     if now is None:
         now = datetime.now(timezone.utc)
 
@@ -2018,18 +2020,21 @@ def get_active_capture_sessions(now=None, limit=20):
             """
             SELECT *
             FROM capture_sessions
-            WHERE status = 'capturing'
-               OR (
-                   status IN ('planned', 'waiting')
-                   AND julianday(planned_end_at) > julianday(?)
-               )
+            WHERE (
+                status = 'capturing'
+                OR (
+                    status IN ('planned', 'waiting')
+                    AND julianday(planned_end_at) > julianday(?)
+                )
+            )
+            AND (? IS NULL OR COALESCE(json_extract(metadata, '$.capture_mode'), 'dry_run') = ?)
             ORDER BY
                 CASE WHEN status = 'capturing' THEN 0 ELSE 1 END,
                 planned_start_at ASC,
                 id ASC
             LIMIT ?
             """,
-            (now_text, limit),
+            (now_text, capture_mode, capture_mode, limit),
         ).fetchall()
 
     sessions = []
@@ -2488,7 +2493,7 @@ def recover_interrupted_capture_sessions(now=None):
 
     return recovered_count
 
-def get_retryable_capture_sessions(now=None, limit=20):
+def get_retryable_capture_sessions(now=None, limit=20, *, capture_mode=None):
     if now is None:
         now = datetime.now(timezone.utc)
     if now.tzinfo is None:
@@ -2509,9 +2514,10 @@ def get_retryable_capture_sessions(now=None, limit=20):
               AND next_retry_at <= ?
               AND attempts < max_attempts
               AND julianday(planned_end_at) > julianday(?)
+              AND (? IS NULL OR COALESCE(json_extract(metadata, '$.capture_mode'), 'dry_run') = ?)
             ORDER BY next_retry_at ASC
             LIMIT ?
-        """, (now_iso, now_iso, limit)).fetchall()
+        """, (now_iso, now_iso, capture_mode, capture_mode, limit)).fetchall()
 
     sessions = []
     for row in rows:
