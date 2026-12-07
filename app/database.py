@@ -1756,6 +1756,27 @@ def create_capture_session(session, session_key):
     with get_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
 
+        if task_keys and session.get("require_pending_tasks"):
+            expected = {
+                str(task["task_key"]): (
+                    _normalize_timestamp(task["rise_at"]),
+                    _normalize_timestamp(task["set_at"]),
+                )
+                for task in metadata["tasks"]
+                if task.get("task_key")
+            }
+            placeholders = ",".join("?" for _ in task_keys)
+            current = {
+                row["task_key"]: (row["rise_at"], row["set_at"])
+                for row in connection.execute(f"""
+                    SELECT task_key, rise_at, set_at
+                    FROM listening_tasks
+                    WHERE status = 'pending' AND task_key IN ({placeholders})
+                """, tuple(task_keys))
+            }
+            if current != expected:
+                return False
+
         if task_keys:
             rows = connection.execute("""
                 SELECT metadata

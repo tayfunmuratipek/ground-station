@@ -1,6 +1,7 @@
 import json
 import logging
 import signal
+import threading
 import time
 
 from pathlib import Path
@@ -204,100 +205,100 @@ def start_ground_station():
     logging.info("Ground Station components initialized")
     logging.info("Operating mode: DRY RUN")
 
+    run_service_loops(tracker, scheduler, executor, decode_retry_worker)
+    logging.info("Ground Station stopped cleanly")
+
+
+def run_maintenance_loop(tracker, scheduler, stop_event):
     now = time.monotonic()
-
-    next_catalog = now
-    next_pass = now
-    next_schedule = now
-    next_capture = now
-    next_retention = now
-
+    next_catalog = next_pass = next_schedule = next_retention = now
     tracker_ready = False
 
+    while not stop_event.is_set():
+        now = time.monotonic()
+        if now >= next_catalog:
+            success = run_task(
+                "Satellite catalog update",
+                lambda: tracker.update(force=False),
+            )
+            now = time.monotonic()
+            next_catalog = now + (CATALOG_INTERVAL if success else 300)
+            if success:
+                tracker_ready = True
+                next_pass = now
+
+        if not stop_event.is_set() and tracker_ready and time.monotonic() >= next_pass:
+            success = run_task(
+                "Satellite pass prediction",
+                lambda: tracker.find_passes(hours=24, minimum_elevation=10),
+            )
+            now = time.monotonic()
+            next_pass = now + (PASS_INTERVAL if success else 300)
+            if success:
+                next_schedule = now
+
+        if not stop_event.is_set() and time.monotonic() >= next_schedule:
+            run_task("Listening schedule generation", scheduler.generate_schedule)
+            next_schedule = time.monotonic() + SCHEDULE_INTERVAL
+
+        if not stop_event.is_set() and time.monotonic() >= next_retention:
+            success = run_task(
+                "Retention cleanup",
+                lambda: run_retention_report(delete=True),
+            )
+            next_retention = time.monotonic() + (RETENTION_INTERVAL if success else 300)
+
+        next_due = min(
+            next_catalog,
+            next_pass if tracker_ready else next_catalog,
+            next_schedule,
+            next_retention,
+        )
+        stop_event.wait(max(0, next_due - time.monotonic()))
+
+
+def run_service_loops(tracker, scheduler, executor, decode_retry_worker):
+    maintenance_stop = threading.Event()
+    maintenance_thread = threading.Thread(
+        target=run_maintenance_loop,
+        args=(tracker, scheduler, maintenance_stop),
+        name="station-maintenance",
+        daemon=False,
+    )
+
     try:
-        if running:
-            decode_retry_worker.start()
+        if not running:
+            return
+
+        decode_retry_worker.start()
+        maintenance_thread.start()
+        next_capture = time.monotonic()
 
         while running:
-            cycle_start = time.monotonic()
+            now = time.monotonic()
+            if now < next_capture:
+                time.sleep(min(1.0, next_capture - now))
+                continue
 
-            if cycle_start >= next_catalog:
-                success = run_task(
-                    "Satellite catalog update",
-                    lambda: tracker.update(force=False),
-                )
-                next_catalog = cycle_start + (
-                    CATALOG_INTERVAL if success else 300
-                )
-
-                if success:
-                    tracker_ready = True
-                    next_pass = min(next_pass, cycle_start)
-
-            if running and tracker_ready and cycle_start >= next_pass:
-                run_task(
-                    "Satellite pass prediction",
-                    lambda: tracker.find_passes(
-                        hours=24,
-                        minimum_elevation=10,
-                        sample_minutes=5,
-                    ),
-                )
-                next_pass = cycle_start + PASS_INTERVAL
-
-            if running and cycle_start >= next_schedule:
-                run_task(
-                    "Listening schedule generation",
-                    scheduler.generate_schedule,
-                )
-                next_schedule = cycle_start + SCHEDULE_INTERVAL
-
-            if running and cycle_start >= next_capture:
-                try:
-                    result = executor.execute_once()
-
-                    if result["status"] not in ("idle", "waiting"):
-                        logging.info(
-                            "Capture executor: status=%s session=%s",
-                            result["status"],
-                            result.get("session_key"),
-                        )
-
-                except Exception:
-                    logging.exception("Capture executor check failed")
-
-                next_capture = cycle_start + CAPTURE_INTERVAL
-
-            if running and cycle_start >= next_retention:
-                success = run_task(
-                    "Retention cleanup",
-                    lambda: run_retention_report(delete=True),
-                )
-
-                next_retention = cycle_start + (
-                    RETENTION_INTERVAL if success else 300
-                )
-
-            sleep_until = min(
-                next_catalog,
-                next_pass if tracker_ready else next_catalog,
-                next_schedule,
-                next_capture,
-                next_retention,
-            )
-
-            sleep_seconds = max(
-                0.1,
-                min(1.0, sleep_until - time.monotonic()),
-            )
-
-            if running:
-                time.sleep(sleep_seconds)
+            next_capture = now + CAPTURE_INTERVAL
+            try:
+                result = executor.execute_once()
+                if result["status"] not in ("idle", "waiting"):
+                    logging.info(
+                        "Capture executor: status=%s session=%s",
+                        result["status"],
+                        result.get("session_key"),
+                    )
+            except Exception:
+                logging.exception("Capture executor check failed")
 
     finally:
-        decode_retry_worker.stop()
-
-    logging.info("Ground Station stopped cleanly")
+        maintenance_stop.set()
+        try:
+            decode_retry_worker.stop()
+        finally:
+            if maintenance_thread.ident is not None:
+                maintenance_thread.join()
 
 
 if __name__ == "__main__":

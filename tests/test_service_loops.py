@@ -1,0 +1,58 @@
+import threading
+import unittest
+from unittest.mock import Mock, patch
+
+from app import main
+
+
+class TestServiceLoops(unittest.TestCase):
+
+    def test_capture_runs_while_pass_prediction_is_blocked(self):
+        pass_started = threading.Event()
+        release_pass = threading.Event()
+        capture_ran = threading.Event()
+        tracker = Mock()
+        scheduler = Mock()
+        executor = Mock()
+        decode_worker = Mock()
+
+        def predict_passes(**kwargs):
+            pass_started.set()
+            release_pass.wait(timeout=2)
+
+        def capture():
+            if pass_started.wait(timeout=2) and not release_pass.is_set():
+                capture_ran.set()
+            main.running = False
+            return {"status": "idle"}
+
+        def stop_decoder():
+            release_pass.set()
+
+        tracker.find_passes.side_effect = predict_passes
+        executor.execute_once.side_effect = capture
+        decode_worker.stop.side_effect = stop_decoder
+
+        with patch.object(main, "running", True):
+            main.run_service_loops(tracker, scheduler, executor, decode_worker)
+
+        self.assertTrue(capture_ran.is_set())
+        decode_worker.start.assert_called_once_with()
+        decode_worker.stop.assert_called_once_with()
+        scheduler.generate_schedule.assert_not_called()
+
+    def test_maintenance_updates_schedule_after_pass_prediction(self):
+        stop_event = threading.Event()
+        calls = Mock()
+        tracker = calls.tracker
+        scheduler = calls.scheduler
+        scheduler.generate_schedule.side_effect = stop_event.set
+
+        with patch.object(main, "run_retention_report") as retention:
+            main.run_maintenance_loop(tracker, scheduler, stop_event)
+
+        self.assertEqual(
+            [call[0] for call in calls.mock_calls],
+            ["tracker.update", "tracker.find_passes", "scheduler.generate_schedule"],
+        )
+        retention.assert_not_called()

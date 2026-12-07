@@ -123,6 +123,7 @@ class RuntimePlanner:
             "lookahead_seconds": self.lookahead_seconds,
             "candidate_count": candidate_count,
             "session": {
+                "require_pending_tasks": True,
                 "start_at": common_start.isoformat(),
                 "end_at": common_end.isoformat(),
                 "duration_seconds": (

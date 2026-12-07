@@ -135,6 +135,15 @@ class TestCatalogScheduleRecovery(unittest.TestCase):
             self.assertEqual(self.pending(), [])
             self.assertEqual(RuntimePlanner().build_plan(now=self.now)["status"], "no_candidate")
 
+    def test_stale_plan_cannot_reserve_a_task_removed_during_maintenance(self):
+        self.seed_schedule()
+        session = RuntimePlanner().build_plan(now=self.now)["session"]
+        database.save_radio_frequencies({}, reconcile_sources={"satnogs"})
+        self.scheduler.generate_schedule()
+
+        self.assertFalse(database.create_capture_session(session, "stale-plan"))
+        self.assertIsNone(database.get_capture_session("stale-plan"))
+
     def test_remaining_source_keeps_the_same_task_selectable(self):
         self.seed_schedule()
         task, = self.pending()
