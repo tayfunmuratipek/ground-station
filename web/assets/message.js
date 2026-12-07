@@ -68,6 +68,38 @@ async function findMessage(id) {
   return null;
 }
 
+function renderMedia(items) {
+  if (!Array.isArray(items)) return '';
+  const formats = {
+    image: /^(png|jpe?g|webp|gif)$/,
+    audio: /^(wav|mp3|ogg|flac|m4a)$/,
+    video: /^(mp4|webm)$/,
+    file: /^(txt|csv|json|tiff?|bin)$/
+  };
+  const tiles = items.flatMap(item => {
+    const match = /^media\/[a-f0-9]{64}\.([a-z0-9]+)$/.exec(item?.path ?? '');
+    const format = Object.hasOwn(formats, item?.kind) && formats[item.kind];
+    if (!match || !format || !format.test(match[1])) return [];
+    const source = `data/public/${match[0]}`;
+    const label = esc(item.label || 'Attachment');
+    const download = `<a class="media-download" href="${source}" download>Download file</a>`;
+    let preview = '';
+    if (item.kind === 'image') {
+      preview = `<img src="${source}" alt="${label}" loading="lazy" decoding="async">`;
+    } else if (item.kind === 'audio') {
+      preview = `<audio src="${source}" controls preload="metadata" aria-label="${label}"></audio>`;
+    } else if (item.kind === 'video') {
+      preview = `<video src="${source}" controls playsinline preload="metadata" aria-label="${label}"></video>`;
+    }
+    return `<figure class="media-tile">${preview}
+      <figcaption><span>${label}</span>${download}</figcaption></figure>`;
+  });
+  return tiles.length
+    ? `<article class="panel span-two"><h2>Received media</h2>
+        <div class="received-media">${tiles.join('')}</div></article>`
+    : '';
+}
+
 function renderMessage(message) {
   const satellite = message.satellite || {};
   const rf = message.rf || {};
@@ -85,7 +117,7 @@ function renderMessage(message) {
     'Unknown satellite';
 
   $('message-subtitle').textContent =
-    `${satelliteName} · ${date(message.received_at)} · ${message.id}`;
+    `${satelliteName} · ${date(message.received_at)} · ${message.id}${message.demo ? ' · Demo reception' : ''}`;
 
   document.title = `${satelliteName} · Ground Station`;
 
@@ -113,6 +145,7 @@ function renderMessage(message) {
 
   $('detail-content').innerHTML = `
     <section class="detail-grid">
+      ${renderMedia(message.media)}
 
       <article class="panel">
         <div class="panel-head">

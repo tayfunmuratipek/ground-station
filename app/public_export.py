@@ -1,0 +1,207 @@
+"""Build a reviewable GitHub Pages snapshot from explicitly selected SQLite messages."""
+
+import argparse
+from collections import defaultdict
+from contextlib import closing
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+from pathlib import Path
+import sqlite3
+import tempfile
+
+
+FORMATS = {
+    ".png": ("image", "image/png"),
+    ".jpg": ("image", "image/jpeg"),
+    ".jpeg": ("image", "image/jpeg"),
+    ".webp": ("image", "image/webp"),
+    ".gif": ("image", "image/gif"),
+    ".wav": ("audio", "audio/wav"),
+    ".mp3": ("audio", "audio/mpeg"),
+    ".ogg": ("audio", "audio/ogg"),
+    ".flac": ("audio", "audio/flac"),
+    ".m4a": ("audio", "audio/mp4"),
+    ".mp4": ("video", "video/mp4"),
+    ".webm": ("video", "video/webm"),
+    ".txt": ("file", "text/plain"),
+    ".csv": ("file", "text/csv"),
+    ".json": ("file", "application/json"),
+    ".tif": ("file", "image/tiff"),
+    ".tiff": ("file", "image/tiff"),
+    ".bin": ("file", "application/octet-stream"),
+}
+
+
+def read_messages(database_path, message_ids, include_payload):
+    fields = """
+        id, satellite_name, norad_id, captured_at, frequency_hz,
+        modulation, protocol, decoder, decoder_version
+    """
+    if include_payload:
+        fields += ", message_content, payload_hex"
+    rows = []
+    database_uri = Path(database_path).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(database_uri, uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("BEGIN")
+        for start in range(0, len(message_ids), 500):
+            batch = message_ids[start:start + 500]
+            placeholders = ",".join("?" for _ in batch)
+            rows.extend(connection.execute(f"""
+                SELECT {fields} FROM messages
+                WHERE decode_status = 'decoded' AND id IN ({placeholders})
+            """, batch))
+
+    missing = set(message_ids) - {row["id"] for row in rows}
+    if missing:
+        raise ValueError(f"Missing or undecoded message IDs: {sorted(missing)}")
+    return rows
+
+
+def public_message(row, include_payload):
+    timestamp = datetime.fromisoformat(row["captured_at"])
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+    frequency = row["frequency_hz"]
+    message = {
+        "id": f"msg-{row['id']}",
+        "received_at": timestamp.astimezone(timezone.utc).isoformat(timespec="microseconds"),
+        "satellite": {"name": row["satellite_name"], "norad_id": row["norad_id"]},
+        "frequency_hz": frequency if frequency and math.isfinite(frequency) else None,
+        "modulation": row["modulation"],
+        "protocol": row["protocol"],
+        "decoder_name": row["decoder"],
+        "decoder_version": row["decoder_version"],
+    }
+    if include_payload:
+        if row["message_content"]:
+            message["decoded_message"] = row["message_content"]
+        if row["payload_hex"]:
+            message["payload_hex"] = row["payload_hex"]
+    return message
+
+
+def stage_attachment(item, manifest_dir, stage):
+    relative = Path(item["path"])
+    source = (manifest_dir / relative).resolve()
+    if relative.is_absolute() or not source.is_relative_to(manifest_dir):
+        raise ValueError("Attachment must be inside the media manifest directory")
+    extension = source.suffix.lower()
+    if extension not in FORMATS or not source.is_file():
+        raise ValueError(f"Missing or unsupported media file: {relative}")
+    kind, mime = FORMATS[extension]
+    label = item.get("label") or {
+        "image": "Image", "audio": "Audio", "video": "Video", "file": "Attachment",
+    }[kind]
+    if not isinstance(label, str):
+        raise ValueError("Attachment label must be text")
+
+    media_dir = stage / "media"
+    media_dir.mkdir(exist_ok=True)
+    temporary = media_dir / ".attachment.tmp"
+    digest = hashlib.sha256()
+    size = 0
+    with source.open("rb") as input_file, temporary.open("wb") as output_file:
+        for chunk in iter(lambda: input_file.read(1024 * 1024), b""):
+            output_file.write(chunk)
+            digest.update(chunk)
+            size += len(chunk)
+    if not size:
+        raise ValueError(f"Empty media file: {relative}")
+    filename = digest.hexdigest() + extension
+    temporary.replace(media_dir / filename)
+    return {
+        "kind": kind, "mime_type": mime, "path": f"media/{filename}",
+        "label": label, "size_bytes": size,
+    }
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + "\n",
+                    encoding="utf-8")
+
+
+def export_public_snapshot(
+    database_path, output_dir, message_ids, *, media_manifest=None,
+    include_payload=False, latest_limit=50,
+):
+    message_ids = tuple(dict.fromkeys(message_ids))
+    if not message_ids or any(type(value) is not int or value <= 0 for value in message_ids):
+        raise ValueError("Select one or more positive message IDs")
+    if type(latest_limit) is not int or latest_limit <= 0:
+        raise ValueError("Latest message limit must be a positive integer")
+
+    output_dir = Path(output_dir)
+    if output_dir.exists() or output_dir.is_symlink():
+        raise FileExistsError(output_dir)
+
+    attachments = {}
+    manifest_dir = None
+    if media_manifest is not None:
+        manifest = Path(media_manifest).resolve()
+        manifest_dir = manifest.parent
+        with manifest.open(encoding="utf-8") as file:
+            attachments = json.load(file)
+        if not isinstance(attachments, dict) or set(attachments) - set(map(str, message_ids)):
+            raise ValueError("Media manifest may reference only selected message IDs")
+        if any(not isinstance(items, list) for items in attachments.values()):
+            raise ValueError("Media manifest entries must be arrays")
+
+    rows = read_messages(database_path, message_ids, include_payload)
+    with tempfile.TemporaryDirectory(prefix=".public-export-", dir=output_dir.parent) as temp:
+        stage = Path(temp) / "snapshot"
+        archive = stage / "messages"
+        archive.mkdir(parents=True)
+        messages = []
+        for row in rows:
+            message = public_message(row, include_payload)
+            items = attachments.get(str(row["id"]), [])
+            if items:
+                message["media"] = [
+                    stage_attachment(item, manifest_dir, stage) for item in items
+                ]
+            messages.append(message)
+
+        messages.sort(key=lambda message: (message["received_at"], message["id"]), reverse=True)
+        days = defaultdict(list)
+        for message in messages:
+            days[message["received_at"][:10]].append(message)
+        for day, entries in days.items():
+            write_json(archive / f"{day}.json", {
+                "schema_version": 1, "date": day, "messages": entries,
+            })
+        write_json(archive / "index.json", {
+            "schema_version": 1, "available_days": sorted(days, reverse=True),
+        })
+        write_json(stage / "latest.json", {
+            "schema_version": 1,
+            "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "total_messages": len(messages),
+            "receptions": [],
+            "messages": messages[:latest_limit],
+        })
+        stage.rename(output_dir)
+    return len(messages)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True, help="New staging directory")
+    parser.add_argument("--message-id", type=int, action="append", required=True)
+    parser.add_argument("--media-manifest", type=Path)
+    parser.add_argument("--include-payload", action="store_true",
+                        help="Include reviewed message text and hex in the snapshot")
+    parser.add_argument("--latest-limit", type=int, default=50)
+    args = parser.parse_args()
+    count = export_public_snapshot(
+        args.db, args.output, args.message_id, media_manifest=args.media_manifest,
+        include_payload=args.include_payload, latest_limit=args.latest_limit,
+    )
+    print(f"Staged {count} messages in {args.output}")
+
+
+if __name__ == "__main__":
+    main()
