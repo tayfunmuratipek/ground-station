@@ -7,6 +7,14 @@ records are preserved without inferring a nominal carrier.
 """
 
 from datetime import datetime, timezone
+from math import isfinite
+
+from app.signal_profiles import (
+    NUSAT_1_CHANNEL_BANDWIDTH_HZ,
+    NUSAT_1_DOWNLINK_HZ,
+    NUSAT_1_NORAD_ID,
+    NUSAT_1_RF_TRANSITION_HZ,
+)
 
 
 class FrequencyTracker:
@@ -149,8 +157,23 @@ class FrequencyTracker:
 
         return results
 
+    @staticmethod
+    def _required_half_bandwidth(norad_id, transmitter, frequency_hz):
+        try:
+            bandwidth = float(transmitter.get("occupied_bandwidth_hz") or 0)
+        except (OverflowError, TypeError, ValueError):
+            bandwidth = 0
+        if not isfinite(bandwidth) or bandwidth < 0:
+            bandwidth = 0
+        if norad_id == NUSAT_1_NORAD_ID and frequency_hz == NUSAT_1_DOWNLINK_HZ:
+            # Leave transition space beyond the decoder passband at either RF edge.
+            bandwidth = max(
+                bandwidth, NUSAT_1_CHANNEL_BANDWIDTH_HZ + 2 * NUSAT_1_RF_TRANSITION_HZ,
+            )
+        return bandwidth / 2
+
     def estimate_task_rf_bounds(self, tasks, at_time):
-        """Estimate occupied RF from nominal bounds and three Doppler samples."""
+        """Combine catalog bounds, required passbands, and sampled Doppler shifts."""
         at_time = self._normalize_time(at_time)
         calculation_cache = {}
         estimates = []
@@ -172,15 +195,26 @@ class FrequencyTracker:
                 continue
 
             frequencies = [float(task["low_hz"]), float(task["high_hz"])]
-            for sample_time in (start, start + (end - start) / 2, end):
-                tracked = self.track_transmitters(
-                    task["norad_id"], exact_transmitters, sample_time, calculation_cache,
-                )
-                frequencies.extend(
-                    transmitter["observed_frequency_hz"]
-                    for transmitter in tracked
-                    if transmitter["tracking_status"] == "tracked"
-                )
+            norad_id = int(task["norad_id"])
+            sample_times = (start, start + (end - start) / 2, end)
+            for transmitter in exact_transmitters:
+                try:
+                    carrier = float(transmitter["low_hz"])
+                except (KeyError, OverflowError, TypeError, ValueError):
+                    continue
+                if not isfinite(carrier) or carrier <= 0:
+                    continue
+
+                half_bandwidth = self._required_half_bandwidth(norad_id, transmitter, carrier)
+                frequencies.extend((carrier - half_bandwidth, carrier + half_bandwidth))
+                for sample_time in sample_times:
+                    tracked, = self.track_transmitters(
+                        norad_id, [transmitter], sample_time, calculation_cache,
+                    )
+                    if tracked["tracking_status"] == "tracked":
+                        observed = tracked["observed_frequency_hz"]
+                        if isfinite(observed):
+                            frequencies.extend((observed - half_bandwidth, observed + half_bandwidth))
 
             estimates.append({
                 **task,

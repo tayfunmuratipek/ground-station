@@ -13,6 +13,11 @@ from app.iq_channelizer import IQChannelizer
 from app.iq_format_converter import IQFormatConverter
 from app.kiss_parser import KISSParser
 from app.storage_volume import StorageVolume
+from app.signal_profiles import (
+    NUSAT_1_CHANNEL_BANDWIDTH_HZ,
+    NUSAT_1_DOWNLINK_HZ,
+    NUSAT_1_NORAD_ID,
+)
 
 
 class GrSatellitesDecoderError(RuntimeError):
@@ -328,7 +333,7 @@ class GrSatellitesDecoder:
 
     def _prepare_nusat_channel(self, recording, metadata, chunks):
         """Center the NuSat 1 40 kbaud downlink before invoking its profile."""
-        frequency_hz = 436_445_000
+        frequency_hz = NUSAT_1_DOWNLINK_HZ
         input_rate = metadata["sample_rate_hz"]
         if self.doppler_at is None:
             raise GrSatellitesDecoderError("NuSat 1 Doppler provider is unavailable")
@@ -344,13 +349,13 @@ class GrSatellitesDecoder:
         offsets = [*range(0, math.ceil(duration), 5), duration]
         track = [
             [offset, self.doppler_at(
-                41557, frequency_hz, started_at + timedelta(seconds=offset),
+                NUSAT_1_NORAD_ID, frequency_hz, started_at + timedelta(seconds=offset),
             )["doppler_shift_hz"]]
             for offset in offsets
         ]
         channelizer = IQChannelizer(
             input_rate, frequency_hz - metadata["center_frequency_hz"],
-            170_000, decimation, doppler_track=track,
+            NUSAT_1_CHANNEL_BANDWIDTH_HZ, decimation, doppler_track=track,
         )
         metadata.update(
             center_frequency_hz=frequency_hz,
@@ -375,10 +380,10 @@ class GrSatellitesDecoder:
 
         normalized_metadata = self._validate_metadata(metadata)
         if (
-            normalized_metadata["norad_id"] == 41557
+            normalized_metadata["norad_id"] == NUSAT_1_NORAD_ID
             and context.get("protocol") == "NUSAT"
             and context.get("modulation") == "FSK"
-            and context.get("frequency_hz") == 436_445_000
+            and context.get("frequency_hz") == NUSAT_1_DOWNLINK_HZ
             and context.get("symbol_rate") in (None, 40_000, "40000")
         ):
             iq_chunks = self._prepare_nusat_channel(recording, normalized_metadata, iq_chunks)

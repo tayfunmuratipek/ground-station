@@ -691,7 +691,12 @@ class TestCaptureExecutor(unittest.TestCase):
                     dry_run=True,
                 )
 
-                result = executor.execute_once(now=retry_time)
+                with patch.object(
+                    executor.planner, "build_plan", side_effect=RuntimeError("planner unavailable"),
+                ) as planner:
+                    result = executor.execute_once(now=retry_time)
+                planner.assert_not_called()
+                self.assertEqual(result["plan_status"], "not_run")
 
                 self.assertEqual(
                     result["session_key"],
@@ -760,7 +765,12 @@ class TestCaptureExecutor(unittest.TestCase):
                     seconds=delay_seconds,
                 )
 
-                result = executor.execute_once(now=now)
+                with patch.object(
+                    executor.planner, "build_plan", side_effect=RuntimeError("planner unavailable"),
+                ) as planner:
+                    result = executor.execute_once(now=now)
+                planner.assert_not_called()
+                self.assertEqual(result["plan_status"], "not_run")
 
                 self.assertEqual(
                     result["session_key"],

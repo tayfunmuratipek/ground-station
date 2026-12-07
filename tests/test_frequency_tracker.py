@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock
 
 from app.frequency_tracker import FrequencyTracker
@@ -24,6 +24,24 @@ class TestFrequencyTracker(unittest.TestCase):
         self.frequency_tracker = FrequencyTracker(
             self.satellite_tracker
         )
+
+    def test_explicit_bandwidth_is_retained_when_doppler_is_unavailable(self):
+        self.satellite_tracker.get_doppler.side_effect = RuntimeError("no orbital elements")
+        transmitter = {
+            "frequency_type": "exact", "low_hz": 145_800_000, "high_hz": 145_800_000,
+            "occupied_bandwidth_hz": 12_500,
+        }
+        task = {
+            "norad_id": 25544,
+            "low_hz": 145_800_000, "high_hz": 145_800_000,
+            "rise_at": self.at_time.isoformat(),
+            "set_at": (self.at_time + timedelta(minutes=5)).isoformat(),
+            "transmitters": [transmitter],
+        }
+        estimate, = self.frequency_tracker.estimate_task_rf_bounds([task], self.at_time)
+        self.assertEqual(estimate["rf_low_hz"], 145_793_750)
+        self.assertEqual(estimate["rf_high_hz"], 145_806_250)
+        self.assertNotIn("rf_low_hz", task)
 
     def test_exact_frequency_is_tracked(self):
         transmitters = [{

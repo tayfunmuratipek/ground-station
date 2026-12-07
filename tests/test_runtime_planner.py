@@ -230,6 +230,43 @@ class TestRuntimePlanner(unittest.TestCase):
         self.assertEqual(exact["low_hz"], 145_800_000)
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_nusat_window_must_fit_complete_passband_and_sampled_shift(self, get_tasks):
+        carrier = 436_445_000
+        task = self.make_task(41557, carrier, 0, 300)
+        task["transmitters"] = [{
+            "frequency_type": "exact",
+            "low_hz": carrier,
+            "high_hz": carrier,
+        }]
+        get_tasks.return_value = [task]
+        satellite_tracker = Mock()
+
+        def doppler(norad_id, transmit_frequency_hz, at_time):
+            shift = 2_000 if at_time == self.now + timedelta(seconds=150) else 0
+            return {
+                "doppler_shift_hz": shift,
+                "observed_frequency_hz": transmit_frequency_hz + shift,
+                "correction_frequency_hz": transmit_frequency_hz + shift,
+                "radial_velocity_m_s": 0,
+                "timestamp": at_time.isoformat(),
+            }
+
+        satellite_tracker.get_doppler.side_effect = doppler
+        tracker = FrequencyTracker(satellite_tracker)
+        narrow = RuntimePlanner(
+            bandwidth_hz=173_999, frequency_tracker=tracker, estimate_doppler_bounds=True,
+        )
+        self.assertEqual(narrow.build_plan(now=self.now)["status"], "no_candidate")
+
+        exact = RuntimePlanner(
+            bandwidth_hz=174_000, frequency_tracker=tracker, estimate_doppler_bounds=True,
+        )
+        session = exact.build_plan(now=self.now)["session"]
+        self.assertEqual(session["low_hz"], carrier - 86_000)
+        self.assertEqual(session["high_hz"], carrier + 88_000)
+        self.assertEqual(session["tasks"][0]["nominal_frequency_hz"], carrier)
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_preserves_untrackable_frequency_metadata(
         self,
         mock_get_tasks,

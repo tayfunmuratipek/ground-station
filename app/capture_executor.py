@@ -13,8 +13,6 @@ from app.database import (
     schedule_capture_retry,
     get_retryable_capture_sessions,
     get_active_capture_sessions,
-    get_retryable_capture_sessions,
-    get_active_capture_sessions,
     expire_capture_sessions,
     reconcile_capture_segments,
 )
@@ -276,15 +274,14 @@ class CaptureExecutor:
 
     def _execute_once(self, now):
         expiration = expire_capture_sessions(now=now)
-        plan = self.planner.build_plan(now=now)
 
         result = {
             "mode": "dry_run",
             "checked_at": now.isoformat(),
             "sessions_expired": expiration["sessions_expired"],
             "segments_cancelled": expiration["segments_cancelled"],
-            "plan_status": plan["status"],
-            "candidate_count": plan["candidate_count"],
+            "plan_status": "not_run",
+            "candidate_count": None,
             "session": None,
             "session_key": None,
             "database_created": False,
@@ -293,7 +290,7 @@ class CaptureExecutor:
             "segments_created": 0,
         }
 
-        session = plan.get("session")
+        session = None
         active_session_key = None
         retry_session_key = None
 
@@ -351,6 +348,12 @@ class CaptureExecutor:
 
                 retry_session_key = retry_record["session_key"]
                 result["retry_candidate"] = True
+
+        if active_session_key is None and retry_session_key is None:
+            plan = self.planner.build_plan(now=now)
+            result["plan_status"] = plan["status"]
+            result["candidate_count"] = plan["candidate_count"]
+            session = plan.get("session")
 
         if session is None:
             result["status"] = "idle"

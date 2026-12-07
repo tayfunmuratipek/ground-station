@@ -1,0 +1,6 @@
+"""RF passbands required by the supported channelizers."""
+
+NUSAT_1_NORAD_ID = 41557
+NUSAT_1_DOWNLINK_HZ = 436_445_000
+NUSAT_1_CHANNEL_BANDWIDTH_HZ = 170_000
+NUSAT_1_RF_TRANSITION_HZ = 1_000

@@ -72,6 +72,7 @@ class RFWindowSelector:
                 "_high": high,
                 "_rise": rise,
                 "_set": set_time,
+                "_score": self._task_score(task, rise, set_time, now),
             })
 
         if not candidates:
@@ -130,7 +131,7 @@ class RFWindowSelector:
             if session_end <= session_start:
                 continue
 
-            score = self._score(selected, now)
+            score = round(sum(task["_score"] for task in selected), 3)
 
             if best is None or score > best["score"]:
                 best = {
@@ -164,32 +165,16 @@ class RFWindowSelector:
         return best
 
     @staticmethod
-    def _score(tasks, now):
-        score = 0.0
+    def _task_score(task, rise, set_time, now):
+        if rise <= now < set_time:
+            time_score = 100
+        else:
+            time_score = max(0, 60 - max(0, (rise - now).total_seconds()))
+        return time_score + float(task.get("max_elevation_deg") or 0) * 0.1
 
-        for task in tasks:
-            rise = RFWindowSelector._parse_time(
-                task["rise_at"]
-            )
-            set_time = RFWindowSelector._parse_time(
-                task["set_at"]
-            )
-
-            if rise <= now < set_time:
-                score += 100
-            else:
-                seconds_until_rise = max(
-                    0,
-                    (rise - now).total_seconds(),
-                )
-
-                score += max(
-                    0,
-                    60 - seconds_until_rise,
-                )
-
-            score += float(
-                task.get("max_elevation_deg") or 0
-            ) * 0.1
-
-        return round(score, 3)
+    @classmethod
+    def _score(cls, tasks, now):
+        return round(sum(
+            cls._task_score(task, cls._parse_time(task["rise_at"]), cls._parse_time(task["set_at"]), now)
+            for task in tasks
+        ), 3)
