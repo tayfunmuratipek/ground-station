@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
 from app.iq_storage import IQStorage
@@ -89,10 +90,9 @@ class DecoderPipeline:
         }
 
     @staticmethod
-    def _message_dedupe_key(
+    def _message_identity(
         context,
         definition,
-        output_index,
         data_formats=None,
         symbol_rate=None,
     ):
@@ -101,7 +101,7 @@ class DecoderPipeline:
         if segment_id is None:
             return None
 
-        identity = [
+        return [
             context.get("capture_session_key"),
             segment_id,
             context["norad_id"],
@@ -112,9 +112,10 @@ class DecoderPipeline:
             ),
             definition.name,
             str(definition.metadata.get("version") or "unknown"),
-            output_index,
         ]
 
+    @staticmethod
+    def _hash_message_identity(identity):
         payload = json.dumps(
             identity,
             separators=(",", ":"),
@@ -122,6 +123,26 @@ class DecoderPipeline:
         ).encode("utf-8")
 
         return hashlib.sha256(payload).hexdigest()
+
+    def _save_decoded_message(
+        self, message, decoder_timestamp, identity, occurrences, legacy_keys,
+    ):
+        normalized = normalize_message(message)
+        if identity is None:
+            return self.message_saver(normalized)
+
+        timestamp = normalized["captured_at"] if decoder_timestamp is not None else None
+        payload = normalized["payload_hex"]
+        content = normalized["message_content"] if payload is None else None
+        frame = (normalized["message_type"], payload, content, timestamp)
+        occurrence = occurrences[frame]
+        occurrences[frame] += 1
+        normalized["dedupe_key"] = self._hash_message_identity([
+            "frame-v2", *identity, *frame, occurrence,
+        ])
+
+        with database.reconcile_legacy_frame_keys(legacy_keys, timestamp):
+            return self.message_saver(normalized)
 
     def _save_status(
         self,
@@ -282,7 +303,16 @@ class DecoderPipeline:
         saved_ids = []
         failures = []
 
-        for output_index, decoded_message in enumerate(decoded_messages):
+        identity = self._message_identity(
+            normalized_context, definition, data_formats=data_formats, symbol_rate=symbol_rate,
+        )
+        legacy_keys = frozenset(
+            self._hash_message_identity([*identity, index])
+            for index in range(len(decoded_messages))
+        ) if identity is not None else frozenset()
+        occurrences = Counter()
+
+        for decoded_message in decoded_messages:
             if hasattr(decoded_message, "to_dict"):
                 decoded_message = decoded_message.to_dict()
 
@@ -307,13 +337,6 @@ class DecoderPipeline:
                 "decoder_version": str(
                     definition.metadata.get("version") or "unknown"
                 ),
-                "dedupe_key": self._message_dedupe_key(
-                    normalized_context,
-                    definition,
-                    output_index,
-                    data_formats=data_formats,
-                    symbol_rate=symbol_rate,
-                ),
                 "raw_file_path": normalized_context.get(
                     "raw_file_path"
                 ),
@@ -330,9 +353,8 @@ class DecoderPipeline:
             }
 
             try:
-                normalized_message = normalize_message(message)
-                message_id = self.message_saver(
-                    normalized_message
+                message_id = self._save_decoded_message(
+                    message, decoded_message.get("captured_at"), identity, occurrences, legacy_keys,
                 )
                 saved_ids.append(message_id)
             except (MessageValidationError, TypeError, ValueError) as exc:
@@ -850,7 +872,16 @@ class DecoderPipeline:
             saved_ids = []
             failures = []
 
-            for output_index, decoded_message in enumerate(decoded_messages):
+            identity = self._message_identity(
+                normalized_context, definition, data_formats=data_formats, symbol_rate=symbol_rate,
+            )
+            legacy_keys = frozenset(
+                self._hash_message_identity([*identity, index])
+                for index in range(len(decoded_messages))
+            ) if identity is not None else frozenset()
+            occurrences = Counter()
+
+            for decoded_message in decoded_messages:
                 if hasattr(decoded_message, "to_dict"):
                     decoded_message = decoded_message.to_dict()
 
@@ -875,13 +906,6 @@ class DecoderPipeline:
                     "decoder_version": str(
                         definition.metadata.get("version") or "unknown"
                     ),
-                    "dedupe_key": self._message_dedupe_key(
-                        normalized_context,
-                        definition,
-                        output_index,
-                        data_formats=data_formats,
-                        symbol_rate=symbol_rate,
-                    ),
                     "raw_file_path": normalized_context["raw_file_path"],
                     "capture_session_key": normalized_context.get(
                         "capture_session_key"
@@ -900,8 +924,9 @@ class DecoderPipeline:
                 }
 
                 try:
-                    normalized_message = normalize_message(message)
-                    message_id = self.message_saver(normalized_message)
+                    message_id = self._save_decoded_message(
+                        message, decoded_message.get("captured_at"), identity, occurrences, legacy_keys,
+                    )
                     saved_ids.append(message_id)
                 except (MessageValidationError, TypeError, ValueError) as exc:
                     failures.append(str(exc))

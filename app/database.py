@@ -3461,6 +3461,45 @@ def get_retryable_decode_jobs(now=None, limit=20):
 
     return [dict(row) for row in rows]
 
+_legacy_frame_keys = ContextVar("legacy_frame_keys", default=(frozenset(), None))
+
+
+@contextmanager
+def reconcile_legacy_frame_keys(keys, timestamp):
+    token = _legacy_frame_keys.set((keys, timestamp))
+    try:
+        yield
+    finally:
+        _legacy_frame_keys.reset(token)
+
+
+def _reuse_legacy_frame(connection, message, keys, timestamp):
+    # The old hash proves signal/decoder ownership. Match the payload as well
+    # because a different frame may now occupy the previous output position.
+    candidates = connection.execute("""
+        SELECT id, dedupe_key
+        FROM messages
+        WHERE capture_segment_id = ?
+          AND message_type IS ?
+          AND payload_hex IS ?
+          AND (? IS NOT NULL OR message_content IS ?)
+          AND (? IS NULL OR captured_at = ?)
+        ORDER BY id
+    """, (
+        message["capture_segment_id"], message["message_type"],
+        message["payload_hex"], message["payload_hex"], message["message_content"],
+        timestamp, timestamp,
+    ))
+    for row in candidates:
+        if row["dedupe_key"] in keys:
+            connection.execute(
+                "UPDATE messages SET dedupe_key = ? WHERE id = ?",
+                (message["dedupe_key"], row["id"]),
+            )
+            return row["id"]
+    return None
+
+
 def save_message(message):
     from app.message_archive import normalize_message
 
@@ -3468,14 +3507,28 @@ def save_message(message):
 
     with get_connection() as connection:
         claim = _decode_claim.get()
-        if claim is not None:
+        legacy_keys, timestamp = _legacy_frame_keys.get()
+        if claim is not None or legacy_keys:
             connection.execute("BEGIN IMMEDIATE")
+        if claim is not None:
             owner = connection.execute("""
                 SELECT 1 FROM decode_jobs
                 WHERE id = ? AND attempt_count = ? AND status = 'processing'
             """, claim).fetchone()
             if owner is None:
                 raise DecodeClaimLostError(f"Decode job {claim[0]} lost attempt {claim[1]}")
+
+        if legacy_keys and normalized["dedupe_key"] is not None:
+            existing = connection.execute(
+                "SELECT id FROM messages WHERE dedupe_key = ?",
+                (normalized["dedupe_key"],),
+            ).fetchone()
+            if existing is not None:
+                return existing["id"]
+
+            legacy_id = _reuse_legacy_frame(connection, normalized, legacy_keys, timestamp)
+            if legacy_id is not None:
+                return legacy_id
 
         cursor = connection.execute("""
             INSERT INTO messages (

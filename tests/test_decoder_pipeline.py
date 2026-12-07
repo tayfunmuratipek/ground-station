@@ -2816,6 +2816,43 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
 
         self.assertEqual(count, 1)
 
+    def test_reordered_frames_reuse_ids_and_keep_real_repetitions(self):
+        first_frame = {"payload_hex": "aabb", "captured_at": "2026-12-07T10:00:00Z"}
+        repeated_later = {**first_frame, "captured_at": "2026-12-07T10:00:01Z"}
+        outputs = [first_frame, {"payload_hex": "ccdd"}, repeated_later, first_frame]
+        self.register_decoder(lambda *_: outputs)
+        pipeline = self.make_pipeline()
+        first = pipeline.process(b"sample", self.context)["message_ids"]
+        outputs[:] = [outputs[1], repeated_later, first_frame, first_frame]
+        second = pipeline.process(b"sample", self.context)["message_ids"]
+
+        self.assertEqual(len(set(first)), 4)
+        self.assertEqual(second, [first[1], first[2], first[0], first[3]])
+        self.assertEqual(len(database.get_messages()), 4)
+
+    def test_reordered_frames_adopt_legacy_rows_by_payload(self):
+        outputs = [{"message_content": "First"}, {"message_content": "Second"}]
+        self.register_decoder(lambda *_: outputs)
+        pipeline = self.make_pipeline()
+        definition = self.registry.get("integration-decoder")
+        identity = pipeline._message_identity(self.context, definition)
+        old_ids = [
+            database.save_message({
+                **self.context, **frame,
+                "decoder": definition.name, "decoder_version": "1.0",
+                "captured_at": "2026-12-07T10:00:00Z",
+                "dedupe_key": pipeline._hash_message_identity([*identity, index]),
+            })
+            for index, frame in enumerate(outputs)
+        ]
+
+        outputs.reverse()
+        first = pipeline.process(b"sample", self.context)
+        second = pipeline.process(b"sample", self.context)
+        self.assertEqual(first["message_ids"], old_ids[::-1])
+        self.assertEqual(second["message_ids"], old_ids[::-1])
+        self.assertEqual(len(database.get_messages()), 2)
+
     def test_new_decoder_version_creates_new_database_row(self):
         def decoder(iq_data, context):
             return {
