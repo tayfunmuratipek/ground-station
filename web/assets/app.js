@@ -14,5 +14,41 @@ function mediaLabel(message) {
 }
 function messageCard(m){const sat=m.satellite?.name||m.satellite_name||'Unknown satellite';const media=mediaLabel(m);const body=m.decoded_message??m.payload_text??m.raw_frame??(media?'':'No payload text available');return `<a class="message-card message-card-link" href="message.html?id=${encodeURIComponent(m.id||'')}"><div class="message-meta"><span>${esc(sat)}${m.demo?' <span class="demo-badge">Demo</span>':''}</span><span>${esc(fmtDate(m.received_at))}</span></div><div class="message-title">${esc(m.protocol||m.decoder_name||'Unclassified message')} · ${esc(frequency(m.frequency_hz))}</div>${body?`<div class="payload">${esc(body)}</div>`:''}${media?`<div class="message-media-label">${esc(media)}</div>`:''}<div class="card-open">View message details <span>↗</span></div></a>`}
 function renderLatest(data){const messages=Array.isArray(data.messages)?data.messages:[],events=Array.isArray(data.receptions)?data.receptions:[];$('message-count').textContent=Number(data.total_messages??messages.length).toLocaleString();const ids=new Set([...messages,...events].map(x=>x.satellite?.norad_id??x.norad_id).filter(x=>x!=null));$('satellite-count').textContent=ids.size;const last=[...messages,...events].map(x=>x.received_at).filter(Boolean).sort().at(-1);$('last-contact').textContent=last?fmtDate(last,{dateStyle:'short',timeStyle:'short'}):'—';$('last-contact-relative').textContent=last?(data.demo?'Most recent simulated reception':'Most recent recorded reception'):'No reception recorded';$('feed-updated').textContent='Updated '+fmtDate(data.updated_at);$('reception-rows').innerHTML=events.length?events.slice(0,10).map(e=>{const sat=e.satellite?.name||e.satellite_name||'Unknown',mode=e.modulation||e.protocol||'Unknown',result=e.demo?'Demo':(e.decoded?'Decoded':(e.status||'Captured')),cls=e.demo?'warn':(e.decoded?'good':(e.status==='error'?'warn':''));return `<tr><td>${esc(fmtDate(e.received_at,{dateStyle:'short',timeStyle:'medium'}))}</td><td>${esc(sat)}</td><td>${esc(frequency(e.frequency_hz))}</td><td>${esc(mode)}</td><td><span class="tag ${cls}">${esc(result)}</span></td></tr>`}).join(''):'<tr><td colspan="5" class="empty">No receptions recorded yet.</td></tr>';$('message-list').innerHTML=messages.length?messages.slice(0,10).map(messageCard).join(''):'<div class="empty">No decoded messages yet.</div>';$('signal-list').innerHTML=events.length?events.slice(0,7).map(e=>`<div class="signal-row"><span>${esc(e.satellite?.name||e.satellite_name||'Unknown signal')} · ${esc(frequency(e.frequency_hz))}</span><span>${esc(e.snr_db==null?'SNR —':`SNR ${e.snr_db} dB`)} / ${esc(fmtDate(e.received_at,{dateStyle:'short',timeStyle:'short'}))}</span></div>`).join(''):'<div class="empty">No signal events yet.</div>'}
-async function refresh(){if(!$('connection-label'))return;$('connection-label').textContent='Updating…';try{const [s,d]=await Promise.all([getJSON(STATION_URL),getJSON(LATEST_URL)]);renderStation(s);renderLatest(d);$('connection-label').textContent=d.demo?'Demo feed · simulated receptions':'JSON feed connected'}catch(e){console.error(e);$('connection-label').textContent='Data unavailable';$('reception-rows').innerHTML='<tr><td colspan="5" class="empty">Could not load JSON data.</td></tr>';showToast('Could not refresh station data')}}
-if($('connection-label')){$('refresh-button').addEventListener('click',()=>{refresh();showToast('Refreshing data…')});refresh();setInterval(refresh,60000)}
+const REFRESH_INTERVAL_MS = 30_000;
+let refreshing = false;
+let hasFeed = false;
+
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  const label = $('connection-label');
+  const button = $('refresh-button');
+  button.disabled = true;
+  label.textContent = 'Updating…';
+  try {
+    const [station, latest] = await Promise.all([getJSON(STATION_URL), getJSON(LATEST_URL)]);
+    renderStation(station);
+    renderLatest(latest);
+    hasFeed = true;
+    label.textContent = latest.demo ? 'Demo feed · simulated receptions' : 'JSON feed connected';
+  } catch (error) {
+    console.error(error);
+    label.textContent = hasFeed ? 'Refresh failed · showing last update' : 'Data unavailable';
+    if (!hasFeed) {
+      $('reception-rows').innerHTML = '<tr><td colspan="5" class="empty">Could not load JSON data.</td></tr>';
+    }
+  } finally {
+    button.disabled = false;
+    refreshing = false;
+  }
+}
+
+if ($('connection-label')) {
+  const refreshWhenVisible = () => {
+    if (!document.hidden) refresh();
+  };
+  $('refresh-button').addEventListener('click', refresh);
+  document.addEventListener('visibilitychange', refreshWhenVisible);
+  refreshWhenVisible();
+  setInterval(refreshWhenVisible, REFRESH_INTERVAL_MS);
+}

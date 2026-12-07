@@ -8,4 +8,40 @@ function mediaLabel(message) {
 }
 function card(m){const media=mediaLabel(m);const body=m.decoded_message??m.payload_text??m.raw_frame??(media?'':'No payload text available');return `<a class="message-card message-card-link" href="message.html?id=${encodeURIComponent(m.id||'')}"><div class="message-meta"><span>${esc(m.satellite?.name||m.satellite_name||'Unknown satellite')}${m.demo?' <span class="demo-badge">Demo</span>':''}</span><span>${esc(date(m.received_at))}</span></div><div class="message-title">${esc(m.protocol||m.decoder_name||'Unclassified')} · ${esc(freq(m.frequency_hz))}</div>${body?`<div class="payload">${esc(body)}</div>`:''}${media?`<div class="message-media-label">${esc(media)}</div>`:''}<div class="card-open">View message details <span>↗</span></div></a>`}
 function render(){const q=$('archive-filter').value.trim().toLowerCase();const rows=all.filter(m=>[m.id,m.satellite?.name,m.satellite_name,m.protocol,m.decoder_name,m.decoded_message,mediaLabel(m)].join(' ').toLowerCase().includes(q));$('archive-count').textContent=`${rows.length} message${rows.length===1?'':'s'}`;$('archive-list').innerHTML=rows.length?rows.map(card).join(''):'<div class="empty">No messages match this filter.</div>';}
-(async()=>{try{const latest=await json('data/public/latest.json');all=Array.isArray(latest.messages)?[...latest.messages]:[];const idx=await json('data/public/messages/index.json').catch(()=>({available_days:[]}));for(const day of idx.available_days||[]){const d=await json(`data/public/messages/${encodeURIComponent(day)}.json`).catch(()=>null);for(const m of d?.messages||[])if(!all.some(x=>x.id&&x.id===m.id))all.push(m)}all.sort((a,b)=>new Date(b.received_at||0)-new Date(a.received_at||0));render()}catch(e){console.error(e);$('archive-count').textContent='Archive unavailable';$('archive-list').innerHTML='<div class="empty">Could not load the public message archive.</div>'}})();$('archive-filter').addEventListener('input',render);
+const REFRESH_INTERVAL_MS = 30_000;
+let refreshing = false;
+let hasArchive = false;
+
+async function refreshArchive() {
+  if (document.hidden || refreshing) return;
+  refreshing = true;
+  try {
+    const [latest, index] = await Promise.all([
+      json('data/public/latest.json'),
+      json('data/public/messages/index.json')
+    ]);
+    const messages = new Map((latest.messages || []).map(message => [message.id, message]));
+    for (const day of index.available_days || []) {
+      const archive = await json(`data/public/messages/${encodeURIComponent(day)}.json`);
+      for (const message of archive.messages || []) {
+        if (!messages.has(message.id)) messages.set(message.id, message);
+      }
+    }
+    all = [...messages.values()].sort((a, b) => new Date(b.received_at || 0) - new Date(a.received_at || 0));
+    hasArchive = true;
+    render();
+  } catch (error) {
+    console.error(error);
+    if (!hasArchive) {
+      $('archive-count').textContent = 'Archive unavailable';
+      $('archive-list').innerHTML = '<div class="empty">Could not load the public message archive.</div>';
+    }
+  } finally {
+    refreshing = false;
+  }
+}
+
+$('archive-filter').addEventListener('input', render);
+document.addEventListener('visibilitychange', refreshArchive);
+refreshArchive();
+setInterval(refreshArchive, REFRESH_INTERVAL_MS);
