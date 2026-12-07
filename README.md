@@ -5,7 +5,7 @@ If you find this project useful and would like
 to support its continued development,
 consider buying me a coffee.
 
-[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/tayfunmuratipek)
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/kralmurat)
 
 # Ground Station
 
@@ -964,4 +964,4 @@ If you find this project useful and would like
 to support its continued development,
 consider buying me a coffee.
 
-[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/tayfunmuratipek)
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/kralmurat)
