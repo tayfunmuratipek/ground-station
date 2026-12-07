@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from app import database
 from app.public_export import export_public_snapshot
+from app.validate_public_archive import verify_public_archive
 
 
 class TestPublicExport(unittest.TestCase):
@@ -106,6 +107,22 @@ class TestPublicExport(unittest.TestCase):
         new_index = json.loads((later_output / "messages/index.json").read_text())
         self.assertEqual([page["count"] for page in new_index["pages"]], [2, 50])
         self.assertEqual(new_index["pages"][1]["path"], index["pages"][1]["path"])
+
+    def test_validation_rejects_missing_or_corrupted_published_media(self):
+        message_id = self.message("2026-12-07T12:00:00Z")
+        source = self.root / "beacon.wav"
+        source.write_bytes(b"fixture bytes")
+        self.manifest.write_text(json.dumps({str(message_id): [{"path": source.name}]}))
+        export_public_snapshot(self.db, self.output, [message_id], media_manifest=self.manifest)
+
+        self.assertEqual(verify_public_archive(self.output), (1, 1, 1))
+        attachment, = (self.output / "media").iterdir()
+        attachment.write_bytes(b"changed bytes")
+        with self.assertRaisesRegex(ValueError, "media hash mismatch"):
+            verify_public_archive(self.output)
+        attachment.unlink()
+        with self.assertRaisesRegex(ValueError, "missing or unsafe media file"):
+            verify_public_archive(self.output)
 
     def test_attachment_path_cannot_escape_manifest_directory(self):
         message_id = self.message("2026-12-07T12:00:00Z")

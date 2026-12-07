@@ -26,6 +26,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify public archive files
+        run: python3 -m app.validate_public_archive web/data/public
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 

@@ -1,0 +1,90 @@
+"""Verify the archive and media files that will be shipped to GitHub Pages."""
+
+import argparse
+import hashlib
+from pathlib import Path
+import re
+
+from app.public_export import FORMATS
+from app.public_publish import load_index, page_messages, read_json
+
+
+MEDIA_PATH = re.compile(r"media/([a-f0-9]{64})(\.[a-z0-9]+)")
+LEGACY_DAY = re.compile(r"\d{4}-\d{2}-\d{2}\.json")
+
+
+def verify_public_archive(public):
+    public = Path(public).resolve(strict=True)
+    archive = public / "messages"
+    index = load_index((archive / "index.json").read_bytes())
+    indexed_messages = {}
+    verified_media = {}
+
+    def verify_media(entries, origin):
+        for message in entries:
+            for attachment in message.get("media", []):
+                path = attachment["path"]
+                match = MEDIA_PATH.fullmatch(path)
+                if match is None or match[2] not in FORMATS:
+                    raise ValueError(f"{origin}: invalid media path {path!r}")
+                if path not in verified_media:
+                    asset = public / path
+                    if not asset.is_file() or asset.resolve() != asset:
+                        raise ValueError(f"{origin}: missing or unsafe media file {path}")
+                    with asset.open("rb") as media_file:
+                        sha256 = hashlib.file_digest(media_file, "sha256").hexdigest()
+                    if sha256 != match[1]:
+                        raise ValueError(f"{origin}: media hash mismatch for {path}")
+                    verified_media[path] = asset.stat().st_size
+                size = attachment.get("size_bytes")
+                if type(size) is not int or size != verified_media[path]:
+                    raise ValueError(f"{origin}: media size mismatch for {path}")
+
+    for path in sorted(set(index) | {
+        file.relative_to(archive).as_posix() for file in archive.glob("*/page-*.json")
+    }):
+        file = archive / path
+        if not file.is_file() or file.resolve() != file:
+            raise ValueError(f"Missing or unsafe archive page {path}")
+        entries = page_messages(path, file.read_bytes())
+        if path in index:
+            if len(entries) != index[path]["count"]:
+                raise ValueError(f"Incorrect message count for {path}")
+            for message in entries:
+                message_id = message["id"]
+                if message_id in indexed_messages:
+                    raise ValueError(f"Duplicate indexed message ID: {message_id}")
+                indexed_messages[message_id] = path
+        verify_media(entries, path)
+
+    # Legacy detail links can still load a day file directly.
+    for file in sorted(archive.glob("*.json")):
+        if LEGACY_DAY.fullmatch(file.name):
+            if file.resolve() != file:
+                raise ValueError(f"Unsafe legacy archive file {file.name}")
+            verify_media(read_json(file)["messages"], file.name)
+
+    latest = read_json(public / "latest.json")
+    if latest["total_messages"] != len(indexed_messages):
+        raise ValueError("Latest feed message total differs from the archive index")
+    for message in latest["messages"]:
+        page = indexed_messages.get(message["id"])
+        if page is None or message.get("archive_page") != page:
+            raise ValueError(f"Invalid latest feed archive link for {message['id']}")
+    verify_media(latest["messages"], "latest.json")
+    return len(index), len(indexed_messages), len(verified_media)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("public_directory", type=Path)
+    args = parser.parse_args()
+    try:
+        pages, messages, media = verify_public_archive(args.public_directory)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.exit(1, f"Public archive validation failed: {error}\n")
+    print(f"Verified {pages} indexed pages, {messages} messages and {media} media files.")
+
+
+if __name__ == "__main__":
+    main()
