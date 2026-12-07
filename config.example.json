@@ -17,7 +17,19 @@
     "database_dir": "/var/lib/ground-station/database",
     "archive_dir": "/var/lib/ground-station/archive",
     "raw_dir": "/var/lib/ground-station/raw",
+    "decoder_scratch_dir": "/var/lib/ground-station/decoder-work",
     "logs": "/opt/ground-station/logs"
+  },
+  "storage_limits": {
+    "raw_max_bytes": 75161927680,
+    "raw_min_free_bytes": 16106127360,
+    "scratch_max_bytes": 2147483648,
+    "scratch_min_free_bytes": 536870912,
+    "database_max_bytes": 4294967296,
+    "raw_mount": null,
+    "raw_uuid": null,
+    "scratch_mount": null,
+    "scratch_uuid": null
   },
   "sdr": {
     "enabled": false,

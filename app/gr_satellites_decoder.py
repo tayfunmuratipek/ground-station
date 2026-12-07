@@ -1,8 +1,10 @@
 import math
 import os
 import re
+import shutil
 import subprocess
 import tempfile
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from app.decoder_registry import DecoderDefinition
@@ -10,6 +12,7 @@ from app.decoder_registry import DecoderDefinition
 from app.iq_channelizer import IQChannelizer
 from app.iq_format_converter import IQFormatConverter
 from app.kiss_parser import KISSParser
+from app.storage_volume import StorageVolume
 
 
 class GrSatellitesDecoderError(RuntimeError):
@@ -41,10 +44,20 @@ class GrSatellitesDecoder:
         executable="/usr/bin/gr_satellites",
         timeout_seconds=600,
         doppler_at=None,
+        scratch_dir=None,
+        scratch_max_bytes=2 * 1024**3,
+        scratch_min_free_bytes=512 * 1024**2,
+        scratch_volume=None,
     ):
         self.executable = str(executable)
         self.timeout_seconds = int(timeout_seconds)
         self.doppler_at = doppler_at
+        self.scratch_dir = Path(scratch_dir) if scratch_dir else None
+        self.scratch_max_bytes = int(scratch_max_bytes)
+        self.scratch_min_free_bytes = int(scratch_min_free_bytes)
+        self.scratch_volume = scratch_volume or StorageVolume()
+        if self.scratch_max_bytes <= 0 or self.scratch_min_free_bytes < 0:
+            raise ValueError("Invalid decoder scratch limits")
 
         if self.timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
@@ -167,30 +180,28 @@ class GrSatellitesDecoder:
             "started_at": started_at,
         }
 
-    def _write_input_file(self, iq_chunks, input_path):
+    def _write_converted_input(self, iq_chunks, input_path, available_bytes):
         total_bytes = 0
-
-        with open(input_path, "xb") as destination:
+        with input_path.open("xb") as destination:
             for chunk in iq_chunks:
-                if not isinstance(
-                    chunk,
-                    (bytes, bytearray, memoryview),
-                ):
-                    raise GrSatellitesDecoderError(
-                        "IQ source produced a non-bytes chunk"
-                    )
-
+                if not isinstance(chunk, (bytes, bytearray, memoryview)):
+                    raise GrSatellitesDecoderError("IQ source produced a non-bytes chunk")
                 if not chunk:
                     continue
 
-                destination.write(chunk)
-                total_bytes += len(chunk)
+                converted_bytes = len(chunk) * 2
+                if total_bytes + converted_bytes > available_bytes:
+                    raise GrSatellitesDecoderError("Decoder scratch budget would be exceeded")
+                self.scratch_volume.check(input_path)
+                if shutil.disk_usage(input_path.parent).free - converted_bytes < self.scratch_min_free_bytes:
+                    raise GrSatellitesDecoderError("Insufficient free disk space for decoder scratch")
+
+                destination.write(IQFormatConverter.convert_chunk(chunk))
+                destination.flush()
+                total_bytes += converted_bytes
 
         if total_bytes == 0:
-            raise GrSatellitesDecoderError(
-                "IQ recording contains no samples"
-            )
-
+            raise GrSatellitesDecoderError("IQ recording contains no samples")
         return total_bytes
 
     def _run_gr_satellites(
@@ -372,60 +383,48 @@ class GrSatellitesDecoder:
         ):
             iq_chunks = self._prepare_nusat_channel(recording, normalized_metadata, iq_chunks)
 
-        with tempfile.TemporaryDirectory(
-            prefix="ground-station-gr-satellites-"
-        ) as temp_dir:
+        scratch_lock = nullcontext()
+        if self.scratch_dir is not None:
+            self.scratch_volume.prepare(self.scratch_dir)
+            scratch_lock = self.scratch_volume.lock(self.scratch_dir)
 
-            temp_path = Path(temp_dir)
+        with scratch_lock as device:
+            occupied = 0
+            if self.scratch_dir is not None:
+                occupied = sum(
+                    path.stat().st_size
+                    for path in self.scratch_dir.rglob("*")
+                    if path.is_file()
+                )
+            available = self.scratch_max_bytes - occupied
+            with tempfile.TemporaryDirectory(
+                prefix="ground-station-gr-satellites-", dir=self.scratch_dir,
+            ) as temp_dir:
+                work_dir = Path(temp_dir)
+                self.scratch_volume.check(work_dir)
+                if device is not None and work_dir.stat().st_dev != device:
+                    raise GrSatellitesDecoderError("Decoder scratch volume changed")
 
-            source_path = temp_path / "source_ci8.iq"
-            converted_path = temp_path / "converted_int16.iq"
-            kiss_path = temp_path / "decoded.kiss"
+                converted_path = work_dir / "converted_int16.iq"
+                kiss_path = work_dir / "decoded.kiss"
+                input_bytes = self._write_converted_input(iq_chunks, converted_path, available)
 
-            input_bytes = self._write_input_file(
-                iq_chunks,
-                source_path,
-            )
-
-            conversion = IQFormatConverter.convert_file(
-                source_path,
-                converted_path,
-            )
-
-            if conversion["input_bytes"] != input_bytes:
-                raise GrSatellitesDecoderError(
-                    "IQ conversion input size mismatch"
+                self._run_gr_satellites(
+                    norad_id=normalized_metadata["norad_id"],
+                    sample_rate_hz=normalized_metadata["sample_rate_hz"],
+                    started_at=normalized_metadata["started_at"],
+                    input_path=converted_path,
+                    kiss_path=kiss_path,
                 )
 
-            if conversion["output_bytes"] != input_bytes * 2:
-                raise GrSatellitesDecoderError(
-                    "IQ conversion output size mismatch"
-                )
+                if not kiss_path.exists():
+                    raise GrSatellitesDecoderError(
+                        "gr-satellites did not create its KISS output file"
+                    )
+                if kiss_path.stat().st_size > available - input_bytes:
+                    raise GrSatellitesDecoderError("Decoder output exceeded the scratch budget")
+                return self._parse_messages(kiss_path, recording, metadata, normalized_metadata)
 
-            execution = self._run_gr_satellites(
-                norad_id=normalized_metadata["norad_id"],
-                sample_rate_hz=(
-                    normalized_metadata["sample_rate_hz"]
-                ),
-                started_at=normalized_metadata["started_at"],
-                input_path=converted_path,
-                kiss_path=kiss_path,
-            )
-
-            if not kiss_path.exists():
-                raise GrSatellitesDecoderError(
-                    "gr-satellites did not create its KISS output file"
-                )
-
-            messages = self._parse_messages(
-                kiss_path,
-                recording,
-                metadata,
-                normalized_metadata,
-            )
-
-
-            return messages
 
 def load_supported_norad_ids(
     yaml_directory="/usr/lib/python3/dist-packages/satellites/satyaml",
@@ -488,6 +487,10 @@ def register_gr_satellites_decoder(
     timeout_seconds=600,
     *,
     doppler_at=None,
+    scratch_dir=None,
+    scratch_max_bytes=2 * 1024**3,
+    scratch_min_free_bytes=512 * 1024**2,
+    scratch_volume=None,
 ):
     executable_path = Path(executable)
     profile_directory = (
@@ -518,6 +521,10 @@ def register_gr_satellites_decoder(
         executable=executable,
         timeout_seconds=timeout_seconds,
         doppler_at=doppler_at,
+        scratch_dir=scratch_dir,
+        scratch_max_bytes=scratch_max_bytes,
+        scratch_min_free_bytes=scratch_min_free_bytes,
+        scratch_volume=scratch_volume,
     )
 
     definition = DecoderDefinition(

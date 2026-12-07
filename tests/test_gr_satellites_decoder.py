@@ -197,6 +197,19 @@ class TestGrSatellitesDecoder(unittest.TestCase):
 
         self.assertEqual(len(messages), 1)
 
+    def test_decoder_scratch_budget_fails_before_subprocess(self):
+        scratch = Path(self.temp_dir.name) / "scratch"
+        scratch.mkdir()
+        (scratch / "previous-job").write_bytes(b"old")
+        decoder = GrSatellitesDecoder(
+            scratch_dir=scratch, scratch_max_bytes=6, scratch_min_free_bytes=0,
+        )
+        with patch.object(decoder, "_run_gr_satellites") as run:
+            with self.assertRaisesRegex(GrSatellitesDecoderError, "scratch budget"):
+                decoder.decode(iter([b"ab"]), self.context)
+        run.assert_not_called()
+        self.assertEqual(list(scratch.iterdir()), [scratch / "previous-job"])
+
     def test_empty_iq_input_rejected(self):
         with self.assertRaises(GrSatellitesDecoderError):
             self.decoder.decode(

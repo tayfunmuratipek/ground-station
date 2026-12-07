@@ -1,6 +1,7 @@
 import logging
 
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from app.database import get_connection
 
@@ -61,7 +62,13 @@ def _safe_sessions_cte():
                 SELECT 1
                 FROM capture_segments seg
                 WHERE seg.capture_session_key = cs.session_key
-                  AND seg.status IN ('completed', 'recording')
+                  AND (
+                      seg.status = 'recording'
+                      OR (
+                          seg.status = 'completed'
+                          AND COALESCE(json_extract(seg.metadata, '$.capture_mode'), '') != 'dry_run'
+                      )
+                  )
             )
             AND NOT EXISTS (
                 SELECT 1
@@ -417,6 +424,15 @@ def run_retention_report(now=None, delete=False):
             ).fetchone()[0]
 
             report["deleted"] = deleted
+
+        database_path = connection.execute("PRAGMA database_list").fetchone()["file"]
+        database_files = {}
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            try:
+                database_files[suffix or "main"] = Path(database_path + suffix).stat().st_size
+            except FileNotFoundError:
+                database_files[suffix or "main"] = 0
+        report["database_bytes"] = database_files
 
     if delete:
         try:

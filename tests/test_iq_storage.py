@@ -39,6 +39,14 @@ class TestIQStorage(unittest.TestCase):
             free=free,
         )
 
+    def test_storage_inventory_is_scanned_once_per_recording(self):
+        with patch.object(
+            self.storage, "_completed_storage_bytes", wraps=self.storage._completed_storage_bytes,
+        ) as inventory:
+            recording = self.storage.write_recording(iter([b"abcd", b"efgh"]), self.metadata)
+        inventory.assert_called_once_with()
+        self.assertEqual(self.storage.read_recording(recording["iq_file_path"])["file_size_bytes"], 8)
+
     @patch("app.iq_storage.shutil.disk_usage")
     def test_write_recording_rejects_empty_iq(self, disk_usage):
         disk_usage.return_value = self.mock_disk_usage()

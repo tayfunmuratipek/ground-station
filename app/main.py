@@ -21,6 +21,7 @@ from app.capture_executor import CaptureExecutor
 from app.capture_pipeline import CapturePipeline
 from app.retention import run_retention_report
 from app.iq_storage import IQStorage
+from app.storage_volume import StorageVolume
 from app.decoder_registry import DecoderRegistry
 from app.decoder_pipeline import DecoderPipeline
 from app.decode_retry_executor import DecodeRetryExecutor
@@ -66,10 +67,10 @@ def setup_logging(config):
     )
 
 
-def prepare_storage(config):
-    for directory in config["storage"].values():
-        path = Path(directory)
-        path.mkdir(parents=True, exist_ok=True)
+def prepare_storage(config, recording_volume=None, scratch_volume=None):
+    volumes = {"raw_dir": recording_volume, "decoder_scratch_dir": scratch_volume}
+    for key, directory in config["storage"].items():
+        path = (volumes.get(key) or StorageVolume()).prepare(directory)
         logging.info("Storage ready: %s", path)
 
 
@@ -114,13 +115,16 @@ def start_ground_station():
     logging.info("Hostname: %s", station["hostname"])
     logging.info("====================================")
 
-    prepare_storage(config)
+    limits = config.get("storage_limits", {})
+    recording_volume = StorageVolume(limits.get("raw_mount"), limits.get("raw_uuid"))
+    scratch_volume = StorageVolume(limits.get("scratch_mount"), limits.get("scratch_uuid"))
+    prepare_storage(config, recording_volume, scratch_volume)
 
     database_path = (
         Path(config["storage"]["database_dir"])
         / "groundstation.db"
     )
-    configure_database(database_path)
+    configure_database(database_path, max_bytes=limits.get("database_max_bytes"))
 
     initialize_database()
     logging.info("Database initialized successfully")
@@ -157,12 +161,24 @@ def start_ground_station():
 
     iq_storage = IQStorage(
         base_dir=config["storage"]["raw_dir"],
+        max_storage_bytes=limits.get("raw_max_bytes", 70 * 1024**3),
+        min_free_bytes=limits.get("raw_min_free_bytes", 15 * 1024**3),
+        volume=recording_volume,
     )
 
     segment_manager = CaptureSegmentManager()
 
     decoder_registry = DecoderRegistry()
-    register_gr_satellites_decoder(decoder_registry, doppler_at=tracker.get_doppler)
+    register_gr_satellites_decoder(
+        decoder_registry,
+        doppler_at=tracker.get_doppler,
+        scratch_dir=config["storage"].get(
+            "decoder_scratch_dir", Path(config["storage"]["raw_dir"]).parent / "decoder-work",
+        ),
+        scratch_max_bytes=limits.get("scratch_max_bytes", 2 * 1024**3),
+        scratch_min_free_bytes=limits.get("scratch_min_free_bytes", 512 * 1024**2),
+        scratch_volume=scratch_volume,
+    )
 
     decoder_pipeline = DecoderPipeline(
         registry=decoder_registry,

@@ -8,6 +8,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from app.storage_volume import StorageVolume
+
 
 class IQStorageError(RuntimeError):
     """Raised when IQ storage operations cannot be completed."""
@@ -28,6 +30,8 @@ class IQStorage:
         max_storage_bytes=70 * 1024**3,
         min_free_bytes=15 * 1024**3,
         chunk_size=4 * 1024 * 1024,
+        *,
+        volume=None,
     ):
         self.base_dir = Path(base_dir)
         self.max_storage_bytes = int(max_storage_bytes)
@@ -43,10 +47,8 @@ class IQStorage:
         if self.chunk_size <= 0:
             raise ValueError("chunk_size must be positive")
 
-        self.base_dir.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
+        self.volume = volume or StorageVolume()
+        self.volume.prepare(self.base_dir)
 
     @staticmethod
     def _utc_datetime(value=None):
@@ -152,6 +154,7 @@ class IQStorage:
         return total
 
     def get_storage_status(self, exclude_path=None):
+        self.volume.check(self.base_dir)
         usage = shutil.disk_usage(self.base_dir)
 
         return {
@@ -166,37 +169,12 @@ class IQStorage:
             "min_free_bytes": self.min_free_bytes,
         }
 
-    def _check_storage_capacity(
-        self,
-        expected_bytes,
-        in_progress_bytes=0,
-        in_progress_path=None,
-    ):
-        expected_bytes = int(expected_bytes)
-        in_progress_bytes = int(in_progress_bytes)
-
-        if expected_bytes < 0 or in_progress_bytes < 0:
-            raise ValueError("Storage byte counts cannot be negative")
-
-        status = self.get_storage_status(
-            exclude_path=in_progress_path,
-        )
-
-        projected_recording_bytes = (
-            status["recordings_bytes"]
-            + in_progress_bytes
-            + expected_bytes
-        )
-
-        if projected_recording_bytes > self.max_storage_bytes:
-            raise IQStorageError(
-                "IQ recording storage budget would be exceeded"
-            )
-
-        if status["free_bytes"] - expected_bytes < self.min_free_bytes:
-            raise IQStorageError(
-                "Insufficient free disk space for IQ recording"
-            )
+    def _check_storage_capacity(self, expected_bytes, existing_bytes, in_progress_bytes=0):
+        self.volume.check(self.base_dir)
+        if existing_bytes + in_progress_bytes + expected_bytes > self.max_storage_bytes:
+            raise IQStorageError("IQ recording storage budget would be exceeded")
+        if shutil.disk_usage(self.base_dir).free - expected_bytes < self.min_free_bytes:
+            raise IQStorageError("Insufficient free disk space for IQ recording")
 
     def _recording_directory(self, metadata, started_at):
         date_path = started_at.strftime("%Y/%m/%d")
@@ -209,29 +187,14 @@ class IQStorage:
             / f'{metadata["norad_id"]}_{satellite_name}'
         )
 
-        satellite_dir.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
+        return self.volume.prepare(satellite_dir)
 
-        return satellite_dir
+    def write_recording(self, iq_data, metadata, started_at=None, recording_id=None):
+        """Write and verify one complete IQ recording under the volume lock."""
+        with self.volume.lock(self.base_dir) as device:
+            return self._write_recording(iq_data, metadata, started_at, recording_id, device)
 
-    def write_recording(
-        self,
-        iq_data,
-        metadata,
-        started_at=None,
-        recording_id=None,
-    ):
-        """
-        Write one complete IQ recording.
-
-        iq_data may be bytes, bytearray, memoryview, or an iterable
-        yielding byte chunks.
-
-        Returns paths, file size, checksum and final metadata.
-        """
-
+    def _write_recording(self, iq_data, metadata, started_at, recording_id, device):
         metadata = self._validate_metadata(metadata)
         started_at = self._utc_datetime(started_at)
 
@@ -271,13 +234,16 @@ class IQStorage:
         digest = hashlib.sha256()
         file_size = 0
 
-        self._check_storage_capacity(
-            0,
-            in_progress_path=partial_iq_path,
-        )
+        existing_bytes = self._completed_storage_bytes()
+        expected_bytes = memoryview(iq_data).nbytes if isinstance(
+            iq_data, (bytes, bytearray, memoryview),
+        ) else 0
+        self._check_storage_capacity(expected_bytes, existing_bytes)
 
         try:
             with partial_iq_path.open("xb") as output:
+                if device is not None and os.fstat(output.fileno()).st_dev != device:
+                    raise IQStorageError("IQ output no longer points to the configured volume")
                 if isinstance(
                     iq_data,
                     (bytes, bytearray, memoryview),
@@ -309,11 +275,7 @@ class IQStorage:
 
                     chunk = memoryview(chunk)
 
-                    self._check_storage_capacity(
-                        len(chunk),
-                        in_progress_bytes=file_size,
-                        in_progress_path=partial_iq_path,
-                    )
+                    self._check_storage_capacity(len(chunk), existing_bytes, file_size)
 
                     output.write(chunk)
                     digest.update(chunk)
@@ -336,10 +298,13 @@ class IQStorage:
                 "sha256": digest.hexdigest(),
             }
 
+            self.volume.check(directory)
             with partial_metadata_path.open(
                 "x",
                 encoding="utf-8",
             ) as output:
+                if device is not None and os.fstat(output.fileno()).st_dev != device:
+                    raise IQStorageError("IQ metadata no longer points to the configured volume")
                 json.dump(
                     recording_metadata,
                     output,
@@ -392,6 +357,7 @@ class IQStorage:
         Load and validate metadata for a completed IQ recording.
         """
         iq_path = Path(iq_file_path).resolve()
+        self.volume.check(iq_path)
 
         try:
             iq_path.relative_to(self.base_dir.resolve())

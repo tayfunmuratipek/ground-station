@@ -12,13 +12,20 @@ DATABASE_PATH = Path(
     "/var/lib/ground-station/database/groundstation.db"
 )
 
-def configure_database(database_path):
-    global DATABASE_PATH
+DATABASE_MAX_BYTES = None
+
+
+def configure_database(database_path, max_bytes=None):
+    global DATABASE_PATH, DATABASE_MAX_BYTES
 
     if not database_path:
         raise ValueError("Database path is required")
 
+    if max_bytes is not None and int(max_bytes) < 64 * 1024:
+        raise ValueError("Database budget must be at least 64 KiB")
     DATABASE_PATH = Path(database_path)
+    DATABASE_MAX_BYTES = int(max_bytes) if max_bytes is not None else None
+
 
 @contextmanager
 def get_connection():
@@ -27,9 +34,12 @@ def get_connection():
         timeout=30,
     )
     connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-
     try:
+        connection.execute("PRAGMA foreign_keys = ON")
+        if DATABASE_MAX_BYTES is not None:
+            page_size = connection.execute("PRAGMA page_size").fetchone()[0]
+            pages = DATABASE_MAX_BYTES // page_size
+            connection.execute(f"PRAGMA max_page_count = {pages}").fetchone()
         with connection:
             yield connection
     finally:

@@ -266,6 +266,24 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(report["deleted"]["capture_segments"], 1)
         self.assertEqual(report["capture_sessions"]["protected"], 3)
 
+    def test_only_old_fileless_dry_run_segments_are_deleted(self):
+        self._insert_session("dry_run")
+        self._insert_segment("dry_run")
+        self._insert_session("dry_run_with_file")
+        self._insert_segment("dry_run_with_file", iq_file_path="/keep.iq")
+        with database.get_connection() as connection:
+            connection.execute("""
+                UPDATE capture_segments
+                SET status = 'completed', metadata = '{"capture_mode":"dry_run"}'
+            """)
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = retention.run_retention_report(now=self.now, delete=True)
+        self.assertEqual(report["deleted"]["capture_sessions"], 1)
+        self.assertEqual(report["deleted"]["capture_segments"], 1)
+        self.assertIsNone(database.get_capture_session("dry_run"))
+        self.assertIsNotNone(database.get_capture_session("dry_run_with_file"))
+
     def test_completed_and_recording_segments_are_protected(self):
         for status in ("completed", "recording"):
             with self.subTest(status=status):

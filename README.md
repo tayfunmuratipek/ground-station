@@ -1011,3 +1011,40 @@ archive index and referenced pages. Each page must match its SHA-256 and
 include the queued public metadata. Git failures get a persisted retry delay.
 A pending Pages deployment is checked again after 60 seconds. The publisher
 does not delete local records or IQ files.
+
+## Local storage and database backups
+
+The Pi service accepts a `storage_limits` object in its local station JSON.
+See `config.example.json` for byte limits and optional mount settings. Set
+`storage.decoder_scratch_dir` to a dedicated directory for decoder work.
+Completed temporary jobs remove their work directories. An interrupted job's
+leftover files count toward the scratch budget.
+
+When moving IQ or decoder scratch to a dedicated Linux filesystem, set the
+corresponding `raw_mount` or `scratch_mount` and the matching UUID. The
+configured directory must be under that mounted volume. IQ writes serialize
+across cooperating recorders and check free space while capturing. Decoder
+work stages only the converted IQ and checks the KISS output size before
+reading it. This is a staging budget, not a filesystem quota on the child
+process. The optional SQLite limit applies to the station database connections
+opened by the receiver and to the main database pages. The retention report
+logs SQLite journal and WAL sizes separately.
+
+Retention can remove old, explicitly marked dry-run segments with no IQ
+links, prior IQ attempts, messages or decode jobs. It keeps payloads and IQ
+files. A Pages receipt confirms a metadata publication and does not
+acknowledge a raw recording backup.
+
+To create a consistent SQLite snapshot, run the backup command with a new
+destination. For a USB backup, set the mount and UUID to the values of the
+actual device. The command checks the available space, uses SQLite's backup
+API, checks the resulting database and prints its SHA-256. Test restoring into
+a separate directory before using a backup for recovery.
+
+```bash
+clear
+cd /opt/ground-station &&
+.venv/bin/python -m app.database_backup \
+  --db /var/lib/ground-station/database/groundstation.db \
+  --output "$HOME/groundstation-$(date -u +%Y%m%dT%H%M%SZ).db"
+```
