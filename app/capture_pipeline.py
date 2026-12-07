@@ -197,6 +197,15 @@ class CapturePipeline:
             session_metadata
         )
 
+    def _write_source_recording(self, source, duration_seconds, **recording_options):
+        chunks = source.read_chunks(duration_seconds=duration_seconds)
+        try:
+            return self.iq_storage.write_recording(iq_data=chunks, **recording_options)
+        finally:
+            close = getattr(chunks, "close", None)
+            if close is not None:
+                close()
+
     @staticmethod
     def _segment_source_options(segment, source_options):
         options = dict(source_options or {})
@@ -369,10 +378,9 @@ class CapturePipeline:
                     f"Unable to start capture segment {segment_id}"
                 )
 
-            recording = self.iq_storage.write_recording(
-                iq_data=source.read_chunks(
-                    duration_seconds=capture_duration_seconds,
-                ),
+            recording = self._write_source_recording(
+                source,
+                capture_duration_seconds,
                 metadata=metadata,
                 started_at=started_at,
                 recording_id=recording_id,
@@ -734,10 +742,9 @@ class CapturePipeline:
                     f"Unable to start capture segment {segment_id}"
                 )
 
-            recording = self.iq_storage.write_recording(
-                iq_data=source.read_chunks(
-                    duration_seconds=duration_seconds,
-                ),
+            recording = self._write_source_recording(
+                source,
+                duration_seconds,
                 metadata=metadata,
                 started_at=started_at,
                 recording_id=recording_id,
