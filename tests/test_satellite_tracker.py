@@ -13,6 +13,67 @@ from unittest.mock import Mock, patch
 from app.satellite_tracker import SatelliteTracker
 
 
+class TestCelesTrakCatalogDownload(unittest.TestCase):
+
+    # OMM columns and sample record consumed by the tracker.
+    header = (
+        "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,"
+        "RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,"
+        "CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,"
+        "MEAN_MOTION_DOT,MEAN_MOTION_DDOT"
+    )
+    row = (
+        "ISS,1998-067A,2026-11-01T10:00:00.000000,15.5,0.001,51.6,20,30,40,"
+        "0,U,25544,999,1,0.0001,0.00001,0"
+    )
+
+    def setUp(self):
+        cache_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(cache_dir.cleanup)
+        self.tracker = SatelliteTracker.__new__(SatelliteTracker)
+        self.tracker.cache_dir = Path(cache_dir.name)
+        self.tracker.session = Mock()
+        self.cache = self.tracker._cache_path("active")
+
+    def download(self, content, status_code=200):
+        self.tracker.session.get.return_value = Mock(
+            text=content, status_code=status_code, headers={}, links={},
+        )
+        return self.tracker._download_source("active", "GROUP", "active", force=True)
+
+    def test_invalid_second_row_preserves_previous_snapshot(self):
+        previous = f"{self.header}\n{self.row}\n"
+        self.cache.write_text(previous, encoding="utf-8")
+
+        for bad_row in (
+            "Second,2020-001A,2026-11-01T10:00:00",
+            self.row.replace(",15.5,", ",nan,"),
+            self.row.replace(",25544,", ",invalid,"),
+            self.row.replace("2026-11-01T10:00:00.000000", "invalid"),
+        ):
+            with self.subTest(bad_row=bad_row):
+                self.assertEqual(self.download(f"{previous}{bad_row}\n"), "stale")
+                self.assertEqual(self.cache.read_text(encoding="utf-8"), previous)
+
+    def test_missing_omm_columns_without_cache_is_rejected(self):
+        self.assertEqual(self.download("NORAD_CAT_ID\n25544\n"), "failed")
+        self.assertFalse(self.cache.exists())
+
+    def test_partial_http_response_preserves_previous_snapshot(self):
+        previous = f"{self.header}\n{self.row}\n"
+        self.cache.write_text(previous, encoding="utf-8")
+        self.assertEqual(self.download(previous, status_code=206), "stale")
+        self.assertEqual(self.cache.read_text(encoding="utf-8"), previous)
+
+    def test_complete_replacement_can_remove_records(self):
+        complete = f"{self.header}\n{self.row}\n"
+        previous = complete + self.row.replace(",25544,", ",25545,") + "\n"
+        self.cache.write_text(previous, encoding="utf-8")
+
+        self.assertEqual(self.download(complete), "downloaded")
+        self.assertEqual(self.cache.read_text(encoding="utf-8"), complete)
+
+
 class TestSatelliteTrackerOrbitalCache(unittest.TestCase):
 
     def setUp(self):

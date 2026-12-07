@@ -1,6 +1,7 @@
 import csv
 import json
 import logging
+import math
 import time
 from datetime import datetime, timedelta, timezone
 from io import StringIO
@@ -103,6 +104,45 @@ class SatelliteTracker:
         age = datetime.now().timestamp() - path.stat().st_mtime
         return age < self.CACHE_HOURS * 3600
 
+    def _validate_omm_csv(self, content):
+        integer_fields = ("EPHEMERIS_TYPE", "ELEMENT_SET_NO", "REV_AT_EPOCH")
+        numeric_fields = (
+            "MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE",
+            "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR", "MEAN_MOTION_DOT",
+            "MEAN_MOTION_DDOT",
+        )
+        required_fields = {
+            "NORAD_CAT_ID", "EPOCH", "OBJECT_NAME", "OBJECT_ID",
+            "CLASSIFICATION_TYPE", *integer_fields, *numeric_fields,
+        }
+
+        reader = csv.DictReader(StringIO(content), strict=True)
+        headers = reader.fieldnames or []
+        if not required_fields.issubset(headers) or len(headers) != len(set(headers)):
+            raise ValueError("Invalid CelesTrak OMM CSV header")
+
+        record_count = 0
+        for row in reader:
+            try:
+                if None in row or None in row.values():
+                    raise ValueError("CSV row width differs from header")
+                if int(row["NORAD_CAT_ID"]) <= 0:
+                    raise ValueError("Invalid NORAD ID")
+                self._parse_omm_epoch(row["EPOCH"])
+                for field in integer_fields:
+                    int(row[field])
+                if not all(math.isfinite(float(row[field])) for field in numeric_fields):
+                    raise ValueError("Non-finite orbital field")
+                if float(row["MEAN_MOTION"]) <= 0 or not 0 <= float(row["ECCENTRICITY"]) < 1:
+                    raise ValueError("Invalid mean motion or eccentricity")
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Invalid CelesTrak OMM record at line {reader.line_num}") from exc
+            record_count += 1
+
+        if not record_count:
+            raise ValueError("CelesTrak OMM CSV contains no records")
+        return record_count
+
     def _download_source(
         self,
         source,
@@ -129,34 +169,24 @@ class SatelliteTracker:
             )
             response.raise_for_status()
 
-            content = response.text.strip()
-            if not content:
-                raise RuntimeError("Empty catalog response")
+            if (
+                response.status_code == 206
+                or "Content-Range" in response.headers
+                or "next" in response.links
+            ):
+                raise ValueError("Incomplete CelesTrak catalog response")
 
-            reader = csv.DictReader(StringIO(content))
-            headers = reader.fieldnames or []
-
-            if "NORAD_CAT_ID" not in headers:
-                raise RuntimeError(
-                    "Response is not a valid CelesTrak OMM CSV"
-                )
-
-            rows = list(reader)
-            if not rows:
-                raise RuntimeError("Catalog contains no records")
-
-            # Validate at least one record before replacing the cache.
-            if not any(row.get("NORAD_CAT_ID") for row in rows):
-                raise RuntimeError("No valid NORAD IDs in catalog")
+            content = response.text.lstrip("\ufeff")
+            record_count = self._validate_omm_csv(content)
 
             temporary_path = cache_path.with_suffix(".tmp")
-            temporary_path.write_text(content + "\n", encoding="utf-8")
+            temporary_path.write_text(content, encoding="utf-8")
             temporary_path.replace(cache_path)
 
             logger.info(
                 "Catalog %s downloaded: %d records",
                 source,
-                len(rows),
+                record_count,
             )
             return "downloaded"
 
