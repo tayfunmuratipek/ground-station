@@ -9,10 +9,12 @@ records are preserved without inferring a nominal carrier.
 from datetime import datetime, timezone
 from math import isfinite
 
+from app.decoder_context import build_decoder_contexts
 from app.signal_profiles import (
     NUSAT_1_CHANNEL_BANDWIDTH_HZ,
     NUSAT_1_DOWNLINK_HZ,
     NUSAT_1_NORAD_ID,
+    channel_profile,
     NUSAT_1_RF_TRANSITION_HZ,
 )
 
@@ -158,18 +160,28 @@ class FrequencyTracker:
         return results
 
     @staticmethod
-    def _required_half_bandwidth(norad_id, transmitter, frequency_hz):
+    def _required_half_bandwidth(task, transmitter, frequency_hz):
         try:
             bandwidth = float(transmitter.get("occupied_bandwidth_hz") or 0)
         except (OverflowError, TypeError, ValueError):
             bandwidth = 0
         if not isfinite(bandwidth) or bandwidth < 0:
             bandwidth = 0
-        if norad_id == NUSAT_1_NORAD_ID and frequency_hz == NUSAT_1_DOWNLINK_HZ:
+        if int(task["norad_id"]) == NUSAT_1_NORAD_ID and frequency_hz == NUSAT_1_DOWNLINK_HZ:
             # Leave transition space beyond the decoder passband at either RF edge.
             bandwidth = max(
                 bandwidth, NUSAT_1_CHANNEL_BANDWIDTH_HZ + 2 * NUSAT_1_RF_TRANSITION_HZ,
             )
+        else:
+            contexts = build_decoder_contexts({"transmitters": [{
+                **transmitter, "norad_id": task["norad_id"],
+                "satellite_name": task.get("satellite_name"),
+            }]})
+            for context in contexts:
+                profile = channel_profile(context)
+                if profile is not None:
+                    passband, _, transition = profile
+                    bandwidth = max(bandwidth, passband + 2 * transition)
         return bandwidth / 2
 
     def estimate_task_rf_bounds(self, tasks, at_time):
@@ -205,7 +217,7 @@ class FrequencyTracker:
                 if not isfinite(carrier) or carrier <= 0:
                     continue
 
-                half_bandwidth = self._required_half_bandwidth(norad_id, transmitter, carrier)
+                half_bandwidth = self._required_half_bandwidth(task, transmitter, carrier)
                 frequencies.extend((carrier - half_bandwidth, carrier + half_bandwidth))
                 for sample_time in sample_times:
                     tracked, = self.track_transmitters(

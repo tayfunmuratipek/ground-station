@@ -13,11 +13,7 @@ from app.iq_channelizer import IQChannelizer
 from app.iq_format_converter import IQFormatConverter
 from app.kiss_parser import KISSParser
 from app.storage_volume import StorageVolume
-from app.signal_profiles import (
-    NUSAT_1_CHANNEL_BANDWIDTH_HZ,
-    NUSAT_1_DOWNLINK_HZ,
-    NUSAT_1_NORAD_ID,
-)
+from app.signal_profiles import channel_profile
 
 
 class GrSatellitesDecoderError(RuntimeError):
@@ -331,31 +327,32 @@ class GrSatellitesDecoder:
 
         return messages
 
-    def _prepare_nusat_channel(self, recording, metadata, chunks):
-        """Center the NuSat 1 40 kbaud downlink before invoking its profile."""
-        frequency_hz = NUSAT_1_DOWNLINK_HZ
+    def _prepare_channel(self, recording, metadata, chunks, frequency_hz, profile):
+        """Center the selected downlink before invoking its decoder."""
+        bandwidth_hz, minimum_rate_hz, _ = profile
         input_rate = metadata["sample_rate_hz"]
         if self.doppler_at is None:
-            raise GrSatellitesDecoderError("NuSat 1 Doppler provider is unavailable")
+            raise GrSatellitesDecoderError("Doppler provider is unavailable for channel extraction")
 
-        # Keep the verified 170 kHz passband with at least 192 kHz output.
         decimation = next(
-            (factor for factor in range(input_rate // 192_000, 0, -1)
+            (factor for factor in range(input_rate // minimum_rate_hz, 0, -1)
              if input_rate % factor == 0),
             1,
         )
+        if input_rate < minimum_rate_hz:
+            raise GrSatellitesDecoderError("IQ sample rate is too low for the channel profile")
         duration = (recording["file_size_bytes"] // 2) / input_rate
         started_at = datetime.fromisoformat(recording["metadata"]["started_at"])
         offsets = [*range(0, math.ceil(duration), 5), duration]
         track = [
             [offset, self.doppler_at(
-                NUSAT_1_NORAD_ID, frequency_hz, started_at + timedelta(seconds=offset),
+                metadata["norad_id"], frequency_hz, started_at + timedelta(seconds=offset),
             )["doppler_shift_hz"]]
             for offset in offsets
         ]
         channelizer = IQChannelizer(
             input_rate, frequency_hz - metadata["center_frequency_hz"],
-            NUSAT_1_CHANNEL_BANDWIDTH_HZ, decimation, doppler_track=track,
+            bandwidth_hz, decimation, doppler_track=track,
         )
         metadata.update(
             center_frequency_hz=frequency_hz,
@@ -379,14 +376,11 @@ class GrSatellitesDecoder:
         recording, metadata = self._get_recording_metadata(context)
 
         normalized_metadata = self._validate_metadata(metadata)
-        if (
-            normalized_metadata["norad_id"] == NUSAT_1_NORAD_ID
-            and context.get("protocol") == "NUSAT"
-            and context.get("modulation") == "FSK"
-            and context.get("frequency_hz") == NUSAT_1_DOWNLINK_HZ
-            and context.get("symbol_rate") in (None, 40_000, "40000")
-        ):
-            iq_chunks = self._prepare_nusat_channel(recording, normalized_metadata, iq_chunks)
+        profile = channel_profile({**context, "norad_id": normalized_metadata["norad_id"]})
+        if profile is not None:
+            iq_chunks = self._prepare_channel(
+                recording, normalized_metadata, iq_chunks, float(context["frequency_hz"]), profile,
+            )
 
         scratch_lock = nullcontext()
         if self.scratch_dir is not None:

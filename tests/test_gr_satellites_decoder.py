@@ -3,6 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, Mock
 
+import numpy as np
+
 from app.gr_satellites_decoder import (
     GrSatellitesDecoder,
     GrSatellitesDecoderError,
@@ -178,6 +180,51 @@ class TestGrSatellitesDecoder(unittest.TestCase):
             message["captured_at"],
             "2026-11-30T12:00:00+00:00",
         )
+
+    def test_isolates_two_profiles_from_one_doppler_shifted_iq_recording(self):
+        rate = 384_000
+        center = 436_365_000
+        samples = np.arange(rate // 10) / rate
+        configs = [
+            (41557, center + 80_000, "NUSAT", "FSK", 40_000, 192_000, 55),
+            (12345, center - 90_000, "AX25", "AFSK", 1_200, 48_000, 25),
+        ]
+        wave = np.zeros(len(samples), dtype=complex)
+        for norad, frequency, *_rest, amplitude in configs:
+            shift = 500 if norad == 41557 else -300
+            phase = (frequency - center + shift + 2_000) * samples + 500 * samples**2
+            wave += amplitude * np.exp(2j * np.pi * phase)
+        raw = np.rint(np.column_stack((wave.real, wave.imag))).astype(np.int8).tobytes()
+
+        def doppler(norad, frequency, time):
+            start = time.replace(second=0, microsecond=0)
+            shift = 500 if norad == 41557 else -300
+            return {"doppler_shift_hz": shift + 1000 * (time - start).total_seconds()}
+
+        decoder = GrSatellitesDecoder(doppler_at=doppler)
+        recording = self.context["iq_recording"]
+        recording["file_size_bytes"] = len(raw)
+        recording["metadata"].update(center_frequency_hz=center, sample_rate_hz=rate)
+
+        for norad, frequency, protocol, modulation, baud, output_rate, amplitude in configs:
+            with self.subTest(protocol=protocol):
+                def inspect_input(**call):
+                    self.assertEqual(call["sample_rate_hz"], output_rate)
+                    iq = np.fromfile(call["input_path"], dtype="<i2").reshape(-1, 2) / 256
+                    complex_iq = iq[:, 0] + 1j * iq[:, 1]
+                    self.assertEqual(len(complex_iq), output_rate // 10)
+                    reference = np.exp(2j * np.pi * 2_000 * np.arange(len(iq)) / output_rate)
+                    residual = complex_iq[400:-400] - amplitude * reference[400:-400]
+                    self.assertLess(float(np.sqrt(np.mean(np.abs(residual)**2))), 1.5)
+                    call["kiss_path"].write_bytes(self.make_kiss_frame(0, b"\x01"))
+
+                with patch.object(decoder, "_run_gr_satellites", side_effect=inspect_input):
+                    messages = decoder.decode(
+                        (raw[offset:offset + 4096] for offset in range(0, len(raw), 4096)),
+                        {**self.context, "norad_id": norad, "protocol": protocol,
+                         "modulation": modulation, "symbol_rate": baud, "frequency_hz": frequency},
+                    )
+                self.assertEqual(messages[0]["frequency_hz"], frequency)
 
     def test_multiple_iq_chunks(self):
         chunks = [
