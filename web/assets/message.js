@@ -78,6 +78,76 @@ async function findMessage(id, pageHint) {
   return null;
 }
 
+const pngPreviewPath = /^media\/[a-f0-9]{64}\.png$/;
+
+async function readMediaPrefix(path, limit) {
+  const response = await fetch(`data/public/${path}`, {signal: AbortSignal.timeout(8000)});
+  if (!response.ok || !response.body) throw Error(`HTTP ${response.status}`);
+  const reader = response.body.getReader();
+  const bytes = new Uint8Array(limit + 1);
+  let length = 0;
+  try {
+    while (length < bytes.length) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      const chunk = value.subarray(0, bytes.length - length);
+      bytes.set(chunk, length);
+      length += chunk.length;
+    }
+  } finally {
+    await reader.cancel();
+  }
+  return {bytes: bytes.subarray(0, Math.min(length, limit)), truncated: length > limit};
+}
+
+function hexDump(bytes) {
+  const lines = [];
+  for (let offset = 0; offset < bytes.length; offset += 16) {
+    const line = Array.from(bytes.subarray(offset, offset + 16));
+    const hex = line.map(byte => byte.toString(16).padStart(2, '0')).join(' ');
+    const ascii = line.map(byte => byte >= 32 && byte < 127 ? String.fromCharCode(byte) : '.').join('');
+    lines.push(`${offset.toString(16).padStart(8, '0')}  ${hex.padEnd(47)}  |${ascii}|`);
+  }
+  return lines.join('\n');
+}
+
+async function loadMediaPreviews() {
+  let index;
+  for (const tile of document.querySelectorAll('[data-tiff-preview]')) {
+    index ??= json('data/public/media/previews.json').catch(() => ({}));
+    const path = (await index)?.[tile.dataset.tiffPreview]?.path;
+    if (pngPreviewPath.test(path)) {
+      const image = document.createElement('img');
+      image.src = `data/public/${path}`;
+      image.alt = tile.getAttribute('aria-label');
+      image.loading = 'lazy';
+      tile.replaceWith(image);
+    }
+  }
+
+  await Promise.all(Array.from(document.querySelectorAll('[data-text-preview]'), async preview => {
+    const path = preview.dataset.textPreview;
+    const binary = path.endsWith('.bin');
+    const limit = binary ? 512 : 32 * 1024;
+    try {
+      const {bytes, truncated} = await readMediaPrefix(path, limit);
+      let value = binary ? hexDump(bytes) : new TextDecoder().decode(bytes);
+      if (!binary && !truncated) {
+        try {
+          value = JSON.stringify(JSON.parse(value), null, 2);
+        } catch {
+          // A malformed JSON file still has a useful plain-text preview.
+        }
+      }
+      const clipped = !binary && value.length > limit;
+      preview.textContent = (clipped ? value.slice(0, limit) : value) +
+        (truncated || clipped ? '\n… Preview truncated. Download the file for the full contents.' : '');
+    } catch {
+      preview.textContent = 'Preview unavailable. Download the file to open it.';
+    }
+  }));
+}
+
 function renderMedia(items) {
   if (!Array.isArray(items)) return '';
   const formats = {
@@ -100,6 +170,13 @@ function renderMedia(items) {
       preview = `<audio src="${source}" controls preload="metadata" aria-label="${label}"></audio>`;
     } else if (item.kind === 'video') {
       preview = `<video src="${source}" controls playsinline preload="metadata" aria-label="${label}"></video>`;
+    } else if (/^tiff?$/.test(match[1])) {
+      const path = item.preview?.path;
+      preview = pngPreviewPath.test(path)
+        ? `<img src="data/public/${path}" alt="${label}" loading="lazy" decoding="async">`
+        : `<p class="media-preview-note" data-tiff-preview="${match[0]}" aria-label="${label}">TIFF preview unavailable.</p>`;
+    } else if (/^(json|bin)$/.test(match[1])) {
+      preview = `<pre class="media-text-preview" data-text-preview="${match[0]}" aria-label="${label}" tabindex="0">Loading preview…</pre>`;
     }
     return `<figure class="media-tile">${preview}
       <figcaption><span>${label}</span>${download}</figcaption></figure>`;
@@ -360,6 +437,7 @@ function renderMessage(message) {
     }
 
     renderMessage(message);
+    await loadMediaPreviews();
 
   } catch (error) {
     console.error(error);

@@ -249,6 +249,16 @@ footer{display:flex;justify-content:space-between;padding:24px 2px 30px;color:#6
   padding: .8rem 1rem;
   overflow-wrap: anywhere;
 }
+.media-text-preview {
+  margin: 0;
+  max-height: 18rem;
+  overflow: auto;
+  padding: .8rem 1rem;
+  background: #070d18;
+  font: .85rem/1.5 ui-monospace, monospace;
+  tab-size: 2;
+}
+.media-preview-note { padding: .8rem 1rem; }
 .media-download { color: var(--cyan); }
 .message-media-label {
   margin-top: .5rem;

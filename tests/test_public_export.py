@@ -124,6 +124,27 @@ class TestPublicExport(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing or unsafe media file"):
             verify_public_archive(self.output)
 
+    def test_tiff_preview_is_published_and_checked_with_original(self):
+        message_id = self.message("2026-12-07T12:00:00Z")
+        (self.root / "source.tiff").write_bytes(b"TIFF fixture")
+        (self.root / "small.png").write_bytes(bytes.fromhex(
+            "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+            "0000000a49444154789c636000000002000148afa4710000000049454e44ae426082"
+        ))
+        self.manifest.write_text(json.dumps({
+            str(message_id): [{"path": "source.tiff", "preview_png": "small.png"}],
+        }))
+        export_public_snapshot(self.db, self.output, [message_id], media_manifest=self.manifest)
+
+        self.assertEqual(verify_public_archive(self.output), (1, 1, 2))
+        attachment = json.loads((self.output / "latest.json").read_text())["messages"][0]["media"][0]
+        self.assertTrue(attachment["path"].endswith(".tiff"))
+        preview = self.output / attachment["preview"]["path"]
+        self.assertEqual(preview.read_bytes(), (self.root / "small.png").read_bytes())
+        preview.unlink()
+        with self.assertRaisesRegex(ValueError, "missing or unsafe media file"):
+            verify_public_archive(self.output)
+
     def test_attachment_path_cannot_escape_manifest_directory(self):
         message_id = self.message("2026-12-07T12:00:00Z")
         media = self.root / "media"

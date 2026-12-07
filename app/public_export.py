@@ -112,10 +112,20 @@ def stage_attachment(item, manifest_dir, stage):
         raise ValueError(f"Empty media file: {relative}")
     filename = digest.hexdigest() + extension
     temporary.replace(media_dir / filename)
-    return {
+    attachment = {
         "kind": kind, "mime_type": mime, "path": f"media/{filename}",
         "label": label, "size_bytes": size,
     }
+    preview = item.get("preview_png")
+    if preview is not None:
+        if extension not in {".tif", ".tiff"} or Path(preview).suffix.lower() != ".png":
+            raise ValueError("preview_png requires a TIFF attachment and a PNG preview")
+        staged = stage_attachment({"path": preview}, manifest_dir, stage)
+        with (stage / staged["path"]).open("rb") as png:
+            if png.read(8) != b"\x89PNG\r\n\x1a\n":
+                raise ValueError("TIFF preview does not have a PNG header")
+        attachment["preview"] = {"path": staged["path"], "size_bytes": staged["size_bytes"]}
+    return attachment
 
 
 def write_json(path, data):
