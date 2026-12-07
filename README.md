@@ -7,7 +7,7 @@ consider buying me a coffee.
 
 [![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/kralmurat)
 
-# Ground Station
+# Ground Station — SDR Satellite Tracker for Raspberry Pi
 
 **A satellite-tracking, radio-catalog, listening-planning,
 IQ-processing, and telemetry-archiving platform.**
