@@ -1,4 +1,4 @@
-"""Extract a fixed-frequency channel from a stored signed 8-bit IQ recording."""
+"""Extract a channel from a stored signed 8-bit IQ recording."""
 
 import argparse
 from itertools import chain
@@ -11,10 +11,42 @@ import numpy as np
 from app.iq_storage import IQStorage
 
 
+class DopplerTrack:
+    """Piecewise-linear observed-minus-nominal shifts in Hz, relative to IQ start."""
+
+    def __init__(self, points):
+        self.points = np.asarray(points, dtype=np.float64)
+        if (
+            self.points.ndim != 2 or self.points.shape[1] != 2
+            or len(self.points) < 2 or not np.isfinite(self.points).all()
+        ):
+            raise ValueError("Doppler track needs at least two finite [seconds, shift_hz] pairs")
+        self.seconds, self.shifts = self.points.T
+        intervals = np.diff(self.seconds)
+        if self.seconds[0] != 0 or np.any(intervals <= 0):
+            raise ValueError("Doppler track must start at zero and increase in time")
+        self.slopes = np.diff(self.shifts) / intervals
+        self.cycles = np.concatenate(([0.0], np.cumsum(
+            (self.shifts[:-1] + self.shifts[1:]) * intervals / 2,
+        )))
+
+    def require_coverage(self, last_sample_seconds):
+        if last_sample_seconds > self.seconds[-1]:
+            raise ValueError("Doppler track does not cover the complete IQ recording")
+
+    def phase_cycles(self, seconds):
+        self.require_coverage(seconds[-1])
+        segment = np.searchsorted(self.seconds[1:-1], seconds, side="right")
+        elapsed = seconds - self.seconds[segment]
+        return self.cycles[segment] + elapsed * (
+            self.shifts[segment] + 0.5 * self.slopes[segment] * elapsed
+        )
+
+
 class IQChannelizer:
     """Mix a channel to baseband, low-pass filter it, and decimate it."""
 
-    def __init__(self, sample_rate_hz, offset_hz, bandwidth_hz, decimation):
+    def __init__(self, sample_rate_hz, offset_hz, bandwidth_hz, decimation, doppler_track=None):
         self.sample_rate_hz = int(sample_rate_hz)
         self.decimation = int(decimation)
         if (
@@ -25,8 +57,12 @@ class IQChannelizer:
         self.output_rate_hz = self.sample_rate_hz // self.decimation
         self.offset_hz = float(offset_hz)
         self.bandwidth_hz = float(bandwidth_hz)
+        self.doppler_track = DopplerTrack(doppler_track) if doppler_track is not None else None
+        maximum_offset = abs(self.offset_hz)
+        if self.doppler_track is not None:
+            maximum_offset = float(np.max(np.abs(self.offset_hz + self.doppler_track.shifts)))
         pass_edge = self.bandwidth_hz / 2
-        stop_edge = min(self.output_rate_hz / 2, self.sample_rate_hz / 2 - abs(self.offset_hz))
+        stop_edge = min(self.output_rate_hz / 2, self.sample_rate_hz / 2 - maximum_offset)
         if not math.isfinite(self.offset_hz) or not 0 < pass_edge < stop_edge:
             raise ValueError("Channel and filter transition must fit the input and output bands")
 
@@ -56,9 +92,12 @@ class IQChannelizer:
                 if not len(values):
                     continue
                 samples = values[:, 0] + 1j * values[:, 1]
-                phase = (processed * cycles_per_sample) % 1
-                phase += cycles_per_sample * np.arange(len(samples))
-                samples *= np.exp(-2j * np.pi * phase)
+                indices = np.arange(len(samples))
+                phase = (processed * cycles_per_sample) % 1 + cycles_per_sample * indices
+                if self.doppler_track is not None:
+                    seconds = (processed + indices) / self.sample_rate_hz
+                    phase += self.doppler_track.phase_cycles(seconds)
+                samples *= np.exp(-2j * np.pi * (phase % 1))
 
             block = np.concatenate((history, samples))
             required_size = 1 << (len(block) - 1).bit_length()
@@ -80,6 +119,7 @@ class IQChannelizer:
 
 def extract_recording_channel(
     storage, iq_path, *, frequency_hz, bandwidth_hz, decimation, norad_id, satellite_name,
+    doppler_track=None,
 ):
     """Write a derived, checksummed IQ recording without touching its parent."""
     recording = storage.read_recording(iq_path)
@@ -90,8 +130,11 @@ def extract_recording_channel(
     frequency_hz = float(frequency_hz)
     channelizer = IQChannelizer(
         source["sample_rate_hz"], frequency_hz - source["center_frequency_hz"],
-        bandwidth_hz, decimation,
+        bandwidth_hz, decimation, doppler_track=doppler_track,
     )
+    if channelizer.doppler_track is not None:
+        last_sample_seconds = (recording["file_size_bytes"] // 2 - 1) / source["sample_rate_hz"]
+        channelizer.doppler_track.require_coverage(last_sample_seconds)
     metadata = {
         "norad_id": norad_id,
         "satellite_name": satellite_name,
@@ -103,6 +146,8 @@ def extract_recording_channel(
         "channel_bandwidth_hz": channelizer.bandwidth_hz,
         "parent_iq_sha256": recording["sha256"],
     }
+    if channelizer.doppler_track is not None:
+        metadata["applied_doppler_track"] = channelizer.doppler_track.points.tolist()
     chunks = storage.read_recording_chunks(recording["iq_file_path"], chunk_size=65_536)
     output_chunks = channelizer.convert_chunks(chunks)
     try:
@@ -121,11 +166,22 @@ def main():
     parser.add_argument("--decimation", type=int, required=True)
     parser.add_argument("--norad-id", type=int, required=True)
     parser.add_argument("--satellite-name", required=True)
+    parser.add_argument(
+        "--doppler-track", type=Path,
+        help="JSON array of [seconds from IQ start, observed minus nominal frequency in Hz]",
+    )
     args = parser.parse_args()
+    doppler_track = None
+    if args.doppler_track is not None:
+        with args.doppler_track.open(encoding="utf-8") as track_file:
+            doppler_track = json.load(track_file)
+        if not isinstance(doppler_track, list):
+            parser.error("--doppler-track must contain a JSON array")
     result = extract_recording_channel(
         IQStorage(base_dir=args.storage_dir), args.iq_path,
         frequency_hz=args.frequency_hz, bandwidth_hz=args.bandwidth_hz,
         decimation=args.decimation, norad_id=args.norad_id, satellite_name=args.satellite_name,
+        doppler_track=doppler_track,
     )
     print(json.dumps(result, indent=2))
 

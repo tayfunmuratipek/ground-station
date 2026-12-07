@@ -43,12 +43,14 @@ class TestIQChannelizer(unittest.TestCase):
             result = extract_recording_channel(
                 storage, original["iq_file_path"], frequency_hz=145_812_000,
                 bandwidth_hz=8_000, decimation=4, norad_id=25544, satellite_name="ISS",
+                doppler_track=[[0, 0], [0.1, 0]],
             )
             verified = storage.read_recording(result["iq_file_path"])
             self.assertEqual(verified["metadata"]["norad_id"], 25544)
             self.assertEqual(verified["metadata"]["sample_rate_hz"], 24_000)
             self.assertEqual(verified["metadata"]["center_frequency_hz"], 145_812_000)
             self.assertEqual(verified["metadata"]["parent_iq_sha256"], original["sha256"])
+            self.assertEqual(verified["metadata"]["applied_doppler_track"], [[0, 0], [0.1, 0]])
             self.assertEqual(verified["metadata"]["started_at"], original["metadata"]["started_at"])
             self.assertEqual(Path(original["iq_file_path"]).read_bytes(), raw_data)
             output = self.decode_iq(Path(result["iq_file_path"]).read_bytes())
@@ -71,6 +73,35 @@ class TestIQChannelizer(unittest.TestCase):
         chunked = b"".join(channelizer.convert_chunks(pieces))
         self.assertEqual(len(chunked), 2 * 251)
         np.testing.assert_array_equal(self.decode_iq(chunked), self.decode_iq(whole))
+
+    def test_changing_doppler_correction_preserves_phase_across_chunks(self):
+        sample_rate = 96_000
+        seconds = np.arange(9_600) / sample_rate
+        # The observed carrier sweeps from -900 to +900 Hz, then back to 0.
+        elapsed = seconds - 0.05
+        chirp_cycles = np.where(
+            seconds < 0.05,
+            -900 * seconds + 18_000 * seconds**2,
+            900 * elapsed - 9_000 * elapsed**2,
+        )
+        raw = self.encode_iq(60 * np.exp(2j * np.pi * (12_000 * seconds + chirp_cycles)))
+        channelizer = IQChannelizer(
+            sample_rate, 12_000, 8_000, 4,
+            doppler_track=[[0, -900], [0.05, 900], [0.1, 0]],
+        )
+        pieces = (raw[index:index + 254] for index in range(0, len(raw), 254))
+        corrected = self.decode_iq(b"".join(channelizer.convert_chunks(pieces)))
+        self.assertEqual(len(corrected), len(seconds) // 4)
+        np.testing.assert_allclose(corrected[120:-120], 60, atol=1)
+
+    def test_rejects_invalid_or_incomplete_doppler_tracking(self):
+        for points in ([[0.01, 0], [0.02, 0]], [[0, 0], [0, 1]], [[0, 0], [0.05, 35_000]]):
+            with self.subTest(points=points), self.assertRaises(ValueError):
+                IQChannelizer(96_000, 12_000, 8_000, 4, doppler_track=points)
+
+        channelizer = IQChannelizer(96_000, 12_000, 8_000, 4, doppler_track=[[0, 0], [0.01, 0]])
+        with self.assertRaisesRegex(ValueError, "does not cover"):
+            list(channelizer.convert_chunks([bytes(2 * 1_000)]))
 
     def test_rejects_channels_without_room_for_a_filter_transition(self):
         for offset, bandwidth, decimation in (
