@@ -123,6 +123,39 @@ def write_json(path, data):
                     encoding="utf-8")
 
 
+ARCHIVE_PAGE_SIZE = 50
+
+
+def write_message_archive(archive, messages):
+    """Write content-versioned pages, ordered by receipt ID within each UTC day."""
+    archive.mkdir(parents=True, exist_ok=True)
+    days = defaultdict(list)
+    for message in messages:
+        days[message["received_at"][:10]].append(message)
+
+    pages = []
+    locations = {}
+    for day, entries in sorted(days.items(), reverse=True):
+        day_path = archive / day
+        day_path.mkdir(exist_ok=True)
+        entries.sort(key=lambda message: int(message["id"].rsplit("-", 1)[1]))
+        day_pages = []
+        for offset in range(0, len(entries), ARCHIVE_PAGE_SIZE):
+            batch = entries[offset:offset + ARCHIVE_PAGE_SIZE]
+            payload = json.dumps({
+                "schema_version": 1, "date": day, "messages": list(reversed(batch)),
+            }, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+            version = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            filename = f"page-{offset // ARCHIVE_PAGE_SIZE + 1:03d}-{version}.json"
+            (day_path / filename).write_text(payload, encoding="utf-8")
+            path = f"{day}/{filename}"
+            day_pages.append({"path": path, "count": len(batch)})
+            locations.update((message["id"], path) for message in batch)
+        pages.extend(reversed(day_pages))
+    write_json(archive / "index.json", {"schema_version": 2, "pages": pages})
+    return locations
+
+
 def export_public_snapshot(
     database_path, output_dir, message_ids, *, media_manifest=None,
     include_payload=False, latest_limit=50,
@@ -165,22 +198,16 @@ def export_public_snapshot(
             messages.append(message)
 
         messages.sort(key=lambda message: (message["received_at"], message["id"]), reverse=True)
-        days = defaultdict(list)
-        for message in messages:
-            days[message["received_at"][:10]].append(message)
-        for day, entries in days.items():
-            write_json(archive / f"{day}.json", {
-                "schema_version": 1, "date": day, "messages": entries,
-            })
-        write_json(archive / "index.json", {
-            "schema_version": 1, "available_days": sorted(days, reverse=True),
-        })
+        locations = write_message_archive(archive, messages)
         write_json(stage / "latest.json", {
             "schema_version": 1,
             "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "total_messages": len(messages),
             "receptions": [],
-            "messages": messages[:latest_limit],
+            "messages": [
+                {**message, "archive_page": locations[message["id"]]}
+                for message in messages[:latest_limit]
+            ],
         })
         stage.rename(output_dir)
     return len(messages)

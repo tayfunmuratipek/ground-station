@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "messages": [
+    {
+      "id": "demo-msg-18",
+      "received_at": "2026-12-07T02:30:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 03",
+        "norad_id": null
+      },
+      "frequency_hz": 435875000.0,
+      "modulation": "Packet telemetry",
+      "protocol": "Packet telemetry",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] JSON · Example decoded downlink product for offline analysis.",
+      "media": [
+        {
+          "kind": "file",
+          "mime_type": "application/json",
+          "path": "media/772de440bae8f94560e63c910d676baeea75037891ee275303eb47b04eb0d3ac.json",
+          "label": "JSON · DEMO-SAT 03",
+          "size_bytes": 91
+        }
+      ],
+      "demo": true,
+      "telemetry": {
+        "sequence": 42,
+        "battery_voltage_v": 3.82,
+        "temperature_c": 21.4
+      }
+    },
+    {
+      "id": "demo-msg-17",
+      "received_at": "2026-12-07T02:16:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 03",
+        "norad_id": null
+      },
+      "frequency_hz": 435875000.0,
+      "modulation": "Packet telemetry",
+      "protocol": "Packet telemetry",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] CSV · Example decoded downlink product for offline analysis.",
+      "media": [
+        {
+          "kind": "file",
+          "mime_type": "text/csv",
+          "path": "media/5417f4c77f30cfd77d78c43600fcf64f34aaaf7369d7fe02b216a2e160bba89c.csv",
+          "label": "CSV · DEMO-SAT 03",
+          "size_bytes": 68
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-16",
+      "received_at": "2026-12-07T02:02:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 03",
+        "norad_id": null
+      },
+      "frequency_hz": 435875000.0,
+      "modulation": "Packet telemetry",
+      "protocol": "Packet telemetry",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] BIN · Example decoded downlink product for offline analysis.",
+      "media": [
+        {
+          "kind": "file",
+          "mime_type": "application/octet-stream",
+          "path": "media/0646c4286bf019a7d88610f89199b6af00a63398ed9cbf02b3869d2a1cff8316.bin",
+          "label": "BIN · DEMO-SAT 03",
+          "size_bytes": 14
+        }
+      ],
+      "demo": true,
+      "payload_hex": "47532D44454D4F00002A0EEC00D6"
+    },
+    {
+      "id": "demo-msg-15",
+      "received_at": "2026-12-07T01:48:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 01",
+        "norad_id": null
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "SSTV",
+      "protocol": "SSTV",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] WEBP · Image reconstruction example from a simulated Earth-imaging pass.",
+      "media": [
+        {
+          "kind": "image",
+          "mime_type": "image/webp",
+          "path": "media/a345152085896164320e881ee60b670fd6e5dc9a0188f77efbec1f4f7f9292a4.webp",
+          "label": "WEBP · DEMO-SAT 01",
+          "size_bytes": 9520
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-14",
+      "received_at": "2026-12-07T01:34:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 01",
+        "norad_id": null
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "SSTV",
+      "protocol": "SSTV",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] TIFF · Example Earth-imaging raster for offline analysis.",
+      "media": [
+        {
+          "kind": "file",
+          "mime_type": "image/tiff",
+          "path": "media/1a22c1fc57226e0052fc3b0cae0ad0c2a544c3167559b5a378f7d4da3a18bc73.tiff",
+          "label": "TIFF · DEMO-SAT 01",
+          "size_bytes": 432140
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-13",
+      "received_at": "2026-12-07T01:20:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 01",
+        "norad_id": null
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "SSTV",
+      "protocol": "SSTV",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] TIF · Example Earth-imaging raster for offline analysis.",
+      "media": [
+        {
+          "kind": "file",
+          "mime_type": "image/tiff",
+          "path": "media/7498e9fd204a17fd007a0313584a165e01fe7e4030f8e64b20c3c7ff536f543d.tif",
+          "label": "TIF · DEMO-SAT 01",
+          "size_bytes": 432140
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-12",
+      "received_at": "2026-12-07T01:06:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 01",
+        "norad_id": null
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "SSTV",
+      "protocol": "SSTV",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] PNG · Image reconstruction example from a simulated Earth-imaging pass.",
+      "media": [
+        {
+          "kind": "image",
+          "mime_type": "image/png",
+          "path": "media/582d7044eaa8d3210913b4f9cd25b67eaa53d12b0442774718b7c9d09efaec2b.png",
+          "label": "PNG · DEMO-SAT 01",
+          "size_bytes": 65174
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-11",
+      "received_at": "2026-12-07T00:52:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 01",
+        "norad_id": null
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "SSTV",
+      "protocol": "SSTV",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] JPG · Image reconstruction example from a simulated Earth-imaging pass.",
+      "media": [
+        {
+          "kind": "image",
+          "mime_type": "image/jpeg",
+          "path": "media/7fd08a5faa1e49873eb6fa37acab4b84bc307401e598f4fa25a5809f509c85f9.jpg",
+          "label": "JPG · DEMO-SAT 01",
+          "size_bytes": 14240
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-10",
+      "received_at": "2026-12-07T00:38:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 01",
+        "norad_id": null
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "SSTV",
+      "protocol": "SSTV",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] JPEG · Image reconstruction example from a simulated Earth-imaging pass.",
+      "media": [
+        {
+          "kind": "image",
+          "mime_type": "image/jpeg",
+          "path": "media/4585e2883a599b5434ab596e1b4a678308f93daed3c49f7a85b17253d0b1dd0e.jpeg",
+          "label": "JPEG · DEMO-SAT 01",
+          "size_bytes": 14347
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-9",
+      "received_at": "2026-12-07T00:24:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 01",
+        "norad_id": null
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "SSTV",
+      "protocol": "SSTV",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] GIF · Image reconstruction example from a simulated Earth-imaging pass.",
+      "media": [
+        {
+          "kind": "image",
+          "mime_type": "image/gif",
+          "path": "media/a4f7e121d4203d1045d94ff3538ed2282f1272ec73d499ba93882d23c60b015b.gif",
+          "label": "GIF · DEMO-SAT 01",
+          "size_bytes": 44626
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-8",
+      "received_at": "2026-12-07T00:10:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 01",
+        "norad_id": null
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "IQ waterfall",
+      "protocol": "IQ waterfall",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] WEBM · Synthetic receiver waterfall showing a drifting narrowband signal.",
+      "media": [
+        {
+          "kind": "video",
+          "mime_type": "video/webm",
+          "path": "media/349a7e99e1351a402ed1487a1945b5b8326d34351c23a39cd2c24b665e05e099.webm",
+          "label": "WEBM · DEMO-SAT 01",
+          "size_bytes": 6194
+        }
+      ],
+      "demo": true
+    }
+  ]
+}

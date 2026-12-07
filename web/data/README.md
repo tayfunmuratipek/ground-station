@@ -1,7 +1,11 @@
 # Public data
 
 `station.json` and `latest.json` are consumed by the GitHub Pages dashboard.
-Daily archives belong in `messages/YYYY-MM-DD.json`.
+Archive pages hold at most 50 records and live under
+`messages/YYYY-MM-DD/page-NNN-<sha256>.json`. The archive index lists
+their paths and counts in newest-first order. The browser requests one page
+initially and loads more on demand. Completed pages retain their URLs when
+new records are appended to the same UTC day.
 
 These are demo records. Replace them with real receiver output when the Pi
 pipeline is ready. Do not publish raw IQ files, credentials, private traffic,

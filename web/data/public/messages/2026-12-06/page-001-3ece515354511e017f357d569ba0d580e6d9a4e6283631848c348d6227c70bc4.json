@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-06",
+  "messages": [
+    {
+      "id": "demo-msg-7",
+      "received_at": "2026-12-06T23:56:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 01",
+        "norad_id": null
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "IQ waterfall",
+      "protocol": "IQ waterfall",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] MP4 · Synthetic receiver waterfall showing a drifting narrowband signal.",
+      "media": [
+        {
+          "kind": "video",
+          "mime_type": "video/mp4",
+          "path": "media/b450abd9dc4873a7c9cd3f6fc6a32ca961beffb80a1998959f25ae7c88047c3b.mp4",
+          "label": "MP4 · DEMO-SAT 01",
+          "size_bytes": 11313
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-6",
+      "received_at": "2026-12-06T23:42:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 02",
+        "norad_id": null
+      },
+      "frequency_hz": 145825000.0,
+      "modulation": "AFSK",
+      "protocol": "AFSK",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] WAV · Synthetic beacon tones replayed as a received audio recording.",
+      "media": [
+        {
+          "kind": "audio",
+          "mime_type": "audio/wav",
+          "path": "media/0ff9708087f0fce6f979dcb44a65489452989e5e68bc9fc832961c999a41e782.wav",
+          "label": "WAV · DEMO-SAT 02",
+          "size_bytes": 64044
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-5",
+      "received_at": "2026-12-06T23:28:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 03",
+        "norad_id": null
+      },
+      "frequency_hz": 435875000.0,
+      "modulation": "Packet telemetry",
+      "protocol": "Packet telemetry",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] TXT · DE DEMO-SAT 03 | BATT 3.82 V | TEMP 21.4 °C",
+      "media": [
+        {
+          "kind": "file",
+          "mime_type": "text/plain",
+          "path": "media/283aefaaae0d9bf9970a1e86910b2b4d3675d9f9f937fcf8fcf9a603be2076ef.txt",
+          "label": "TXT · DEMO-SAT 03",
+          "size_bytes": 50
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-4",
+      "received_at": "2026-12-06T23:14:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 02",
+        "norad_id": null
+      },
+      "frequency_hz": 145825000.0,
+      "modulation": "AFSK",
+      "protocol": "AFSK",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] OGG · Synthetic beacon tones replayed as a received audio recording.",
+      "media": [
+        {
+          "kind": "audio",
+          "mime_type": "audio/ogg",
+          "path": "media/54734a332c80137b35bdfde0286862f0310b06571063053d09f09fcaed8168fe.ogg",
+          "label": "OGG · DEMO-SAT 02",
+          "size_bytes": 7135
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-3",
+      "received_at": "2026-12-06T23:00:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 02",
+        "norad_id": null
+      },
+      "frequency_hz": 145825000.0,
+      "modulation": "AFSK",
+      "protocol": "AFSK",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] MP3 · Synthetic beacon tones replayed as a received audio recording.",
+      "media": [
+        {
+          "kind": "audio",
+          "mime_type": "audio/mpeg",
+          "path": "media/249d310b2c76ae3a27dbfd57a4fdf40158a8fa1a3cc228b874238a75326a4526.mp3",
+          "label": "MP3 · DEMO-SAT 02",
+          "size_bytes": 6488
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-2",
+      "received_at": "2026-12-06T22:46:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 02",
+        "norad_id": null
+      },
+      "frequency_hz": 145825000.0,
+      "modulation": "AFSK",
+      "protocol": "AFSK",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] M4A · Synthetic beacon tones replayed as a received audio recording.",
+      "media": [
+        {
+          "kind": "audio",
+          "mime_type": "audio/mp4",
+          "path": "media/61125f787a522672967ac8e223a58eaae470f5aa657fb84b3852ab281b62698e.m4a",
+          "label": "M4A · DEMO-SAT 02",
+          "size_bytes": 15975
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "demo-msg-1",
+      "received_at": "2026-12-06T22:32:00.000000+00:00",
+      "satellite": {
+        "name": "DEMO-SAT 02",
+        "norad_id": null
+      },
+      "frequency_hz": 145825000.0,
+      "modulation": "AFSK",
+      "protocol": "AFSK",
+      "decoder_name": "demo-replay",
+      "decoder_version": "1",
+      "decoded_message": "[DEMO] FLAC · Synthetic beacon tones replayed as a received audio recording.",
+      "media": [
+        {
+          "kind": "audio",
+          "mime_type": "audio/flac",
+          "path": "media/1f9a00e00a51ee5495a702a03a4440456c7e3d8101d6c8d99edfa721db62c813.flac",
+          "label": "FLAC · DEMO-SAT 02",
+          "size_bytes": 21956
+        }
+      ],
+      "demo": true
+    }
+  ]
+}

@@ -45,26 +45,36 @@ async function json(path) {
   return response.json();
 }
 
-async function findMessage(id) {
-  const latest = await json('data/public/latest.json');
+async function findMessage(id, pageHint) {
+  const validPath = /^\d{4}-\d{2}-\d{2}(\/page-\d+-[a-f0-9]{64})?\.json$/;
+  async function findOnPage(path) {
+    if (!validPath.test(path)) return null;
+    const archive = await json(`data/public/messages/${path}`).catch(() => null);
+    return (archive?.messages || []).find(message => message.id === id);
+  }
 
-  let message = (latest.messages || []).find(item => item.id === id);
-
-  if (message) return message;
-
-  const index = await json('data/public/messages/index.json')
-    .catch(() => ({ available_days: [] }));
-
-  for (const day of index.available_days || []) {
-    const archive = await json(
-      `data/public/messages/${encodeURIComponent(day)}.json`
-    ).catch(() => null);
-
-    message = (archive?.messages || []).find(item => item.id === id);
-
+  if (pageHint) {
+    const message = await findOnPage(pageHint);
     if (message) return message;
   }
 
+  const latest = await json('data/public/latest.json').catch(() => null);
+  const recent = (latest?.messages || []).find(message => message.id === id);
+  if (recent) return recent;
+
+  const index = await json('data/public/messages/index.json').catch(() => ({}));
+  const paths = Array.isArray(index.pages)
+    ? index.pages.map(page => page.path)
+    : (index.available_days || []).map(day => `${day}.json`);
+  if (pageHint && validPath.test(pageHint)) {
+    const day = pageHint.slice(0, 10);
+    paths.sort((left, right) => Number(right.startsWith(day)) - Number(left.startsWith(day)));
+  }
+  for (const path of paths) {
+    if (path === pageHint) continue;
+    const message = await findOnPage(path);
+    if (message) return message;
+  }
   return null;
 }
 
@@ -333,7 +343,8 @@ function renderMessage(message) {
 }
 
 (async () => {
-  const id = new URLSearchParams(location.search).get('id');
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
 
   if (!id) {
     $('detail-content').innerHTML =
@@ -342,7 +353,7 @@ function renderMessage(message) {
   }
 
   try {
-    const message = await findMessage(id);
+    const message = await findMessage(id, params.get('page'));
 
     if (!message) {
       throw Error('Message not found');

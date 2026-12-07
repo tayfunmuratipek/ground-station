@@ -43,7 +43,9 @@ class TestPublicExport(unittest.TestCase):
         self.assertEqual([row["id"] for row in feed["messages"]], [f"msg-{latest}"])
         self.assertEqual(feed["messages"][0]["received_at"], "2026-12-06T23:00:00.000000+00:00")
         index = json.loads((self.output / "messages/index.json").read_text())
-        self.assertEqual(index["available_days"], ["2026-12-06", "2026-12-05"])
+        self.assertEqual([page["path"].split("/")[0] for page in index["pages"]],
+                         ["2026-12-06", "2026-12-05"])
+        self.assertEqual(feed["messages"][0]["archive_page"], index["pages"][0]["path"])
         published = "".join(path.read_text() for path in self.output.rglob("*.json"))
         for private_value in (
             "coordinate-cache", "private-key", "Review before publishing", '"payload_hex"',
@@ -87,6 +89,23 @@ class TestPublicExport(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "selected message IDs"):
             export_public_snapshot(self.db, self.output, [approved], media_manifest=self.manifest)
         self.assertFalse(self.output.exists())
+
+    def test_archive_pages_hold_fifty_and_a_sealed_page_keeps_its_url(self):
+        message_ids = [self.message("2026-12-07T12:00:00Z") for _ in range(51)]
+        export_public_snapshot(self.db, self.output, message_ids)
+        index = json.loads((self.output / "messages/index.json").read_text())
+        self.assertEqual([page["count"] for page in index["pages"]], [1, 50])
+        self.assertEqual(sum(
+            len(json.loads((self.output / "messages" / page["path"]).read_text())["messages"])
+            for page in index["pages"]
+        ), 51)
+
+        message_ids.append(self.message("2026-12-07T10:00:00Z"))
+        later_output = self.root / "next-stage"
+        export_public_snapshot(self.db, later_output, message_ids)
+        new_index = json.loads((later_output / "messages/index.json").read_text())
+        self.assertEqual([page["count"] for page in new_index["pages"]], [2, 50])
+        self.assertEqual(new_index["pages"][1]["path"], index["pages"][1]["path"])
 
     def test_attachment_path_cannot_escape_manifest_directory(self):
         message_id = self.message("2026-12-07T12:00:00Z")
