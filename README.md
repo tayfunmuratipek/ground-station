@@ -957,3 +957,57 @@ Yalnızca veritabanının yedeğini almak ham IQ dosyalarını kapsamaz.
 Ground Station ücretsiz ve açık kaynaklı bir projedir. Bu projeyi faydalı buluyor ve geliştirilmesine destek olmak istiyorsanız, bana bir kahve ısmarlayabilirsiniz.
 
 [![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/kralmurat)
+
+## Optional Pi publisher
+
+The receiver and publisher run independently. The publisher queues decoded
+reception metadata in SQLite and adds immutable pages of up to 50 records per
+UTC day and batch. It keeps existing archive links and files. Automated exports
+omit message text, raw payloads, local paths and attachments. Use the reviewed
+snapshot exporter for media and payloads.
+
+Set up a dedicated bare clone under the Pi operator's home directory. Give
+the operator's Git identity and SSH credentials permission to push the target
+repository. The publisher checks out fetched `main` in a temporary worktree and
+uses a normal fast-forward push. It does not stage changes from the station
+checkout.
+
+```bash
+clear
+git clone --bare git@github.com:tayfunmuratipek/ground-station.git "$HOME/ground-station-publish.git"
+```
+
+From the station checkout, `status` shows pending and confirmed records and the
+last retry error. Approve an existing decoded record with `enqueue ID` after
+reviewing its public metadata. The first run with `--auto-new` records the current
+message ID as a cutoff so pre-existing records require explicit approval.
+Subsequent runs with that option queue decoded records above that cutoff.
+
+```bash
+clear
+cd /opt/ground-station &&
+.venv/bin/python -m app.public_publish \
+  --db /var/lib/ground-station/database/groundstation.db status
+```
+
+Run the following command only when new decoded metadata may be published.
+To deliver only explicitly queued IDs, omit `--auto-new`. Run the same command
+as a separate systemd service for unattended operation after validating the
+operator account, Git identity, storage access, and Pages destination. Without
+`--watch` the publisher performs a single cycle and exits.
+
+```bash
+clear
+cd /opt/ground-station &&
+.venv/bin/python -m app.public_publish \
+  --db /var/lib/ground-station/database/groundstation.db run \
+  --git-cache "$HOME/ground-station-publish.git" \
+  --pages-url https://tayfunmuratipek.github.io/ground-station/ \
+  --auto-new --watch
+```
+
+A successful push is followed by a public Pages readback of the batch receipt,
+archive index and referenced pages. Each page must match its SHA-256 and
+include the queued public metadata. Git failures get a persisted retry delay.
+A pending Pages deployment is checked again after 60 seconds. The publisher
+does not delete local records or IQ files.

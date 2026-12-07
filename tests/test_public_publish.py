@@ -1,0 +1,118 @@
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from app.public_export import write_json, write_message_archive
+from app.public_publish import PublicationQueue, git, publish_once, read_json
+from app import database
+
+
+class TestPublicPublish(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.db = self.root / "station.db"
+        db_path = patch.object(database, "DATABASE_PATH", self.db)
+        db_path.start()
+        self.addCleanup(db_path.stop)
+        database.initialize_database()
+        self.queue = PublicationQueue(self.db)
+
+    def save_message(self, timestamp, status="decoded"):
+        return database.save_message({
+            "norad_id": 41557, "satellite_name": "NuSat 1",
+            "captured_at": timestamp, "message_content": "private text",
+            "payload_hex": "ABCD", "raw_file_path": "/private/recording.iq",
+            "decode_status": status,
+        })
+
+    def test_auto_enrollment_starts_at_current_id_and_skips_failed_messages(self):
+        old = self.save_message("2026-12-07T10:00:00Z")
+        self.queue.enroll_new()
+        new = self.save_message("2026-12-07T10:01:00Z")
+        self.save_message("2026-12-07T10:02:00Z", status="failed")
+        restarted = PublicationQueue(self.db)
+        restarted.enroll_new()
+        restarted.enroll_new()
+        batch = restarted.next_batch(10)
+        messages = restarted.messages(batch["id"])
+        self.assertEqual([message["id"] for message in messages], [f"msg-{new}"])
+        self.assertTrue({"decoded_message", "payload_hex", "raw_file_path"}.isdisjoint(messages[0]))
+        restarted.enqueue([old])
+        restarted.confirm(batch["id"])
+        next_batch = restarted.next_batch(10)
+        self.assertEqual(restarted.messages(next_batch["id"])[0]["id"], f"msg-{old}")
+
+    def test_git_failure_retries_same_batch_after_backoff(self):
+        message_id = self.save_message("2026-12-07T10:00:00Z")
+        self.queue.enqueue([message_id])
+        with patch("app.public_publish.time.time", return_value=100), patch(
+            "app.public_publish.push_or_read_receipt", side_effect=OSError("Network unavailable"),
+        ) as push:
+            self.assertIn("Git publication deferred", publish_once(self.queue, self.root, None))
+            self.assertIn("waiting for retry", publish_once(self.queue, self.root, None))
+            push.assert_called_once()
+        restarted = PublicationQueue(self.db)
+        state = restarted.status()
+        self.assertEqual(state["in_flight"], 1)
+        self.assertEqual(state["confirmed"], 0)
+        self.assertEqual(state["active_batch"]["attempts"], 1)
+        self.assertEqual(state["active_batch"]["last_error"], "Network unavailable")
+        self.assertIsNone(restarted.next_batch(159))
+        self.assertEqual(restarted.next_batch(160)["id"], state["active_batch"]["id"])
+
+    def test_local_git_retry_keeps_old_pages_and_waits_for_verified_pages(self):
+        source = self.root / "source"
+        source.mkdir()
+        git(source, "init", "-b", "main")
+        git(source, "config", "user.name", "Test")
+        git(source, "config", "user.email", "test@example.invalid")
+        public = source / "web/data/public"
+        previous = {"id": "demo-1", "received_at": "2026-12-07T09:00:00+00:00"}
+        old_page = write_message_archive(public / "messages", [previous])["demo-1"]
+        write_json(public / "latest.json", {
+            "schema_version": 1, "total_messages": 1, "messages": [{**previous, "archive_page": old_page}],
+        })
+        git(source, "add", ".")
+        git(source, "commit", "-m", "Original archive")
+        remote = self.root / "remote.git"
+        cache = self.root / "cache.git"
+        git(self.root, "clone", "--bare", str(source), str(remote))
+        git(self.root, "clone", "--bare", str(remote), str(cache))
+        git(cache, "config", "user.name", "Test")
+        git(cache, "config", "user.email", "test@example.invalid")
+
+        message_id = self.save_message("2026-12-07T10:00:00Z")
+        self.queue.enqueue([message_id])
+
+        def missing(_path):
+            raise FileNotFoundError("Still deploying")
+
+        with patch("app.public_publish.time.time", return_value=100):
+            self.assertIn("Waiting for Pages", publish_once(self.queue, cache, missing))
+            self.assertIn("waiting for retry", publish_once(self.queue, cache, missing))
+        pushed = git(remote, "rev-parse", "main")
+        active = self.queue.next_batch(160)
+        self.assertIsNone(active["confirmed_at"])
+        deployed = self.root / "deployed"
+        git(self.root, "clone", str(remote), str(deployed))
+        published = deployed / "web/data/public"
+        old_file = f"messages/{old_page}"
+        self.assertEqual((published / old_file).read_bytes(), (public / old_file).read_bytes())
+        self.assertEqual(read_json(published / "latest.json")["total_messages"], 2)
+
+        restarted = PublicationQueue(self.db)
+        def tampered(path):
+            data = (published / path).read_bytes()
+            return data + b" " if path.startswith("messages/2026-") else data
+
+        with patch("app.public_publish.time.time", return_value=160):
+            self.assertIn("hash mismatch", publish_once(restarted, cache, tampered))
+        with patch("app.public_publish.time.time", return_value=220):
+            result = publish_once(restarted, cache, lambda path: (published / path).read_bytes())
+        self.assertIn("Pages confirmed", result)
+        self.assertIsNone(restarted.next_batch(221))
+        self.assertEqual(git(remote, "rev-parse", "main"), pushed)
+        self.assertEqual(git(source, "status", "--short"), "")

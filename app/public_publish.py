@@ -1,0 +1,403 @@
+"""Publish approved reception metadata and acknowledge it after Pages readback."""
+
+import argparse
+from collections import defaultdict
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import tempfile
+import time
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+from app.public_export import ARCHIVE_PAGE_SIZE, public_message, read_messages, write_json
+
+
+PUBLIC_PATH = Path("web/data/public")
+PAGE = re.compile(r"(\d{4}-\d{2}-\d{2})/page-\d+-([a-f0-9]{64})\.json")
+BATCH = re.compile(r"[a-f0-9]{32}")
+POLL_SECONDS = 60
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_json(path):
+    return json.loads(path.read_bytes())
+
+
+def load_index(data):
+    index = json.loads(data)
+    if index.get("schema_version") != 2 or not isinstance(index.get("pages"), list):
+        raise ValueError("Publisher requires the version 2 archive index")
+    paths = {}
+    for entry in index["pages"]:
+        path = entry["path"]
+        if not PAGE.fullmatch(path) or path in paths:
+            raise ValueError(f"Invalid archive page entry: {path}")
+        paths[path] = entry
+    return paths
+
+
+def page_messages(path, data):
+    match = PAGE.fullmatch(path)
+    if match is None or digest(data) != match[2]:
+        raise ValueError(f"Archive page hash mismatch: {path}")
+    page = json.loads(data)
+    if page.get("date") != match[1] or page.get("schema_version") != 1:
+        raise ValueError(f"Invalid archive page: {path}")
+    return page["messages"]
+
+
+def merge_batch(public, batch_id, messages):
+    """Add sealed pages and keep existing page URLs valid."""
+    archive = public / "messages"
+    index_path = archive / "index.json"
+    feed_path = public / "latest.json"
+    index = load_index(index_path.read_bytes())
+    feed = read_json(feed_path)
+    days = defaultdict(list)
+    for message in messages:
+        days[message["received_at"][:10]].append(message)
+
+    locations = {}
+    added = []
+    new_pages = {}
+    for day, entries in days.items():
+        wanted = {message["id"]: message for message in entries}
+        for path in index:
+            if path.startswith(day + "/"):
+                for old in page_messages(path, (archive / path).read_bytes()):
+                    queued = wanted.get(old["id"])
+                    if queued is not None:
+                        if any(old.get(key) != value for key, value in queued.items()):
+                            raise ValueError(f"Archive ID conflicts with queued message: {old['id']}")
+                        locations[old["id"]] = path
+
+        new = [entry for entry in entries if entry["id"] not in locations]
+        for offset in range(0, len(new), ARCHIVE_PAGE_SIZE):
+            chunk = new[offset:offset + ARCHIVE_PAGE_SIZE]
+            label = f"{day}/page-{offset // ARCHIVE_PAGE_SIZE + 1:03d}"
+            directory = archive / day
+            directory.mkdir(exist_ok=True)
+            data = (json.dumps({
+                "schema_version": 1, "date": day, "messages": chunk,
+            }, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode()
+            path = f"{label}-{digest(data)}.json"
+            (archive / path).write_bytes(data)
+            new_pages[path] = {"path": path, "count": len(chunk)}
+            for entry in chunk:
+                locations[entry["id"]] = path
+                added.append({**entry, "archive_page": path})
+
+    # Put new pages before older pages of the same day. Existing page order
+    # within each day is retained by the stable sort.
+    pages = sorted([*new_pages.values(), *index.values()],
+                   key=lambda item: item["path"][:10], reverse=True)
+    write_json(index_path, {"schema_version": 2, "pages": pages})
+    latest = {message["id"]: message for message in feed["messages"]}
+    for message in added:
+        if message["id"] in latest:
+            raise ValueError(f"Existing feed ID on a different archive day: {message['id']}")
+        latest[message["id"]] = message
+    feed["messages"] = sorted(
+        latest.values(),
+        key=lambda item: (datetime.fromisoformat(item["received_at"]), item["id"]),
+        reverse=True,
+    )[:ARCHIVE_PAGE_SIZE]
+    feed["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    feed["total_messages"] = sum(page["count"] for page in pages)
+    if added:
+        feed["demo"] = False
+        events = [{
+            "id": entry["id"], "received_at": entry["received_at"],
+            "satellite": entry["satellite"], "frequency_hz": entry["frequency_hz"],
+            "modulation": entry["modulation"], "decoded": True, "status": "decoded",
+        } for entry in added]
+        feed["receptions"] = sorted(
+            [*events, *feed.get("receptions", [])],
+            key=lambda item: datetime.fromisoformat(item["received_at"]), reverse=True,
+        )[:ARCHIVE_PAGE_SIZE]
+    write_json(feed_path, feed)
+    receipt = public / "publications" / f"{batch_id}.json"
+    receipt.parent.mkdir(exist_ok=True)
+    write_json(receipt, {"schema_version": 1, "batch_id": batch_id, "messages": locations})
+
+
+class PublicationQueue:
+    def __init__(self, path):
+        self.path = Path(path)
+        with self.connect() as connection:
+            connection.executescript("""
+                CREATE TABLE IF NOT EXISTS public_publish_batches (
+                    id TEXT PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0,
+                    next_attempt INTEGER NOT NULL DEFAULT 0, last_error TEXT,
+                    confirmed_at TEXT
+                );
+                CREATE TABLE IF NOT EXISTS public_publish_queue (
+                    message_id INTEGER PRIMARY KEY, message TEXT NOT NULL, batch_id TEXT
+                );
+                CREATE TABLE IF NOT EXISTS public_publish_auto (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                    message_cursor INTEGER NOT NULL
+                );
+            """)
+
+    @contextmanager
+    def connect(self):
+        connection = sqlite3.connect(self.path.resolve().as_uri() + "?mode=rw", uri=True)
+        connection.row_factory = sqlite3.Row
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
+    @staticmethod
+    def _enqueue(connection, rows):
+        connection.executemany("""
+            INSERT OR IGNORE INTO public_publish_queue(message_id, message) VALUES (?, ?)
+        """, ((row["id"], json.dumps(public_message(row, False), allow_nan=False))
+              for row in rows))
+
+    def enqueue(self, ids):
+        rows = read_messages(self.path, ids, include_payload=False)
+        with self.connect() as connection:
+            self._enqueue(connection, rows)
+
+    def enroll_new(self):
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "SELECT message_cursor FROM public_publish_auto WHERE singleton = 1"
+            ).fetchone()
+            if cursor is None:
+                connection.execute("""
+                    INSERT INTO public_publish_auto
+                    SELECT 1, COALESCE(MAX(id), 0) FROM messages
+                """)
+                return
+
+            rows = connection.execute("""
+                SELECT id, satellite_name, norad_id, captured_at, frequency_hz,
+                       modulation, protocol, decoder, decoder_version, decode_status
+                FROM messages WHERE id > ? ORDER BY id LIMIT 500
+            """, (cursor["message_cursor"],)).fetchall()
+            self._enqueue(connection, (row for row in rows if row["decode_status"] == "decoded"))
+            if rows:
+                connection.execute(
+                    "UPDATE public_publish_auto SET message_cursor = ? WHERE singleton = 1",
+                    (rows[-1]["id"],),
+                )
+
+    def next_batch(self, now):
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            active = connection.execute("""
+                SELECT * FROM public_publish_batches WHERE confirmed_at IS NULL
+            """).fetchone()
+            if active is not None:
+                return active if active["next_attempt"] <= now else None
+
+            pending = connection.execute("""
+                SELECT message_id FROM public_publish_queue WHERE batch_id IS NULL
+                ORDER BY message_id LIMIT ?
+            """, (ARCHIVE_PAGE_SIZE,)).fetchall()
+            if not pending:
+                return None
+            batch_id = uuid4().hex
+            connection.execute("INSERT INTO public_publish_batches(id) VALUES (?)", (batch_id,))
+            connection.executemany("""
+                UPDATE public_publish_queue SET batch_id = ? WHERE message_id = ?
+            """, ((batch_id, row["message_id"]) for row in pending))
+            return connection.execute(
+                "SELECT * FROM public_publish_batches WHERE id = ?", (batch_id,)
+            ).fetchone()
+
+    def messages(self, batch_id):
+        with self.connect() as connection:
+            rows = connection.execute("""
+                SELECT message FROM public_publish_queue WHERE batch_id = ? ORDER BY message_id
+            """, (batch_id,)).fetchall()
+        return [json.loads(row["message"]) for row in rows]
+
+    def defer(self, batch, now, reason, *, awaiting_pages=False):
+        delay = POLL_SECONDS if awaiting_pages else min(1800, POLL_SECONDS * 2 ** min(batch["attempts"], 5))
+        with self.connect() as connection:
+            connection.execute("""
+                UPDATE public_publish_batches
+                SET attempts = attempts + ?, next_attempt = ?, last_error = ? WHERE id = ?
+            """, (0 if awaiting_pages else 1, now + delay, reason, batch["id"]))
+
+    def status(self):
+        with self.connect() as connection:
+            rows = connection.execute("""
+                SELECT
+                    COUNT(*) FILTER (WHERE q.batch_id IS NULL) AS queued,
+                    COUNT(*) FILTER (WHERE q.batch_id IS NOT NULL AND b.confirmed_at IS NULL)
+                        AS in_flight,
+                    COUNT(*) FILTER (WHERE b.confirmed_at IS NOT NULL) AS confirmed
+                FROM public_publish_queue AS q
+                LEFT JOIN public_publish_batches AS b ON q.batch_id = b.id
+            """).fetchone()
+            active = connection.execute("""
+                SELECT id, attempts, next_attempt, last_error
+                FROM public_publish_batches WHERE confirmed_at IS NULL
+            """).fetchone()
+        return {**rows, "active_batch": dict(active) if active else None}
+
+    def confirm(self, batch_id):
+        with self.connect() as connection:
+            connection.execute("""
+                UPDATE public_publish_batches SET confirmed_at = ?, last_error = NULL WHERE id = ?
+            """, (datetime.now(timezone.utc).isoformat(), batch_id))
+
+
+def git(repository, *args):
+    return subprocess.run(
+        ["git", "-C", str(repository), *args], check=True, capture_output=True,
+        text=True, timeout=120,
+        # The worker must return on missing credentials.
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+    ).stdout.strip()
+
+
+def push_or_read_receipt(cache, batch_id, messages):
+    if not BATCH.fullmatch(batch_id):
+        raise ValueError("Invalid publication batch ID")
+    git(cache, "fetch", "--no-tags", "origin", "refs/heads/main")
+    receipt_path = PUBLIC_PATH / "publications" / f"{batch_id}.json"
+    with tempfile.TemporaryDirectory(prefix="publication-", dir=cache.parent) as temp:
+        checkout = Path(temp) / "tree"
+        git(cache, "worktree", "add", "--detach", str(checkout), "FETCH_HEAD")
+        try:
+            receipt = checkout / receipt_path
+            if not receipt.is_file():
+                merge_batch(checkout / PUBLIC_PATH, batch_id, messages)
+                git(checkout, "add", "--", PUBLIC_PATH.as_posix())
+                git(checkout, "commit", "-m", f"Publish ground station batch {batch_id}")
+                git(checkout, "push", "origin", "HEAD:refs/heads/main")
+            return receipt.read_bytes()
+        finally:
+            # This worktree is private to the publisher and contains only generated data.
+            git(cache, "worktree", "remove", "--force", str(checkout))
+
+
+def verify_pages(read, batch_id, expected, messages):
+    receipt = read(f"publications/{batch_id}.json")
+    if receipt != expected:
+        return False
+    manifest = json.loads(receipt)
+    locations = manifest.get("messages", {})
+    if (manifest.get("schema_version") != 1 or manifest.get("batch_id") != batch_id
+            or set(locations) != {message["id"] for message in messages}):
+        raise ValueError("Receipt does not cover the queued messages")
+
+    index = load_index(read("messages/index.json"))
+    messages_by_page = defaultdict(list)
+    for message in messages:
+        path = locations[message["id"]]
+        if path not in index:
+            return False
+        messages_by_page[path].append(message)
+    for path, queued in messages_by_page.items():
+        data = read(f"messages/{path}")
+        published = {entry["id"]: entry for entry in page_messages(path, data)}
+        for message in queued:
+            actual = published.get(message["id"], {})
+            if any(actual.get(key) != value for key, value in message.items()):
+                raise ValueError(f"Published message differs from queued data: {message['id']}")
+    return True
+
+
+def pages_reader(base_url):
+    parts = urlsplit(base_url)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.query or parts.fragment:
+        raise ValueError("Use an HTTPS Pages URL without credentials, query, or fragment")
+
+    def read(path):
+        url = f"{base_url.rstrip('/')}/data/public/{path}?verify={time.time_ns()}"
+        request = Request(url, headers={"Cache-Control": "no-cache"})
+        with urlopen(request, timeout=15) as response:
+            data = response.read(8 * 1024 * 1024 + 1)
+        if len(data) > 8 * 1024 * 1024:
+            raise ValueError("Pages verification response exceeded 8 MiB")
+        return data
+
+    return read
+
+
+def publish_once(queue, cache, read, *, auto_new=False):
+    lock_path = queue.path.with_suffix(queue.path.suffix + ".public-publish.lock")
+    with lock_path.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return "publisher already running"
+        if auto_new:
+            queue.enroll_new()
+        now = int(time.time())
+        batch = queue.next_batch(now)
+        if batch is None:
+            return "idle or waiting for retry"
+        messages = queue.messages(batch["id"])
+        try:
+            expected = push_or_read_receipt(cache, batch["id"], messages)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            queue.defer(batch, int(time.time()), str(error))
+            return f"Git publication deferred for {batch['id']}: {error}"
+        try:
+            if verify_pages(read, batch["id"], expected, messages):
+                queue.confirm(batch["id"])
+                return f"Pages confirmed {batch['id']} ({len(messages)} messages)"
+            reason = "Pages has not deployed this archive yet"
+        except (OSError, ValueError) as error:
+            reason = str(error)
+        queue.defer(batch, int(time.time()), reason, awaiting_pages=True)
+        return f"Waiting for Pages confirmation of {batch['id']}: {reason}"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path, required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("status")
+    enqueue = commands.add_parser("enqueue")
+    enqueue.add_argument("message_ids", type=int, nargs="+")
+    publish = commands.add_parser("run")
+    publish.add_argument("--git-cache", type=Path, required=True, help="Dedicated bare clone")
+    publish.add_argument("--pages-url", required=True)
+    publish.add_argument("--auto-new", action="store_true", help="Enroll new decoded metadata")
+    publish.add_argument("--watch", action="store_true", help="Run again every 60 seconds")
+    args = parser.parse_args()
+    queue = PublicationQueue(args.db)
+    if args.command == "status":
+        print(json.dumps(queue.status(), indent=2))
+        return
+    if args.command == "enqueue":
+        queue.enqueue(args.message_ids)
+        print("Approved message metadata queued")
+        return
+
+    cache = args.git_cache.resolve()
+    if git(cache, "rev-parse", "--is-bare-repository") != "true":
+        parser.error("--git-cache must be a dedicated bare clone")
+    read = pages_reader(args.pages_url)
+    while True:
+        print(publish_once(queue, cache, read, auto_new=args.auto_new), flush=True)
+        if not args.watch:
+            break
+        time.sleep(POLL_SECONDS)
+
+
+if __name__ == "__main__":
+    main()
