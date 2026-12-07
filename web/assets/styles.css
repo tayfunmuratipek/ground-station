@@ -157,3 +157,59 @@ footer{display:flex;justify-content:space-between;padding:24px 2px 30px;color:#6
 }
 
 }
+
+/* Buy Me a Coffee support button */
+.coffee-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: 1px solid #ffdd00;
+    border-radius: 9px;
+    background: #ffdd00;
+    color: #111111;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .15s, border-color .15s;
+}
+
+.coffee-button:hover {
+    background: #ffe65c;
+    border-color: #ffe65c;
+}
+
+.coffee-button:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+    .topbar {
+        height: auto;
+        min-height: 78px;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 14px 0;
+    }
+
+    .top-right {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 480px) {
+    .top-right {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .coffee-button {
+        font-size: 10px;
+        padding: 7px 10px;
+    }
+}
