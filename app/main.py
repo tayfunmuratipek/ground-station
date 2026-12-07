@@ -147,7 +147,11 @@ def start_ground_station():
     )
 
     frequency_tracker = FrequencyTracker(tracker)
-    planner = RuntimePlanner(frequency_tracker=frequency_tracker)
+    planner = RuntimePlanner(
+        frequency_tracker=frequency_tracker,
+        guard_hz=config["sdr"].get("rf_guard_hz", 0),
+        estimate_doppler_bounds=True,
+    )
 
     iq_storage = IQStorage(
         base_dir=config["storage"]["raw_dir"],

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from math import isfinite
 
 
 DEFAULT_BANDWIDTH_HZ = 2_000_000
@@ -10,12 +11,17 @@ class RFWindowSelector:
         self,
         bandwidth_hz=DEFAULT_BANDWIDTH_HZ,
         lookahead_seconds=60,
+        guard_hz=0,
     ):
         self.bandwidth_hz = int(bandwidth_hz)
         self.lookahead_seconds = int(lookahead_seconds)
+        self.guard_hz = float(guard_hz)
 
         if self.bandwidth_hz <= 0:
             raise ValueError("Bandwidth must be positive")
+
+        if not isfinite(self.guard_hz) or not 0 <= self.guard_hz < self.bandwidth_hz / 2:
+            raise ValueError("RF guard per side must be nonnegative and below half the bandwidth")
 
         if self.lookahead_seconds < 0:
             raise ValueError("Lookahead cannot be negative")
@@ -49,12 +55,14 @@ class RFWindowSelector:
             if rise.timestamp() > horizon:
                 continue
 
-            low = float(task["low_hz"])
-            high = float(task["high_hz"])
+            low = float(task.get("rf_low_hz", task["low_hz"]))
+            high = float(task.get("rf_high_hz", task["high_hz"]))
 
-            if high < low:
+            if not (isfinite(low) and isfinite(high)) or high < low:
                 continue
 
+            low -= self.guard_hz
+            high += self.guard_hz
             if high - low > self.bandwidth_hz:
                 continue
 

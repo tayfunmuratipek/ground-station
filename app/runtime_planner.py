@@ -14,15 +14,19 @@ class RuntimePlanner:
         lookahead_seconds=600,
         task_limit=500,
         frequency_tracker=None,
+        guard_hz=0,
+        estimate_doppler_bounds=False,
     ):
         self.bandwidth_hz = int(bandwidth_hz)
         self.lookahead_seconds = int(lookahead_seconds)
         self.task_limit = int(task_limit)
         self.frequency_tracker = frequency_tracker
+        self.estimate_doppler_bounds = estimate_doppler_bounds
 
         self.selector = RFWindowSelector(
             bandwidth_hz=self.bandwidth_hz,
             lookahead_seconds=self.lookahead_seconds,
+            guard_hz=guard_hz,
         )
 
     def build_plan(self, now=None):
@@ -58,6 +62,9 @@ class RuntimePlanner:
         ]
 
         available_candidate_count = len(tasks)
+
+        if self.estimate_doppler_bounds and self.frequency_tracker is not None:
+            tasks = self.frequency_tracker.estimate_task_rf_bounds(tasks, at_time=now)
 
         selection = self.selector.select(
             tasks,

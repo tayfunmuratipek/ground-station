@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 from unittest.mock import Mock, patch
+from app.frequency_tracker import FrequencyTracker
 from app.runtime_planner import RuntimePlanner
 
 
@@ -188,6 +189,45 @@ class TestRuntimePlanner(unittest.TestCase):
             planned_task["transmitters"][0]["tuning_frequency_hz"],
             145_799_900.0,
         )
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_doppler_bounds_affect_grouping_before_selection(self, mock_get_tasks):
+        exact = self.make_task(10004, 145_800_000, 60, 300)
+        exact["transmitters"] = [{
+            "frequency_type": "exact",
+            "low_hz": 145_800_000,
+            "high_hz": 145_800_000,
+        }]
+        band = self.make_task(10005, 145_800_090, 60, 300)
+        band["transmitters"] = [{"frequency_type": "range"}]
+        mock_get_tasks.return_value = [exact, band]
+        satellite_tracker = Mock()
+
+        def doppler(norad_id, transmit_frequency_hz, at_time):
+            self.assertEqual(norad_id, 10004)
+            offset = -20 if at_time == self.now + timedelta(seconds=180) else 0
+            return {
+                "doppler_shift_hz": offset,
+                "observed_frequency_hz": transmit_frequency_hz + offset,
+                "correction_frequency_hz": transmit_frequency_hz + offset,
+                "radial_velocity_m_s": 0,
+                "timestamp": at_time.isoformat(),
+            }
+
+        satellite_tracker.get_doppler.side_effect = doppler
+        planner = RuntimePlanner(
+            bandwidth_hz=100,
+            frequency_tracker=FrequencyTracker(satellite_tracker),
+            estimate_doppler_bounds=True,
+        )
+        self.assertEqual(
+            planner.build_plan(now=self.now)["session"]["task_count"], 1,
+        )
+        self.assertEqual(
+            [call.kwargs["at_time"] for call in satellite_tracker.get_doppler.call_args_list[:3]],
+            [self.now + timedelta(seconds=offset) for offset in (60, 180, 300)],
+        )
+        self.assertEqual(exact["low_hz"], 145_800_000)
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_preserves_untrackable_frequency_metadata(

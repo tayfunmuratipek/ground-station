@@ -115,6 +115,16 @@ class TestRFWindowSelector(unittest.TestCase):
                 self.assertEqual(result["score"], expected_score)
                 self.assertEqual(result["high_hz"] - result["low_hz"], 10)
 
+    def test_guard_reserves_space_at_both_receiver_edges(self):
+        selector = RFWindowSelector(bandwidth_hz=100, guard_hz=10)
+        boundary = self.make_task(10001, 145_800_000, 145_800_080)
+        result = selector.select([boundary], now=self.now)
+        self.assertEqual(result["low_hz"], 145_799_990)
+        self.assertEqual(result["high_hz"], 145_800_090)
+        self.assertEqual(result["bandwidth_hz"], 100)
+        too_wide = self.make_task(10001, 145_800_000, 145_800_081)
+        self.assertIsNone(selector.select([too_wide], now=self.now))
+
     def test_rejects_expired_task(self):
         task = self.make_task(
             10001, 145_800_000, 145_800_000,

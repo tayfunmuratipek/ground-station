@@ -149,6 +149,47 @@ class FrequencyTracker:
 
         return results
 
+    def estimate_task_rf_bounds(self, tasks, at_time):
+        """Estimate occupied RF from nominal bounds and three Doppler samples."""
+        at_time = self._normalize_time(at_time)
+        calculation_cache = {}
+        estimates = []
+
+        for task in tasks:
+            exact_transmitters = [
+                transmitter for transmitter in task.get("transmitters", [])
+                if (transmitter.get("frequency_type") or "").lower() == "exact"
+            ]
+            if not exact_transmitters:
+                estimates.append(task)
+                continue
+
+            rise = self._normalize_time(datetime.fromisoformat(task["rise_at"]))
+            end = self._normalize_time(datetime.fromisoformat(task["set_at"]))
+            start = max(rise, at_time)
+            if start >= end:
+                estimates.append(task)
+                continue
+
+            frequencies = [float(task["low_hz"]), float(task["high_hz"])]
+            for sample_time in (start, start + (end - start) / 2, end):
+                tracked = self.track_transmitters(
+                    task["norad_id"], exact_transmitters, sample_time, calculation_cache,
+                )
+                frequencies.extend(
+                    transmitter["observed_frequency_hz"]
+                    for transmitter in tracked
+                    if transmitter["tracking_status"] == "tracked"
+                )
+
+            estimates.append({
+                **task,
+                "rf_low_hz": min(frequencies),
+                "rf_high_hz": max(frequencies),
+            })
+
+        return estimates
+
     def track_tasks(self, tasks, at_time=None):
         """
         Apply transmitter tracking to a list of listening tasks.
