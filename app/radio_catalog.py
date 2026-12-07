@@ -196,7 +196,9 @@ class RadioCatalog:
                         transmitter.get("frequency")
                     )
 
-                    if frequency is None:
+                    if frequency is None or not self._is_in_band(
+                        frequency, frequency
+                    ):
                         continue
 
                     records.append({
@@ -229,22 +231,15 @@ class RadioCatalog:
 
         return records
 
-    @classmethod
-    def _frequency(cls, value):
+    @staticmethod
+    def _frequency(value):
         if value is None or value == "":
             return None
 
         try:
             frequency = float(value)
 
-            if not math.isfinite(frequency):
-                return None
-
-            if not (
-                cls.MIN_FREQUENCY_HZ
-                <= frequency
-                <= cls.MAX_FREQUENCY_HZ
-            ):
+            if not math.isfinite(frequency) or frequency < 1:
                 return None
 
             return frequency
@@ -382,7 +377,7 @@ class RadioCatalog:
                 else:
                     high = low
             else:
-                frequency_type = "range"
+                frequency_type = "exact" if low == high else "range"
 
             if low > high:
                 low, high = high, low

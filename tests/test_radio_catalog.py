@@ -37,15 +37,10 @@ class TestRadioCatalogFrequencyParsing(unittest.TestCase):
                     RadioCatalog._frequency(value)
                 )
 
-    def test_frequency_rejects_below_receiver_range(self):
-        self.assertIsNone(
-            RadioCatalog._frequency(499999)
-        )
-
-    def test_frequency_rejects_above_receiver_range(self):
-        self.assertIsNone(
-            RadioCatalog._frequency(1766000001)
-        )
+    def test_frequency_accepts_values_outside_receiver_range(self):
+        for frequency in (499_999, 1_766_000_001):
+            with self.subTest(frequency=frequency):
+                self.assertEqual(RadioCatalog._frequency(frequency), frequency)
 
     def test_frequency_accepts_receiver_range_boundaries(self):
         self.assertEqual(
@@ -566,6 +561,41 @@ class TestRadioCatalogClassification(unittest.TestCase):
                 "gr_satellites",
             },
         )
+
+    def test_satnogs_preserves_downlink_endpoints_across_receiver_band(self):
+        records = [
+            {"norad_cat_id": 100, "downlink_low": 2_200_000_000,
+             "downlink_high": 2_250_000_000},
+            {"norad_cat_id": 200, "downlink_low": 400_000,
+             "downlink_high": 1_800_000_000},
+            {"norad_cat_id": 300, "downlink_high": 2_200_000_000},
+            {"norad_cat_id": 400, "downlink_low": 145_800_000,
+             "downlink_high": 145_800_000},
+            {"norad_cat_id": 500, "downlink_low": 0, "downlink_high": "nan"},
+        ]
+        with (
+            patch.object(self.catalog, "_load_satnogs_records", return_value=records),
+            patch.object(self.catalog, "_load_amsat_records", return_value=[]),
+            patch.object(self.catalog, "_load_gr_satellites_records", return_value=[]),
+            patch("app.radio_catalog.save_radio_frequencies"),
+        ):
+            result = self.catalog.classify([100, 200, 300, 400, 500])
+
+        self.assertEqual(result["outside_only_ids"], {100, 300})
+        self.assertEqual(result["candidate_ids"], {200, 400})
+        self.assertEqual(result["no_frequency_ids"], {500})
+        for norad_id, expected in {
+            100: (2_200_000_000, 2_250_000_000, "range"),
+            200: (400_000, 1_800_000_000, "range"),
+            300: (2_200_000_000, 2_200_000_000, "incomplete"),
+            400: (145_800_000, 145_800_000, "exact"),
+        }.items():
+            with self.subTest(norad_id=norad_id):
+                detail, = result["frequency_details"][norad_id]
+                self.assertEqual(
+                    (detail["low_hz"], detail["high_hz"], detail["frequency_type"]),
+                    expected,
+                )
 
     def test_reconciles_only_sources_with_valid_records(self):
         satnogs_records = [
