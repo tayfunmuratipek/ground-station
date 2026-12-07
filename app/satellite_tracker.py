@@ -182,6 +182,13 @@ class SatelliteTracker:
 
         return results
 
+    @staticmethod
+    def _parse_omm_epoch(value):
+        epoch = datetime.fromisoformat(value)
+        if epoch.tzinfo is None:
+            return epoch.replace(tzinfo=timezone.utc)
+        return epoch.astimezone(timezone.utc)
+
     def _load_satnogs_orbital(self, candidate_ids):
         """Load recent orbital elements from the SatNOGS API."""
         cache_path = self.cache_dir / "satnogs_orbital.json"
@@ -243,6 +250,7 @@ class SatelliteTracker:
                     return {}, {"loaded": 0, "stale": 0, "invalid": 0}
 
         satellites = {}
+        selected_epochs = {}
         statistics = {"loaded": 0, "stale": 0, "invalid": 0}
 
         now = datetime.now(timezone.utc)
@@ -265,13 +273,7 @@ class SatelliteTracker:
                     }
                 }
 
-                epoch_text = str(omm["EPOCH"])
-                epoch = datetime.fromisoformat(
-                    epoch_text.replace("Z", "+00:00")
-                )
-
-                if epoch.tzinfo is None:
-                    epoch = epoch.replace(tzinfo=timezone.utc)
+                epoch = self._parse_omm_epoch(omm["EPOCH"])
 
                 age_days = (now - epoch).total_seconds() / 86400
 
@@ -281,6 +283,9 @@ class SatelliteTracker:
 
                 if age_days > 30:
                     statistics["stale"] += 1
+                    continue
+
+                if norad_id in selected_epochs and epoch <= selected_epochs[norad_id]:
                     continue
 
                 omm["EPOCH"] = epoch.strftime(
@@ -293,7 +298,7 @@ class SatelliteTracker:
                 )
 
                 satellites[norad_id] = satellite
-                statistics["loaded"] += 1
+                selected_epochs[norad_id] = epoch
 
             except Exception:
                 statistics["invalid"] += 1
@@ -302,12 +307,14 @@ class SatelliteTracker:
                     record.get("norad_cat_id"),
                 )
 
+        statistics["loaded"] = len(satellites)
         logger.info("SatNOGS orbital fallback: %s", statistics)
 
         return satellites, statistics
 
     def load_satellites(self):
         satellites = {}
+        selected_epochs = {}
         source_membership = {}
         source_counts = {}
 
@@ -332,14 +339,15 @@ class SatelliteTracker:
                         try:
                             norad_id = int(row["NORAD_CAT_ID"])
 
-                            satellite = satellites.get(norad_id)
-
-                            if satellite is None:
-                                satellite = EarthSatellite.from_omm(
+                            epoch = self._parse_omm_epoch(row["EPOCH"])
+                            previous_epoch = selected_epochs.get(norad_id)
+                            if previous_epoch is None or epoch > previous_epoch:
+                                row["EPOCH"] = epoch.strftime("%Y-%m-%dT%H:%M:%S.%f")
+                                satellites[norad_id] = EarthSatellite.from_omm(
                                     self.timescale,
                                     row,
                                 )
-                                satellites[norad_id] = satellite
+                                selected_epochs[norad_id] = epoch
 
                             source_membership.setdefault(
                                 norad_id,
