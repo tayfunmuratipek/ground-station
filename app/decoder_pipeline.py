@@ -7,6 +7,8 @@ from app.decoder_registry import DecoderRegistry
 from app.message_archive import MessageValidationError, normalize_message
 import hashlib
 import json
+import threading
+from app.signal_identity import build_signal_key
 
 class DecoderPipelineError(RuntimeError):
     """Raised when the decoder pipeline cannot process an input."""
@@ -35,6 +37,7 @@ class DecoderPipeline:
         self.registry = registry
         self.message_saver = message_saver or save_message
         self.iq_storage = iq_storage
+        self._decoder_lock = threading.Lock()
 
     @staticmethod
     def _normalize_context(context):
@@ -86,7 +89,13 @@ class DecoderPipeline:
         }
 
     @staticmethod
-    def _message_dedupe_key(context, definition, output_index):
+    def _message_dedupe_key(
+        context,
+        definition,
+        output_index,
+        data_formats=None,
+        symbol_rate=None,
+    ):
         segment_id = context.get("capture_segment_id")
 
         if segment_id is None:
@@ -96,6 +105,11 @@ class DecoderPipeline:
             context.get("capture_session_key"),
             segment_id,
             context["norad_id"],
+            build_signal_key(
+                context,
+                data_formats=data_formats,
+                symbol_rate=symbol_rate,
+            ),
             definition.name,
             str(definition.metadata.get("version") or "unknown"),
             output_index,
@@ -198,10 +212,18 @@ class DecoderPipeline:
         }
 
         try:
-            decoded = definition.decoder(
-                bytes(iq_data),
-                decoder_context,
-            )
+            with self._decoder_lock:
+                decoded = definition.decoder(
+                    bytes(iq_data),
+                    decoder_context,
+                )
+
+                if (
+                    decoded is not None
+                    and not isinstance(decoded, dict)
+                    and not hasattr(decoded, "to_dict")
+                ):
+                    decoded = list(decoded)
         except Exception as exc:
             message_id = self._save_status(
                 normalized_context,
@@ -287,6 +309,8 @@ class DecoderPipeline:
                     normalized_context,
                     definition,
                     output_index,
+                    data_formats=data_formats,
+                    symbol_rate=symbol_rate,
                 ),
                 "raw_file_path": normalized_context.get(
                     "raw_file_path"
@@ -361,6 +385,56 @@ class DecoderPipeline:
 
         normalized_context = self._normalize_context(context)
         normalized_context["raw_file_path"] = recording["iq_file_path"]
+        if data_formats is None:
+            data_formats = normalized_context.get("data_formats")
+
+        if isinstance(data_formats, str):
+            data_formats = [data_formats]
+        else:
+            data_formats = list(data_formats or [])
+
+        if symbol_rate is None:
+            symbol_rate = normalized_context.get("symbol_rate")
+        signal_key = build_signal_key(
+            normalized_context,
+            data_formats=data_formats,
+            symbol_rate=symbol_rate,
+        )
+        if track_decode_job:
+            segment_id = normalized_context.get(
+                "capture_segment_id"
+            )
+
+            session_key = normalized_context.get(
+                "capture_session_key"
+            )
+
+            if segment_id and session_key:
+                existing_jobs = [
+                    job
+                    for job in database.get_decode_jobs_for_segment(
+                        segment_id
+                    )
+                    if (
+                        job["norad_id"]
+                        == normalized_context["norad_id"]
+                        and job["capture_session_key"]
+                        == session_key
+                        and job["signal_key"]
+                        == signal_key
+                    )
+                ]
+
+                if len(existing_jobs) > 1:
+                    raise DecoderPipelineError(
+                        "Multiple decode jobs exist for the "
+                        "same capture segment and signal"
+                    )
+
+                if existing_jobs:
+                    return self.retry_decode_job(
+                        existing_jobs[0]["id"]
+                    )
 
         compatible = self.registry.find_compatible(
             protocols=[normalized_context["protocol"]],
@@ -406,34 +480,249 @@ class DecoderPipeline:
                     norad_id=normalized_context["norad_id"],
                     decoder_name=definition.name,
                     decoder_version=decoder_version,
+                    signal_key=signal_key,
+                    decode_context={
+                        "iq_file_path": str(
+                            recording["iq_file_path"]
+                        ),
+                        "iq_sha256": recording["sha256"],
+                        "context": normalized_context,
+                        "data_formats": list(data_formats or []),
+                        "symbol_rate": symbol_rate,
+                        "chunk_size": chunk_size,
+                    },
                 )
 
-                job = database.get_decode_job(decode_job_id)
+                return self.retry_decode_job(decode_job_id)
 
-                if job["status"] in (
-                    "decoded",
-                    "partial",
-                    "unsupported",
-                    "processing",
+        return self._decode_recording_with_definition(
+            recording=recording,
+            normalized_context=normalized_context,
+            definition=definition,
+            data_formats=data_formats,
+            symbol_rate=symbol_rate,
+            chunk_size=chunk_size,
+            decode_job_id=decode_job_id,
+        )
+
+    def retry_decode_job(self, job_id):
+        import json
+
+        job = database.get_decode_job(job_id)
+
+        if job is None:
+            raise DecoderPipelineError(
+                f"Decode job {job_id} does not exist"
+            )
+
+        if not database.start_decode_job(job_id):
+            job = database.get_decode_job(job_id)
+
+            return {
+                "status": job["status"],
+                "decoder": job["decoder_name"],
+                "messages_saved": 0,
+                "message_ids": [],
+                "already_processed": True,
+            }
+
+        def fail_job(error, retryable=False):
+            error = str(error)
+
+            finished = database.finish_decode_job(
+                job_id,
+                "failed",
+                error=error,
+                retryable=retryable,
+            )
+
+            if not finished:
+                raise DecoderPipelineError(
+                    f"Could not finish decode job {job_id}"
+                )
+
+            return {
+                "status": "failed",
+                "decoder": job["decoder_name"],
+                "messages_saved": 0,
+                "message_ids": [],
+                "error": error,
+            }
+
+        try:
+            saved = json.loads(job["decode_context"])
+
+            if not isinstance(saved, dict):
+                raise ValueError(
+                    "Decode context must be a dictionary"
+                )
+
+            required_fields = {
+                "iq_file_path",
+                "context",
+                "data_formats",
+                "symbol_rate",
+                "chunk_size",
+            }
+
+            if not required_fields.issubset(saved):
+                raise ValueError(
+                    "Stored decode context is incomplete"
+                )
+
+            iq_file_path = saved["iq_file_path"]
+
+            if (
+                not isinstance(iq_file_path, str)
+                or not iq_file_path.strip()
+            ):
+                raise ValueError(
+                    "Stored IQ file path is invalid"
+                )
+
+            normalized_context = self._normalize_context(
+                saved["context"]
+            )
+
+            if (
+                normalized_context["norad_id"]
+                != job["norad_id"]
+                or normalized_context.get("capture_segment_id")
+                != job["capture_segment_id"]
+                or normalized_context.get("capture_session_key")
+                != job["capture_session_key"]
+                or normalized_context.get("raw_file_path")
+                != iq_file_path
+            ):
+                raise ValueError(
+                    "Stored context does not match decode job"
+                )
+
+            data_formats = saved["data_formats"]
+            symbol_rate = saved["symbol_rate"]
+            chunk_size = saved["chunk_size"]
+
+            if not isinstance(data_formats, list):
+                raise ValueError(
+                    "Stored data formats are invalid"
+                )
+            expected_signal_key = build_signal_key(
+                normalized_context,
+                data_formats=data_formats,
+                symbol_rate=symbol_rate,
+            )
+
+            stored_signal_key = job["signal_key"]
+
+            if (
+                stored_signal_key
+                and not stored_signal_key.startswith("legacy:")
+                and stored_signal_key != expected_signal_key
+            ):
+                raise ValueError(
+                    "Stored signal identity does not match decode job"
+                )
+
+            if chunk_size is not None:
+                chunk_size = int(chunk_size)
+
+                if chunk_size <= 0:
+                    raise ValueError(
+                        "Stored chunk size is invalid"
+                    )
+
+        except Exception as exc:
+            return fail_job(
+                f"Invalid stored decode context: {exc}"
+            )
+
+        try:
+            definition = self.registry.get(
+                job["decoder_name"]
+            )
+
+            if definition is None:
+                return fail_job(
+                    "Original decoder is not registered"
+                )
+
+            decoder_version = str(
+                definition.metadata.get("version") or "unknown"
+            )
+
+            if decoder_version != job["decoder_version"]:
+                return fail_job(
+                    "Original decoder version does not match"
+                )
+
+            if not definition.available:
+                return fail_job(
+                    "Original decoder is unavailable",
+                    retryable=True,
+                )
+
+            if self.iq_storage is None:
+                return fail_job(
+                    "IQ storage is unavailable",
+                    retryable=True,
+                )
+
+            try:
+                recording = self.iq_storage.read_recording(
+                    iq_file_path
+                )
+            except Exception as exc:
+                return fail_job(
+                    f"Original IQ recording cannot be read: {exc}"
+                )
+
+            original_sha256 = saved.get("iq_sha256")
+
+            if original_sha256 is not None:
+                if recording["sha256"] != original_sha256:
+                    return fail_job(
+                        "Original IQ recording SHA-256 does not match"
+                    )
+
+            return self._decode_recording_with_definition(
+                recording=recording,
+                normalized_context=normalized_context,
+                definition=definition,
+                data_formats=data_formats,
+                symbol_rate=symbol_rate,
+                chunk_size=chunk_size,
+                decode_job_id=job_id,
+            )
+
+        except Exception as unexpected_retry_error:
+            try:
+                current_job = database.get_decode_job(job_id)
+
+                if (
+                    current_job is not None
+                    and current_job["status"] == "processing"
                 ):
-                    return {
-                        "status": job["status"],
-                        "decoder": definition.name,
-                        "messages_saved": 0,
-                        "message_ids": [],
-                        "already_processed": True,
-                    }
+                    database.finish_decode_job(
+                        job_id,
+                        "failed",
+                        error=str(unexpected_retry_error),
+                    )
 
-                if not database.start_decode_job(decode_job_id):
-                    job = database.get_decode_job(decode_job_id)
-                    return {
-                        "status": job["status"],
-                        "decoder": definition.name,
-                        "messages_saved": 0,
-                        "message_ids": [],
-                        "already_processed": True,
-                    }
+            except Exception:
+                pass
 
+            raise
+
+    def _decode_recording_with_definition(
+        self,
+        recording,
+        normalized_context,
+        definition,
+        data_formats=None,
+        symbol_rate=None,
+        chunk_size=None,
+        decode_job_id=None,
+    ):
         def finish_job(status, error=None):
             if decode_job_id is not None:
                 finished = database.finish_decode_job(
@@ -461,10 +750,18 @@ class DecoderPipeline:
                     chunk_size=chunk_size,
                 )
 
-                decoded = definition.decoder(
-                    iq_chunks,
-                    decoder_context,
-                )
+                with self._decoder_lock:
+                    decoded = definition.decoder(
+                        iq_chunks,
+                        decoder_context,
+                    )
+
+                    if (
+                        decoded is not None
+                        and not isinstance(decoded, dict)
+                        and not hasattr(decoded, "to_dict")
+                    ):
+                        decoded = list(decoded)
 
             except Exception as exc:
                 message_id = self._save_status(
@@ -554,6 +851,8 @@ class DecoderPipeline:
                         normalized_context,
                         definition,
                         output_index,
+                        data_formats=data_formats,
+                        symbol_rate=symbol_rate,
                     ),
                     "raw_file_path": normalized_context["raw_file_path"],
                     "capture_session_key": normalized_context.get(

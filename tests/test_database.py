@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -1905,6 +1906,490 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         self.assertEqual(job["status"], "pending")
         self.assertEqual(job["attempt_count"], 0)
 
+    def test_decode_job_persists_decode_context(self):
+        _, segment_id = self._create_decode_job_fixture()
+
+        decode_context = {
+            "iq_file_path": "/tmp/test-recording.iq",
+            "context": {
+                "norad_id": 25545,
+                "satellite_name": "TEST-SATELLITE",
+                "frequency_hz": 145800000,
+                "modulation": "AFSK",
+                "protocol": "AX25",
+            },
+            "data_formats": ["ci8_interleaved"],
+            "symbol_rate": 1200,
+            "chunk_size": 4096,
+        }
+
+        job_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key="decode-job-test-session",
+            norad_id=25545,
+            decoder_name="test-decoder",
+            decoder_version="1.0",
+            decode_context=decode_context,
+        )
+
+        job = database.get_decode_job(job_id)
+
+        self.assertEqual(
+            json.loads(job["decode_context"]),
+            decode_context,
+        )
+
+    def test_duplicate_decode_job_preserves_original_context(self):
+        _, segment_id = self._create_decode_job_fixture()
+
+        original_context = {
+            "iq_file_path": "/tmp/original.iq",
+            "symbol_rate": 1200,
+        }
+
+        arguments = {
+            "capture_segment_id": segment_id,
+            "capture_session_key": "decode-job-test-session",
+            "norad_id": 25545,
+            "decoder_name": "test-decoder",
+            "decoder_version": "1.0",
+        }
+
+        first_id = database.create_decode_job(
+            **arguments,
+            decode_context=original_context,
+        )
+
+        before = database.get_decode_job(first_id)
+
+        second_id = database.create_decode_job(
+            **arguments,
+            decode_context={
+                "iq_file_path": "/tmp/different.iq",
+                "symbol_rate": 9600,
+            },
+        )
+
+        self.assertEqual(first_id, second_id)
+
+        after = database.get_decode_job(second_id)
+
+        self.assertEqual(after, before)
+
+        self.assertEqual(
+            json.loads(after["decode_context"]),
+            original_context,
+        )
+
+    def test_decode_job_without_context_defaults_to_empty_json(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        job = database.get_decode_job(job_id)
+
+        self.assertEqual(
+            json.loads(job["decode_context"]),
+            {},
+        )
+
+    def test_decode_job_rejects_invalid_context(self):
+        _, segment_id = self._create_decode_job_fixture()
+
+        before = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+
+        for invalid_context in (
+            [],
+            "invalid context",
+            123,
+            {"frequency_hz": float("nan")},
+            {"frequency_hz": float("inf")},
+            {"frequency_hz": float("-inf")},
+        ):
+            with self.subTest(context=invalid_context):
+                with self.assertRaises(ValueError):
+                    database.create_decode_job(
+                        capture_segment_id=segment_id,
+                        capture_session_key="decode-job-test-session",
+                        norad_id=25545,
+                        decoder_name="test-decoder",
+                        decoder_version="1.0",
+                        decode_context=invalid_context,
+                    )
+
+        self.assertEqual(
+            database.get_decode_jobs_for_segment(
+                segment_id
+            ),
+            before,
+        )
+
+    def test_decode_context_migration_preserves_existing_job(self):
+        job_id, segment_id = self._create_decode_job_fixture()
+
+        self.assertTrue(database.start_decode_job(job_id))
+
+        self.assertTrue(
+            database.finish_decode_job(
+                job_id,
+                "failed",
+                error="Failure before schema migration",
+            )
+        )
+
+        original_job = database.get_decode_job(job_id)
+
+        with database.get_connection() as connection:
+            connection.execute(
+                "ALTER TABLE decode_jobs "
+                "DROP COLUMN decode_context"
+            )
+
+            columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(decode_jobs)"
+                )
+            }
+
+        self.assertNotIn("decode_context", columns)
+
+        database.initialize_database()
+
+        migrated_job = database.get_decode_job(job_id)
+
+        self.assertEqual(migrated_job, original_job)
+
+        self.assertEqual(
+            json.loads(migrated_job["decode_context"]),
+            {},
+        )
+
+        database.initialize_database()
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            migrated_job,
+        )
+
+        with database.get_connection() as connection:
+            integrity = connection.execute(
+                "PRAGMA integrity_check"
+            ).fetchone()[0]
+
+            foreign_key_errors = connection.execute(
+                "PRAGMA foreign_key_check"
+            ).fetchall()
+
+        self.assertEqual(integrity, "ok")
+        self.assertEqual(foreign_key_errors, [])
+
+    def _restore_legacy_decode_jobs_schema(self):
+        with database.get_connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+
+            schema = connection.execute(
+                """
+                SELECT sql
+                FROM sqlite_master
+                WHERE type = 'table'
+                  AND name = 'decode_jobs'
+                """
+            ).fetchone()["sql"]
+
+            legacy_schema = schema.replace(
+                "CREATE TABLE decode_jobs",
+                "CREATE TABLE decode_jobs_legacy",
+                1,
+            )
+
+            # SQLite may quote the table name after a rename.
+            legacy_schema = legacy_schema.replace(
+                'CREATE TABLE "decode_jobs"',
+                "CREATE TABLE decode_jobs_legacy",
+                1,
+            )
+
+            import re
+
+            legacy_schema = re.sub(
+                r"signal_key TEXT NOT NULL DEFAULT '',\s*",
+                "",
+                legacy_schema,
+                count=1,
+            )
+
+            legacy_schema = re.sub(
+                r"decoder_version,\s*signal_key",
+                "decoder_version",
+                legacy_schema,
+                count=1,
+            )
+
+            self.assertNotIn("signal_key", legacy_schema)
+            self.assertIn(
+                "CREATE TABLE decode_jobs_legacy",
+                legacy_schema,
+            )
+
+            columns = [
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(decode_jobs)"
+                )
+                if row["name"] != "signal_key"
+            ]
+
+            column_sql = ", ".join(
+                f'"{name}"' for name in columns
+            )
+
+            connection.execute(legacy_schema)
+
+            connection.execute(
+                f"""
+                INSERT INTO decode_jobs_legacy ({column_sql})
+                SELECT {column_sql}
+                FROM decode_jobs
+                """
+            )
+
+            connection.execute("DROP TABLE decode_jobs")
+
+            connection.execute(
+                """
+                ALTER TABLE decode_jobs_legacy
+                RENAME TO decode_jobs
+                """
+            )
+
+            connection.execute(
+                """
+                UPDATE sqlite_sequence
+                SET seq = 10000
+                WHERE name = 'decode_jobs'
+                """
+            )
+
+    def test_signal_key_migration_preserves_existing_jobs(self):
+        from app.signal_identity import build_signal_key
+
+        legacy_id, segment_id = self._create_decode_job_fixture()
+
+        context = {
+            "norad_id": 25544,
+            "frequency_hz": 145800000,
+            "modulation": "AFSK",
+            "protocol": "AX25",
+        }
+
+        saved_context = {
+            "context": context,
+            "data_formats": ["AX25"],
+            "symbol_rate": 1200,
+        }
+
+        valid_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key="decode-job-test-session",
+            norad_id=25544,
+            decoder_name="migration-decoder",
+            decoder_version="1.0",
+            decode_context=saved_context,
+        )
+
+        self.assertTrue(database.start_decode_job(valid_id))
+
+        self.assertTrue(
+            database.finish_decode_job(
+                valid_id,
+                "failed",
+                error="Failure before signal migration",
+            )
+        )
+
+        original_jobs = {
+            job_id: database.get_decode_job(job_id)
+            for job_id in (legacy_id, valid_id)
+        }
+
+        self._restore_legacy_decode_jobs_schema()
+
+        database.initialize_database()
+
+        expected_keys = {
+            legacy_id: f"legacy:{legacy_id}",
+            valid_id: build_signal_key(
+                context,
+                data_formats=["AX25"],
+                symbol_rate=1200,
+            ),
+        }
+
+        for job_id, original in original_jobs.items():
+            with self.subTest(job_id=job_id):
+                migrated = database.get_decode_job(job_id)
+
+                self.assertEqual(
+                    migrated.pop("signal_key"),
+                    expected_keys[job_id],
+                )
+
+                original.pop("signal_key")
+
+                self.assertEqual(migrated, original)
+
+        migrated_jobs = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+
+        self.assertEqual(len(migrated_jobs), 2)
+
+        database.initialize_database()
+
+        self.assertEqual(
+            database.get_decode_jobs_for_segment(segment_id),
+            migrated_jobs,
+        )
+
+        with database.get_connection() as connection:
+            integrity = connection.execute(
+                "PRAGMA integrity_check"
+            ).fetchone()[0]
+
+            foreign_key_errors = connection.execute(
+                "PRAGMA foreign_key_check"
+            ).fetchall()
+
+            indexes = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA index_list(decode_jobs)"
+                )
+            }
+
+        self.assertEqual(integrity, "ok")
+        self.assertEqual(foreign_key_errors, [])
+
+        self.assertIn(
+            "idx_decode_jobs_status_retry",
+            indexes,
+        )
+
+        self.assertIn(
+            "idx_decode_jobs_segment",
+            indexes,
+        )
+
+        new_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key="decode-job-test-session",
+            norad_id=25544,
+            decoder_name="new-decoder",
+            decoder_version="1.0",
+            signal_key="c" * 64,
+        )
+
+        self.assertGreater(new_id, 10000)
+
+    def test_signal_key_migration_rolls_back_on_failure(self):
+        from unittest.mock import patch
+
+        job_id, _ = self._create_decode_job_fixture()
+
+        self._restore_legacy_decode_jobs_schema()
+
+        with database.get_connection() as connection:
+            original_job = dict(
+                connection.execute(
+                    "SELECT * FROM decode_jobs WHERE id = ?",
+                    (job_id,),
+                ).fetchone()
+            )
+
+            original_schema = connection.execute(
+                """
+                SELECT sql
+                FROM sqlite_master
+                WHERE type = 'table'
+                  AND name = 'decode_jobs'
+                """
+            ).fetchone()["sql"]
+
+        # Fail after signal migration and index creation.
+        with patch.object(
+            database,
+            "_migrate_capture_sessions_expired",
+            side_effect=RuntimeError(
+                "Simulated schema migration failure"
+            ),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "Simulated schema migration failure",
+            ):
+                database.initialize_database()
+
+        with database.get_connection() as connection:
+            restored_job = dict(
+                connection.execute(
+                    "SELECT * FROM decode_jobs WHERE id = ?",
+                    (job_id,),
+                ).fetchone()
+            )
+
+            restored_schema = connection.execute(
+                """
+                SELECT sql
+                FROM sqlite_master
+                WHERE type = 'table'
+                  AND name = 'decode_jobs'
+                """
+            ).fetchone()["sql"]
+
+            temporary_table = connection.execute(
+                """
+                SELECT name
+                FROM sqlite_master
+                WHERE name = 'decode_jobs_new'
+                """
+            ).fetchone()
+
+            sequence = connection.execute(
+                """
+                SELECT seq
+                FROM sqlite_sequence
+                WHERE name = 'decode_jobs'
+                """
+            ).fetchone()["seq"]
+
+            integrity = connection.execute(
+                "PRAGMA integrity_check"
+            ).fetchone()[0]
+
+            foreign_key_errors = connection.execute(
+                "PRAGMA foreign_key_check"
+            ).fetchall()
+
+        self.assertEqual(restored_job, original_job)
+        self.assertEqual(restored_schema, original_schema)
+
+        self.assertNotIn("signal_key", restored_job)
+        self.assertIsNone(temporary_table)
+        self.assertEqual(sequence, 10000)
+
+        self.assertEqual(integrity, "ok")
+        self.assertEqual(foreign_key_errors, [])
+
+        database.initialize_database()
+
+        migrated_job = database.get_decode_job(job_id)
+
+        self.assertEqual(
+            migrated_job["signal_key"],
+            f"legacy:{job_id}",
+        )
+
     def test_create_decode_job_rejects_whitespace_decoder_name(self):
         _, segment_id = self._create_decode_job_fixture()
 
@@ -1933,6 +2418,131 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         jobs = database.get_decode_jobs_for_segment(segment_id)
         self.assertEqual(len(jobs), 1)
 
+    def test_concurrent_signal_job_creation_returns_same_id(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        _, segment_id = self._create_decode_job_fixture()
+
+        barrier = Barrier(2)
+        signal_key = "a" * 64
+
+        def create_job(decoder_name, decoder_version):
+            barrier.wait(timeout=5)
+
+            return database.create_decode_job(
+                capture_segment_id=segment_id,
+                capture_session_key="decode-job-test-session",
+                norad_id=25544,
+                decoder_name=decoder_name,
+                decoder_version=decoder_version,
+                signal_key=signal_key,
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(
+                create_job,
+                "decoder-a",
+                "1.0",
+            )
+
+            second = executor.submit(
+                create_job,
+                "decoder-b",
+                "2.0",
+            )
+
+            first_id = first.result(timeout=40)
+            second_id = second.result(timeout=40)
+
+        self.assertEqual(first_id, second_id)
+
+        jobs = database.get_decode_jobs_for_segment(segment_id)
+
+        signal_jobs = [
+            job
+            for job in jobs
+            if job["signal_key"] == signal_key
+        ]
+
+        self.assertEqual(len(signal_jobs), 1)
+        self.assertEqual(signal_jobs[0]["id"], first_id)
+        self.assertEqual(len(jobs), 2)
+
+    def test_different_signals_create_independent_jobs(self):
+        _, segment_id = self._create_decode_job_fixture()
+
+        first_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key="decode-job-test-session",
+            norad_id=25544,
+            decoder_name="test-decoder",
+            decoder_version="1.0",
+            signal_key="a" * 64,
+        )
+
+        second_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key="decode-job-test-session",
+            norad_id=25544,
+            decoder_name="test-decoder",
+            decoder_version="1.0",
+            signal_key="b" * 64,
+        )
+
+        self.assertNotEqual(first_id, second_id)
+
+        self.assertTrue(database.start_decode_job(first_id))
+
+        self.assertTrue(
+            database.finish_decode_job(first_id, "decoded")
+        )
+
+        first_job = database.get_decode_job(first_id)
+        second_job = database.get_decode_job(second_id)
+
+        self.assertEqual(first_job["status"], "decoded")
+        self.assertEqual(first_job["attempt_count"], 1)
+
+        self.assertEqual(second_job["status"], "pending")
+        self.assertEqual(second_job["attempt_count"], 0)
+
+        jobs = database.get_decode_jobs_for_segment(segment_id)
+
+        self.assertEqual(len(jobs), 3)
+
+    def test_concurrent_decode_job_claim_has_single_winner(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        job_id, _ = self._create_decode_job_fixture()
+
+        barrier = Barrier(2)
+
+        def claim_job():
+            barrier.wait(timeout=5)
+
+            return database.start_decode_job(job_id)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(claim_job)
+            second = executor.submit(claim_job)
+
+            results = [
+                first.result(timeout=40),
+                second.result(timeout=40),
+            ]
+
+        self.assertEqual(results.count(True), 1)
+        self.assertEqual(results.count(False), 1)
+
+        job = database.get_decode_job(job_id)
+
+        self.assertEqual(job["status"], "processing")
+        self.assertEqual(job["attempt_count"], 1)
+
+        self.assertIsNotNone(job["started_at"])
+
     def test_start_decode_job_increments_attempt_count(self):
         job_id, _ = self._create_decode_job_fixture()
 
@@ -1942,6 +2552,157 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         self.assertEqual(job["status"], "processing")
         self.assertEqual(job["attempt_count"], 1)
         self.assertIsNotNone(job["started_at"])
+
+    def test_non_retryable_decode_failure_is_terminal(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertTrue(
+            database.start_decode_job(job_id)
+        )
+
+        self.assertTrue(
+            database.finish_decode_job(
+                job_id,
+                "failed",
+                error="Original IQ recording is missing",
+                retryable=False,
+            )
+        )
+
+        job = database.get_decode_job(job_id)
+
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["attempt_count"], 1)
+        self.assertIsNone(job["next_retry_at"])
+
+        self.assertEqual(
+            job["last_error"],
+            "Original IQ recording is missing",
+        )
+
+        self.assertFalse(
+            database.start_decode_job(job_id)
+        )
+
+        retryable_ids = {
+            row["id"]
+            for row in database.get_retryable_decode_jobs(
+                now="2099-01-01T00:00:00+00:00"
+            )
+        }
+
+        self.assertNotIn(job_id, retryable_ids)
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            job,
+        )
+
+    def test_decode_job_retry_backoff_and_terminal_failure(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        for attempt, expected_delay in (
+            (1, 60),
+            (2, 300),
+            (3, None),
+        ):
+            self.assertTrue(
+                database.start_decode_job(job_id)
+            )
+
+            self.assertTrue(
+                database.finish_decode_job(
+                    job_id,
+                    "failed",
+                    error=f"Failure on attempt {attempt}",
+                )
+            )
+
+            job = database.get_decode_job(job_id)
+
+            self.assertEqual(job["status"], "failed")
+            self.assertEqual(job["attempt_count"], attempt)
+            self.assertEqual(
+                job["last_error"],
+                f"Failure on attempt {attempt}",
+            )
+
+            self.assertFalse(
+                database.start_decode_job(job_id)
+            )
+
+            if expected_delay is None:
+                self.assertIsNone(job["next_retry_at"])
+
+                retryable_ids = {
+                    row["id"]
+                    for row in database.get_retryable_decode_jobs()
+                }
+
+                self.assertNotIn(job_id, retryable_ids)
+                continue
+
+            self.assertIsNotNone(job["next_retry_at"])
+
+            completed_at = datetime.fromisoformat(
+                job["completed_at"]
+            )
+
+            retry_at = datetime.fromisoformat(
+                job["next_retry_at"]
+            )
+
+            self.assertEqual(
+                (retry_at - completed_at).total_seconds(),
+                expected_delay,
+            )
+
+            retryable_before = {
+                row["id"]
+                for row in database.get_retryable_decode_jobs(
+                    now=completed_at.isoformat()
+                )
+            }
+
+            self.assertNotIn(job_id, retryable_before)
+
+            retryable_at_boundary = {
+                row["id"]
+                for row in database.get_retryable_decode_jobs(
+                    now=retry_at.isoformat()
+                )
+            }
+
+            self.assertIn(job_id, retryable_at_boundary)
+
+            self._make_decode_retry_due(job_id)
+
+        final_job = database.get_decode_job(job_id)
+
+        self.assertEqual(final_job["attempt_count"], 3)
+        self.assertEqual(final_job["status"], "failed")
+        self.assertIsNone(final_job["next_retry_at"])
+
+        self.assertFalse(
+            database.start_decode_job(job_id)
+        )
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            final_job,
+        )
+
+    def _make_decode_retry_due(self, job_id):
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET next_retry_at = ?
+                WHERE id = ?
+                  AND status = 'failed'
+                """,
+                ("2000-01-01T00:00:00+00:00", job_id),
+            )
 
     def test_failed_decode_job_can_be_retried(self):
         job_id, _ = self._create_decode_job_fixture()
@@ -1962,6 +2723,12 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
             failed_job["last_error"],
             "Temporary decoder failure",
         )
+
+        self.assertIsNotNone(failed_job["next_retry_at"])
+
+        self.assertFalse(database.start_decode_job(job_id))
+
+        self._make_decode_retry_due(job_id)
 
         self.assertTrue(database.start_decode_job(job_id))
 
@@ -2022,11 +2789,133 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
             decoder_version="1.0",
         )
 
+        self._make_decode_retry_due(first_id)
         retryable = database.get_retryable_decode_jobs()
 
         self.assertEqual(
             {job["id"] for job in retryable},
             {first_id, second_id},
+        )
+
+    def test_recover_interrupted_decode_job_applies_backoff(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        for attempt, expected_delay in (
+            (1, 60),
+            (2, 300),
+            (3, None),
+        ):
+            if attempt > 1:
+                self._make_decode_retry_due(job_id)
+
+            self.assertTrue(
+                database.start_decode_job(job_id)
+            )
+
+            before = database.get_decode_job(job_id)
+
+            self.assertEqual(before["status"], "processing")
+            self.assertEqual(before["attempt_count"], attempt)
+
+            recovered = database.recover_interrupted_decode_jobs(
+                now=before["started_at"]
+            )
+
+            self.assertEqual(recovered, 1)
+
+            job = database.get_decode_job(job_id)
+
+            self.assertEqual(job["status"], "failed")
+            self.assertEqual(job["attempt_count"], attempt)
+
+            self.assertEqual(
+                job["last_error"],
+                "Decode interrupted by application restart.",
+            )
+
+            self.assertEqual(
+                job["started_at"],
+                before["started_at"],
+            )
+
+            if expected_delay is None:
+                self.assertIsNone(job["next_retry_at"])
+
+                self.assertFalse(
+                    database.start_decode_job(job_id)
+                )
+            else:
+                retry_at = datetime.fromisoformat(
+                    job["next_retry_at"]
+                )
+
+                completed_at = datetime.fromisoformat(
+                    job["completed_at"]
+                )
+
+                self.assertEqual(
+                    (retry_at - completed_at).total_seconds(),
+                    expected_delay,
+                )
+
+                self.assertFalse(
+                    database.start_decode_job(job_id)
+                )
+
+    def test_recover_interrupted_decode_jobs_preserves_other_statuses(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        for status in (
+            "pending",
+            "decoded",
+            "partial",
+            "unsupported",
+            "failed",
+        ):
+            with self.subTest(status=status):
+                with database.get_connection() as connection:
+                    connection.execute(
+                        """
+                        UPDATE decode_jobs
+                        SET status = ?
+                        WHERE id = ?
+                        """,
+                        (status, job_id),
+                    )
+
+                before = database.get_decode_job(job_id)
+
+                recovered = database.recover_interrupted_decode_jobs()
+
+                self.assertEqual(recovered, 0)
+
+                self.assertEqual(
+                    database.get_decode_job(job_id),
+                    before,
+                )
+
+    def test_recover_interrupted_decode_jobs_is_idempotent(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertTrue(
+            database.start_decode_job(job_id)
+        )
+
+        self.assertEqual(
+            database.recover_interrupted_decode_jobs(),
+            1,
+        )
+
+        before = database.get_decode_job(job_id)
+
+        self.assertEqual(
+            database.recover_interrupted_decode_jobs(),
+            0,
+        )
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            before,
         )
 
     def test_recover_stale_decode_job(self):
@@ -2056,7 +2945,130 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
             job["last_error"],
             "Decode job abandoned: processing timeout exceeded",
         )
+        self.assertEqual(
+            job["next_retry_at"],
+            "2030-01-01T12:01:00+00:00",
+        )
+
+    def test_recover_stale_decode_job_second_attempt(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        self.assertTrue(database.start_decode_job(job_id))
+
+        self.assertTrue(
+            database.finish_decode_job(
+                job_id,
+                "failed",
+                error="First attempt failed",
+            )
+        )
+
+        self._make_decode_retry_due(job_id)
+
+        self.assertTrue(database.start_decode_job(job_id))
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET started_at = ?
+                WHERE id = ?
+                """,
+                ("2030-01-01T11:39:00+00:00", job_id),
+            )
+
+        recovered = database.recover_stale_decode_jobs(
+            now="2030-01-01T12:00:00+00:00"
+        )
+
+        self.assertEqual(recovered, 1)
+
+        job = database.get_decode_job(job_id)
+
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["attempt_count"], 2)
+
+        self.assertEqual(
+            job["next_retry_at"],
+            "2030-01-01T12:05:00+00:00",
+        )
+
+        self.assertEqual(
+            job["last_error"],
+            "Decode job abandoned: processing timeout exceeded",
+        )
+
+        self.assertFalse(database.start_decode_job(job_id))
+
+    def test_recover_stale_decode_job_third_attempt_is_terminal(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        for attempt in range(1, 4):
+            if attempt > 1:
+                self._make_decode_retry_due(job_id)
+
+            self.assertTrue(
+                database.start_decode_job(job_id)
+            )
+
+            if attempt < 3:
+                self.assertTrue(
+                    database.finish_decode_job(
+                        job_id,
+                        "failed",
+                        error=f"Attempt {attempt} failed",
+                    )
+                )
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET started_at = ?
+                WHERE id = ?
+                """,
+                ("2030-01-01T11:39:00+00:00", job_id),
+            )
+
+        recovered = database.recover_stale_decode_jobs(
+            now="2030-01-01T12:00:00+00:00"
+        )
+
+        self.assertEqual(recovered, 1)
+
+        job = database.get_decode_job(job_id)
+
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["attempt_count"], 3)
         self.assertIsNone(job["next_retry_at"])
+
+        self.assertEqual(
+            job["last_error"],
+            "Decode job abandoned: processing timeout exceeded",
+        )
+
+        self.assertFalse(database.start_decode_job(job_id))
+
+        retryable_ids = {
+            row["id"]
+            for row in database.get_retryable_decode_jobs(
+                now="2030-01-02T12:00:00+00:00"
+            )
+        }
+
+        self.assertNotIn(job_id, retryable_ids)
+
+        self.assertEqual(
+            database.recover_stale_decode_jobs(
+                now="2030-01-02T12:00:00+00:00"
+            ),
+            0,
+        )
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            job,
+        )
 
     def test_recover_stale_decode_jobs_preserves_recent_job(self):
         job_id, _ = self._create_decode_job_fixture()
@@ -2192,6 +3204,80 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
             job_id,
             {job["id"] for job in retryable},
         )
+
+    def test_decode_job_cannot_exceed_max_attempts(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        for attempt in range(1, 4):
+            if attempt > 1:
+                self._make_decode_retry_due(job_id)
+
+            self.assertTrue(
+                database.start_decode_job(job_id)
+            )
+
+            job = database.get_decode_job(job_id)
+
+            self.assertEqual(job["status"], "processing")
+            self.assertEqual(job["attempt_count"], attempt)
+
+            self.assertTrue(
+                database.finish_decode_job(
+                    job_id,
+                    "failed",
+                    error=f"Failure on attempt {attempt}",
+                )
+            )
+
+        before = database.get_decode_job(job_id)
+
+        self.assertFalse(
+            database.start_decode_job(job_id)
+        )
+
+        after = database.get_decode_job(job_id)
+
+        self.assertEqual(after, before)
+        self.assertEqual(after["status"], "failed")
+        self.assertEqual(after["attempt_count"], 3)
+
+    def test_retryable_decode_jobs_excludes_exhausted_jobs(self):
+        job_id, _ = self._create_decode_job_fixture()
+
+        for attempt in range(1, 4):
+            if attempt > 1:
+                self._make_decode_retry_due(job_id)
+
+            retryable_ids = {
+                job["id"]
+                for job in database.get_retryable_decode_jobs()
+            }
+
+            self.assertIn(job_id, retryable_ids)
+
+            self.assertTrue(
+                database.start_decode_job(job_id)
+            )
+
+            self.assertTrue(
+                database.finish_decode_job(
+                    job_id,
+                    "failed",
+                    error=f"Failure on attempt {attempt}",
+                )
+            )
+
+        retryable_ids = {
+            job["id"]
+            for job in database.get_retryable_decode_jobs()
+        }
+
+        self.assertNotIn(job_id, retryable_ids)
+
+        job = database.get_decode_job(job_id)
+
+        self.assertEqual(job["attempt_count"], 3)
+        self.assertEqual(job["status"], "failed")
 
     def test_partial_and_unsupported_jobs_are_not_retryable(self):
         partial_id, segment_id = self._create_decode_job_fixture()

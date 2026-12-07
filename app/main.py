@@ -10,7 +10,7 @@ from app.database import (
     initialize_database,
     configure_database,
     recover_interrupted_capture_sessions,
-    recover_stale_decode_jobs,
+    recover_interrupted_decode_jobs,
 )
 from app.satellite_tracker import SatelliteTracker
 from app.frequency_tracker import FrequencyTracker
@@ -22,6 +22,8 @@ from app.retention import run_retention_report
 from app.iq_storage import IQStorage
 from app.decoder_registry import DecoderRegistry
 from app.decoder_pipeline import DecoderPipeline
+from app.decode_retry_executor import DecodeRetryExecutor
+from app.decode_retry_worker import DecodeRetryWorker
 from app.gr_satellites_decoder import register_gr_satellites_decoder
 
 PROJECT_DIR = Path("/opt/ground-station")
@@ -120,10 +122,11 @@ def start_ground_station():
 
     initialize_database()
     logging.info("Database initialized successfully")
-    recovered_decode_jobs = recover_stale_decode_jobs()
+
+    recovered_decode_jobs = recover_interrupted_decode_jobs()
 
     logging.info(
-        "Stale decode job recovery completed: %s job(s) recovered",
+        "Interrupted decode job recovery completed: %s job(s) recovered",
         recovered_decode_jobs,
     )
     recovered_sessions = recover_interrupted_capture_sessions()
@@ -167,6 +170,16 @@ def start_ground_station():
         iq_storage=iq_storage,
     )
 
+    decode_retry_executor = DecodeRetryExecutor(
+        decoder_pipeline=decoder_pipeline,
+        batch_size=20,
+    )
+
+    decode_retry_worker = DecodeRetryWorker(
+        executor=decode_retry_executor,
+        interval_seconds=10,
+    )
+
     capture_pipeline = CapturePipeline(
         segment_manager=segment_manager,
         iq_storage=iq_storage,
@@ -194,81 +207,88 @@ def start_ground_station():
 
     tracker_ready = False
 
-    while running:
-        cycle_start = time.monotonic()
-
-        if cycle_start >= next_catalog:
-            success = run_task(
-                "Satellite catalog update",
-                lambda: tracker.update(force=False),
-            )
-            next_catalog = cycle_start + (
-                CATALOG_INTERVAL if success else 300
-            )
-
-            if success:
-                tracker_ready = True
-                next_pass = min(next_pass, cycle_start)
-
-        if running and tracker_ready and cycle_start >= next_pass:
-            run_task(
-                "Satellite pass prediction",
-                lambda: tracker.find_passes(
-                    hours=24,
-                    minimum_elevation=10,
-                    sample_minutes=5,
-                ),
-            )
-            next_pass = cycle_start + PASS_INTERVAL
-
-        if running and cycle_start >= next_schedule:
-            run_task(
-                "Listening schedule generation",
-                scheduler.generate_schedule,
-            )
-            next_schedule = cycle_start + SCHEDULE_INTERVAL
-
-        if running and cycle_start >= next_capture:
-            try:
-                result = executor.execute_once()
-
-                if result["status"] not in ("idle", "waiting"):
-                    logging.info(
-                        "Capture executor: status=%s session=%s",
-                        result["status"],
-                        result.get("session_key"),
-                    )
-
-            except Exception:
-                logging.exception("Capture executor check failed")
-
-            next_capture = cycle_start + CAPTURE_INTERVAL
-
-        if running and cycle_start >= next_retention:
-            success = run_task(
-                "Retention cleanup",
-                lambda: run_retention_report(delete=True),
-            )
-
-            next_retention = cycle_start + (
-                RETENTION_INTERVAL if success else 300
-            )
-
-        sleep_until = min(
-            next_catalog,
-            next_pass if tracker_ready else next_catalog,
-            next_schedule,
-            next_capture,
-            next_retention,
-        )
-
-        sleep_seconds = max(
-            0.1,
-            min(1.0, sleep_until - time.monotonic()),
-        )
-
+    try:
         if running:
-            time.sleep(sleep_seconds)
+            decode_retry_worker.start()
+
+        while running:
+            cycle_start = time.monotonic()
+
+            if cycle_start >= next_catalog:
+                success = run_task(
+                    "Satellite catalog update",
+                    lambda: tracker.update(force=False),
+                )
+                next_catalog = cycle_start + (
+                    CATALOG_INTERVAL if success else 300
+                )
+
+                if success:
+                    tracker_ready = True
+                    next_pass = min(next_pass, cycle_start)
+
+            if running and tracker_ready and cycle_start >= next_pass:
+                run_task(
+                    "Satellite pass prediction",
+                    lambda: tracker.find_passes(
+                        hours=24,
+                        minimum_elevation=10,
+                        sample_minutes=5,
+                    ),
+                )
+                next_pass = cycle_start + PASS_INTERVAL
+
+            if running and cycle_start >= next_schedule:
+                run_task(
+                    "Listening schedule generation",
+                    scheduler.generate_schedule,
+                )
+                next_schedule = cycle_start + SCHEDULE_INTERVAL
+
+            if running and cycle_start >= next_capture:
+                try:
+                    result = executor.execute_once()
+
+                    if result["status"] not in ("idle", "waiting"):
+                        logging.info(
+                            "Capture executor: status=%s session=%s",
+                            result["status"],
+                            result.get("session_key"),
+                        )
+
+                except Exception:
+                    logging.exception("Capture executor check failed")
+
+                next_capture = cycle_start + CAPTURE_INTERVAL
+
+            if running and cycle_start >= next_retention:
+                success = run_task(
+                    "Retention cleanup",
+                    lambda: run_retention_report(delete=True),
+                )
+
+                next_retention = cycle_start + (
+                    RETENTION_INTERVAL if success else 300
+                )
+
+            sleep_until = min(
+                next_catalog,
+                next_pass if tracker_ready else next_catalog,
+                next_schedule,
+                next_capture,
+                next_retention,
+            )
+
+            sleep_seconds = max(
+                0.1,
+                min(1.0, sleep_until - time.monotonic()),
+            )
+
+            if running:
+                time.sleep(sleep_seconds)
+
+    finally:
+        decode_retry_worker.stop()
 
     logging.info("Ground Station stopped cleanly")
 

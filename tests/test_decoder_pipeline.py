@@ -1,3 +1,4 @@
+import json
 import unittest
 import tempfile
 import sqlite3
@@ -696,6 +697,8 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
                 name="integration-decoder",
                 protocols={"AX25"},
                 modulations={"AFSK"},
+                data_formats={"AX25"},
+                supported_symbol_rates={1200},
                 description="Database integration test decoder",
                 available=True,
                 decoder=decoder,
@@ -776,6 +779,126 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
         self.assertEqual(jobs, [])
         self.assertEqual(session_after["status"], "planned")
         self.assertEqual(segment_after["status"], "planned")
+
+    def test_recording_decode_job_persists_retry_context(self):
+        import json
+
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+
+        recording = storage.write_recording(
+            b"\x01\x02\x03\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="decode-job-context",
+        )
+
+        def decoder(chunks, decoder_context):
+            list(chunks)
+            raise RuntimeError("Synthetic decoder failure")
+
+        self.registry.register(
+            DecoderDefinition(
+                name="integration-decoder",
+                protocols={"AX25"},
+                modulations={"AFSK"},
+                data_formats={"ci8_interleaved"},
+                supported_symbol_rates={1200},
+                description="Retry context integration test",
+                available=True,
+                decoder=decoder,
+                metadata={"version": "1.0"},
+            )
+        )
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        result = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            data_formats=["ci8_interleaved"],
+            symbol_rate=1200,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        self.assertEqual(result["status"], "failed")
+
+        jobs = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+
+        self.assertEqual(len(jobs), 1)
+
+        job = jobs[0]
+
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["attempt_count"], 1)
+        self.assertEqual(job["norad_id"], 25544)
+        self.assertEqual(
+            job["decoder_name"],
+            "integration-decoder",
+        )
+        self.assertEqual(job["decoder_version"], "1.0")
+        self.assertEqual(
+            job["capture_session_key"],
+            session_key,
+        )
+        self.assertEqual(
+            job["capture_segment_id"],
+            segment_id,
+        )
+
+        saved_context = json.loads(job["decode_context"])
+
+        expected_context = pipeline._normalize_context(
+            context
+        )
+
+        expected_context["raw_file_path"] = (
+            recording["iq_file_path"]
+        )
+
+        self.assertEqual(
+            saved_context,
+            {
+                "iq_file_path": str(
+                    recording["iq_file_path"]
+                ),
+                "iq_sha256": recording["sha256"],
+                "context": expected_context,
+                "data_formats": ["ci8_interleaved"],
+                "symbol_rate": 1200,
+                "chunk_size": 4,
+            },
+        )
+
+        self.assertIsNotNone(job["next_retry_at"])
+
+        database.initialize_database()
+
+        self.assertEqual(
+            database.get_decode_job(job["id"]),
+            job,
+        )
 
     def test_partial_decode_job_is_not_retried(self):
         context, session_key, segment_id = (
@@ -902,7 +1025,19 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
         self.assertEqual(len(jobs_after_failure), 1)
         self.assertEqual(jobs_after_failure[0]["status"], "failed")
         self.assertEqual(jobs_after_failure[0]["attempt_count"], 1)
-
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET next_retry_at = ?
+                WHERE id = ?
+                  AND status = 'failed'
+                """,
+                (
+                    "2000-01-01T00:00:00+00:00",
+                    jobs_after_failure[0]["id"],
+                ),
+            )
         result = pipeline.process_recording(
             recording["iq_file_path"],
             context,
@@ -975,7 +1110,19 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
         jobs_after_failure = database.get_decode_jobs_for_segment(
             segment_id
         )
-
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET next_retry_at = ?
+                WHERE id = ?
+                  AND status = 'failed'
+                """,
+                (
+                    "2000-01-01T00:00:00+00:00",
+                    jobs_after_failure[0]["id"],
+                ),
+            )
         second = pipeline.process_recording(
             recording["iq_file_path"],
             context,
@@ -999,6 +1146,1523 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
         self.assertEqual(
             jobs_after_failure[0]["id"],
             jobs_after_success[0]["id"],
+        )
+
+    def test_retry_decode_job_recovers_unavailable_decoder(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+
+        recording = storage.write_recording(
+            b"\x01\x02\x03\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="unavailable-decoder-retry",
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(b"".join(chunks))
+
+            return {
+                "message_content": "Decoder recovered",
+                "message_type": "test",
+            }
+
+        self.register_decoder(decoder)
+
+        definition = self.registry.get(
+            "integration-decoder"
+        )
+
+        self.assertIsNotNone(definition)
+        definition.available = False
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        normalized_context = pipeline._normalize_context(
+            context
+        )
+
+        normalized_context["raw_file_path"] = (
+            recording["iq_file_path"]
+        )
+
+        job_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key=session_key,
+            norad_id=25544,
+            decoder_name=definition.name,
+            decoder_version=str(
+                definition.metadata.get("version")
+                or "unknown"
+            ),
+            decode_context={
+                "iq_file_path": recording["iq_file_path"],
+                "context": normalized_context,
+                "data_formats": [],
+                "symbol_rate": None,
+                "chunk_size": 4,
+            },
+        )
+
+        original_job = database.get_decode_job(job_id)
+
+        result = pipeline.retry_decode_job(job_id)
+
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["messages_saved"], 0)
+
+        self.assertEqual(
+            result["error"],
+            "Original decoder is unavailable",
+        )
+
+        self.assertEqual(decoder_calls, [])
+
+        failed_job = database.get_decode_job(job_id)
+
+        self.assertEqual(failed_job["attempt_count"], 1)
+        self.assertIsNotNone(failed_job["next_retry_at"])
+
+        definition.available = True
+
+        early = pipeline.retry_decode_job(job_id)
+
+        self.assertTrue(early["already_processed"])
+        self.assertEqual(decoder_calls, [])
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            failed_job,
+        )
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET next_retry_at = ?
+                WHERE id = ?
+                  AND status = 'failed'
+                """,
+                ("2000-01-01T00:00:00+00:00", job_id),
+            )
+
+        result = pipeline.retry_decode_job(job_id)
+
+        self.assertEqual(
+            result["status"],
+            "decoded",
+            repr(result),
+        )
+
+        self.assertEqual(result["messages_saved"], 1)
+
+        self.assertEqual(
+            decoder_calls,
+            [b"\x01\x02\x03\x04"],
+        )
+
+        final_job = database.get_decode_job(job_id)
+
+        self.assertEqual(final_job["id"], job_id)
+        self.assertEqual(final_job["status"], "decoded")
+        self.assertEqual(final_job["attempt_count"], 2)
+        self.assertIsNone(final_job["next_retry_at"])
+        self.assertIsNone(final_job["last_error"])
+
+        self.assertEqual(
+            final_job["decode_context"],
+            original_job["decode_context"],
+        )
+
+        self.assertEqual(
+            len(
+                database.get_decode_jobs_for_segment(
+                    segment_id
+                )
+            ),
+            1,
+        )
+
+    def test_retry_decode_job_unavailable_storage_uses_backoff(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(True)
+            raise AssertionError(
+                "Decoder must not run without IQ storage"
+            )
+
+        self.register_decoder(decoder)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+        )
+
+        normalized_context = pipeline._normalize_context(
+            context
+        )
+
+        normalized_context["raw_file_path"] = "/tmp/test.iq"
+
+        job_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key=session_key,
+            norad_id=25544,
+            decoder_name="integration-decoder",
+            decoder_version="1.0",
+            decode_context={
+                "iq_file_path": "/tmp/test.iq",
+                "context": normalized_context,
+                "data_formats": [],
+                "symbol_rate": None,
+                "chunk_size": 4,
+            },
+        )
+
+        original_job = database.get_decode_job(job_id)
+
+        for attempt, expected_delay in (
+            (1, 60),
+            (2, 300),
+            (3, None),
+        ):
+            if attempt > 1:
+                with database.get_connection() as connection:
+                    connection.execute(
+                        """
+                        UPDATE decode_jobs
+                        SET next_retry_at = ?
+                        WHERE id = ?
+                          AND status = 'failed'
+                        """,
+                        (
+                            "2000-01-01T00:00:00+00:00",
+                            job_id,
+                        ),
+                    )
+
+            result = pipeline.retry_decode_job(job_id)
+
+            self.assertEqual(result["status"], "failed")
+            self.assertEqual(result["messages_saved"], 0)
+
+            self.assertEqual(
+                result["error"],
+                "IQ storage is unavailable",
+            )
+
+            job = database.get_decode_job(job_id)
+
+            self.assertEqual(job["status"], "failed")
+            self.assertEqual(job["attempt_count"], attempt)
+
+            self.assertEqual(
+                job["decode_context"],
+                original_job["decode_context"],
+            )
+
+            if expected_delay is None:
+                self.assertIsNone(job["next_retry_at"])
+            else:
+                from datetime import datetime
+
+                retry_at = datetime.fromisoformat(
+                    job["next_retry_at"]
+                )
+
+                completed_at = datetime.fromisoformat(
+                    job["completed_at"]
+                )
+
+                self.assertEqual(
+                    (retry_at - completed_at).total_seconds(),
+                    expected_delay,
+                )
+
+            self.assertFalse(
+                database.start_decode_job(job_id)
+            )
+
+        self.assertEqual(decoder_calls, [])
+
+        final_job = database.get_decode_job(job_id)
+
+        self.assertEqual(final_job["attempt_count"], 3)
+        self.assertIsNone(final_job["next_retry_at"])
+
+        repeated = pipeline.retry_decode_job(job_id)
+
+        self.assertTrue(repeated["already_processed"])
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            final_job,
+        )
+
+        self.assertEqual(
+            len(
+                database.get_decode_jobs_for_segment(
+                    segment_id
+                )
+            ),
+            1,
+        )
+
+    def test_retry_decode_job_missing_decoder_is_terminal(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        decoder_calls = []
+
+        def alternative_decoder(chunks, decoder_context):
+            decoder_calls.append(True)
+            raise AssertionError(
+                "Alternative decoder must not run"
+            )
+
+        self.register_decoder(alternative_decoder)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+        )
+
+        normalized_context = pipeline._normalize_context(
+            context
+        )
+
+        normalized_context["raw_file_path"] = "/tmp/test.iq"
+
+        job_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key=session_key,
+            norad_id=25544,
+            decoder_name="missing-original-decoder",
+            decoder_version="1.0",
+            decode_context={
+                "iq_file_path": "/tmp/test.iq",
+                "context": normalized_context,
+                "data_formats": [],
+                "symbol_rate": None,
+                "chunk_size": 4,
+            },
+        )
+
+        original_job = database.get_decode_job(job_id)
+
+        result = pipeline.retry_decode_job(job_id)
+
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["messages_saved"], 0)
+
+        self.assertEqual(
+            result["error"],
+            "Original decoder is not registered",
+        )
+
+        self.assertEqual(decoder_calls, [])
+
+        final_job = database.get_decode_job(job_id)
+
+        self.assertEqual(final_job["status"], "failed")
+        self.assertEqual(final_job["attempt_count"], 1)
+        self.assertIsNone(final_job["next_retry_at"])
+
+        self.assertEqual(
+            final_job["decoder_name"],
+            original_job["decoder_name"],
+        )
+
+        self.assertEqual(
+            final_job["decode_context"],
+            original_job["decode_context"],
+        )
+
+        self.assertEqual(
+            final_job["last_error"],
+            result["error"],
+        )
+
+        self.assertFalse(
+            database.start_decode_job(job_id)
+        )
+
+        repeated = pipeline.retry_decode_job(job_id)
+
+        self.assertTrue(repeated["already_processed"])
+        self.assertEqual(decoder_calls, [])
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            final_job,
+        )
+
+        self.assertEqual(
+            len(
+                database.get_decode_jobs_for_segment(
+                    segment_id
+                )
+            ),
+            1,
+        )
+
+    def test_retry_decode_job_rejects_decoder_version_mismatch(self):
+        import json
+
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(True)
+            raise AssertionError(
+                "Decoder must not run with a different version"
+            )
+
+        self.register_decoder(decoder)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+        )
+
+        normalized_context = pipeline._normalize_context(
+            context
+        )
+
+        normalized_context["raw_file_path"] = "/tmp/test.iq"
+
+        saved_context = {
+            "iq_file_path": "/tmp/test.iq",
+            "context": normalized_context,
+            "data_formats": [],
+            "symbol_rate": None,
+            "chunk_size": 4,
+        }
+
+        job_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key=session_key,
+            norad_id=25544,
+            decoder_name="integration-decoder",
+            decoder_version="0.9",
+            decode_context=saved_context,
+        )
+
+        original_job = database.get_decode_job(job_id)
+
+        result = pipeline.retry_decode_job(job_id)
+
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["messages_saved"], 0)
+
+        self.assertEqual(
+            result["error"],
+            "Original decoder version does not match",
+        )
+
+        self.assertEqual(decoder_calls, [])
+
+        final_job = database.get_decode_job(job_id)
+
+        self.assertEqual(final_job["status"], "failed")
+        self.assertEqual(final_job["attempt_count"], 1)
+        self.assertIsNone(final_job["next_retry_at"])
+
+        self.assertEqual(
+            final_job["decoder_version"],
+            "0.9",
+        )
+
+        self.assertEqual(
+            final_job["decode_context"],
+            original_job["decode_context"],
+        )
+
+        self.assertEqual(
+            json.loads(final_job["decode_context"]),
+            saved_context,
+        )
+
+        self.assertEqual(
+            final_job["last_error"],
+            result["error"],
+        )
+
+        self.assertFalse(
+            database.start_decode_job(job_id)
+        )
+
+        repeated = pipeline.retry_decode_job(job_id)
+
+        self.assertTrue(repeated["already_processed"])
+        self.assertEqual(decoder_calls, [])
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            final_job,
+        )
+
+        self.assertEqual(
+            len(
+                database.get_decode_jobs_for_segment(
+                    segment_id
+                )
+            ),
+            1,
+        )
+
+    def test_retry_decode_job_rejects_corrupted_context(self):
+        import json
+
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(True)
+            raise AssertionError(
+                "Decoder must not run with corrupted context"
+            )
+
+        self.register_decoder(decoder)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+        )
+
+        normalized_context = pipeline._normalize_context(
+            context
+        )
+
+        normalized_context["raw_file_path"] = "/tmp/test.iq"
+
+        valid_context = {
+            "iq_file_path": "/tmp/test.iq",
+            "context": normalized_context,
+            "data_formats": [],
+            "symbol_rate": None,
+            "chunk_size": 4,
+        }
+
+        cases = [
+            ("Malformed JSON", "{invalid-json"),
+        ]
+
+        for field, value in (
+            ("norad_id", 99999),
+            ("capture_segment_id", segment_id + 999),
+            ("capture_session_key", "incorrect-session"),
+            ("raw_file_path", "/tmp/different.iq"),
+        ):
+            corrupted = {
+                **valid_context,
+                "context": {
+                    **normalized_context,
+                    field: value,
+                },
+            }
+
+            cases.append(
+                (field, json.dumps(corrupted))
+            )
+
+        for index, (label, stored_context) in enumerate(cases):
+            with self.subTest(case=label):
+                job_id = database.create_decode_job(
+                    capture_segment_id=segment_id,
+                    capture_session_key=session_key,
+                    norad_id=25544,
+                    decoder_name="integration-decoder",
+                    decoder_version=f"test-{index}",
+                )
+
+                with database.get_connection() as connection:
+                    connection.execute(
+                        """
+                        UPDATE decode_jobs
+                        SET decode_context = ?
+                        WHERE id = ?
+                        """,
+                        (stored_context, job_id),
+                    )
+
+                result = pipeline.retry_decode_job(job_id)
+
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(result["messages_saved"], 0)
+
+                self.assertIn(
+                    "Invalid stored decode context",
+                    result["error"],
+                )
+
+                job = database.get_decode_job(job_id)
+
+                self.assertEqual(job["status"], "failed")
+                self.assertEqual(job["attempt_count"], 1)
+                self.assertIsNone(job["next_retry_at"])
+
+                self.assertEqual(
+                    job["decode_context"],
+                    stored_context,
+                )
+
+                self.assertEqual(
+                    job["last_error"],
+                    result["error"],
+                )
+
+                self.assertFalse(
+                    database.start_decode_job(job_id)
+                )
+
+        self.assertEqual(decoder_calls, [])
+
+        self.assertEqual(
+            len(
+                database.get_decode_jobs_for_segment(
+                    segment_id
+                )
+            ),
+            len(cases),
+        )
+
+    def test_retry_decode_job_empty_context_is_terminal(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        job_id = database.create_decode_job(
+            capture_segment_id=segment_id,
+            capture_session_key=session_key,
+            norad_id=25544,
+            decoder_name="integration-decoder",
+            decoder_version="1.0",
+            decode_context={},
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(True)
+            raise AssertionError(
+                "Decoder must not run with invalid context"
+            )
+
+        self.register_decoder(decoder)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+        )
+
+        result = pipeline.retry_decode_job(job_id)
+
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["messages_saved"], 0)
+
+        self.assertIn(
+            "Invalid stored decode context",
+            result["error"],
+        )
+
+        self.assertEqual(decoder_calls, [])
+
+        job = database.get_decode_job(job_id)
+
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["attempt_count"], 1)
+        self.assertIsNone(job["next_retry_at"])
+        self.assertEqual(job["decode_context"], "{}")
+        self.assertEqual(job["last_error"], result["error"])
+
+        retryable_ids = {
+            row["id"]
+            for row in database.get_retryable_decode_jobs(
+                now="2099-01-01T00:00:00+00:00"
+            )
+        }
+
+        self.assertNotIn(job_id, retryable_ids)
+
+        repeated = pipeline.retry_decode_job(job_id)
+
+        self.assertTrue(repeated["already_processed"])
+        self.assertEqual(decoder_calls, [])
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            job,
+        )
+
+        self.assertEqual(
+            len(
+                database.get_decode_jobs_for_segment(
+                    segment_id
+                )
+            ),
+            1,
+        )
+
+    def test_retry_decode_job_missing_iq_is_terminal(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+
+        recording = storage.write_recording(
+            b"\x01\x02\x03\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="missing-iq-retry",
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(b"".join(chunks))
+            raise RuntimeError("Temporary decoder failure")
+
+        self.register_decoder(decoder)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        first = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        self.assertEqual(first["status"], "failed")
+
+        jobs = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+
+        self.assertEqual(len(jobs), 1)
+
+        original_job = jobs[0]
+        job_id = original_job["id"]
+
+        self.assertEqual(original_job["attempt_count"], 1)
+        self.assertIsNotNone(original_job["next_retry_at"])
+
+        iq_path = Path(recording["iq_file_path"])
+
+        self.assertTrue(iq_path.is_file())
+        iq_path.unlink()
+        self.assertFalse(iq_path.exists())
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET next_retry_at = ?
+                WHERE id = ?
+                  AND status = 'failed'
+                """,
+                ("2000-01-01T00:00:00+00:00", job_id),
+            )
+
+        result = pipeline.retry_decode_job(job_id)
+
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["messages_saved"], 0)
+
+        self.assertIn(
+            "Original IQ recording cannot be read",
+            result["error"],
+        )
+
+        self.assertEqual(len(decoder_calls), 1)
+
+        final_job = database.get_decode_job(job_id)
+
+        self.assertEqual(final_job["status"], "failed")
+        self.assertEqual(final_job["attempt_count"], 2)
+        self.assertIsNone(final_job["next_retry_at"])
+
+        self.assertEqual(
+            final_job["decode_context"],
+            original_job["decode_context"],
+        )
+
+        self.assertEqual(
+            final_job["last_error"],
+            result["error"],
+        )
+
+        retryable_ids = {
+            row["id"]
+            for row in database.get_retryable_decode_jobs(
+                now="2099-01-01T00:00:00+00:00"
+            )
+        }
+
+        self.assertNotIn(job_id, retryable_ids)
+
+        repeated = pipeline.retry_decode_job(job_id)
+
+        self.assertTrue(repeated["already_processed"])
+        self.assertEqual(len(decoder_calls), 1)
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            final_job,
+        )
+
+        self.assertEqual(
+            len(
+                database.get_decode_jobs_for_segment(
+                    segment_id
+                )
+            ),
+            1,
+        )
+
+        self.assertFalse(iq_path.exists())
+
+    def _prepare_retry_regression(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+
+        recording = storage.write_recording(
+            b"\x01\x02\x03\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="retry-regression",
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(b"".join(chunks))
+
+            if len(decoder_calls) == 1:
+                raise RuntimeError("Temporary decoder failure")
+
+            return {
+                "message_content": "Recovered message",
+                "message_type": "test",
+            }
+
+        self.register_decoder(decoder)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        result = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        self.assertEqual(result["status"], "failed")
+
+        jobs = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+
+        self.assertEqual(len(jobs), 1)
+
+        job = jobs[0]
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET next_retry_at = ?
+                WHERE id = ?
+                  AND status = 'failed'
+                """,
+                ("2000-01-01T00:00:00+00:00", job["id"]),
+            )
+
+        return (
+            pipeline,
+            recording,
+            context,
+            job,
+            decoder_calls,
+        )
+
+    def test_different_signals_create_independent_jobs_and_messages(self):
+        pipeline, recording, context, job, decoder_calls = (
+            self._prepare_retry_regression()
+        )
+
+        first_result = pipeline.retry_decode_job(job["id"])
+
+        self.assertEqual(first_result["status"], "decoded")
+
+        second_context = {
+            **context,
+            "frequency_hz": 145810000,
+        }
+
+        second_result = pipeline.process_recording(
+            recording["iq_file_path"],
+            second_context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        self.assertEqual(second_result["status"], "decoded")
+
+        jobs = database.get_decode_jobs_for_segment(
+            context["capture_segment_id"]
+        )
+
+        self.assertEqual(len(jobs), 2)
+
+        self.assertEqual(
+            len({item["signal_key"] for item in jobs}),
+            2,
+        )
+
+        self.assertTrue(
+            all(item["status"] == "decoded" for item in jobs)
+        )
+
+        self.assertEqual(len(decoder_calls), 3)
+
+        with database.get_connection() as connection:
+            messages = connection.execute(
+                """
+                SELECT frequency_hz, dedupe_key
+                FROM messages
+                WHERE capture_segment_id = ?
+                  AND dedupe_key IS NOT NULL
+                ORDER BY frequency_hz
+                """,
+                (context["capture_segment_id"],),
+            ).fetchall()
+
+        self.assertEqual(len(messages), 2)
+
+        self.assertEqual(
+            [row["frequency_hz"] for row in messages],
+            [145800000, 145810000],
+        )
+
+        self.assertNotEqual(
+            messages[0]["dedupe_key"],
+            messages[1]["dedupe_key"],
+        )
+
+    def test_same_signal_does_not_duplicate_jobs_or_messages(self):
+        pipeline, recording, context, job, decoder_calls = (
+            self._prepare_retry_regression()
+        )
+
+        first_result = pipeline.retry_decode_job(job["id"])
+
+        self.assertEqual(first_result["status"], "decoded")
+
+        repeated_context = {
+            **context,
+            "transmitter_name": "Updated transmitter label",
+        }
+
+        second_result = pipeline.process_recording(
+            recording["iq_file_path"],
+            repeated_context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        self.assertEqual(second_result["status"], "decoded")
+        self.assertTrue(second_result["already_processed"])
+        self.assertEqual(second_result["messages_saved"], 0)
+
+        self.assertEqual(len(decoder_calls), 2)
+
+        jobs = database.get_decode_jobs_for_segment(
+            context["capture_segment_id"]
+        )
+
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["id"], job["id"])
+        self.assertEqual(jobs[0]["attempt_count"], 2)
+
+        with database.get_connection() as connection:
+            message_count = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM messages
+                WHERE capture_segment_id = ?
+                  AND dedupe_key IS NOT NULL
+                """,
+                (context["capture_segment_id"],),
+            ).fetchone()[0]
+
+        self.assertEqual(message_count, 1)
+
+    def test_context_signal_parameters_survive_retry(self):
+        from app.signal_identity import build_signal_key
+
+        pipeline, recording, context, job, decoder_calls = (
+            self._prepare_retry_regression()
+        )
+
+        signal_context = {
+            **context,
+            "frequency_hz": 145810000,
+            "data_formats": ["AX25"],
+            "symbol_rate": 1200,
+        }
+
+        received_contexts = []
+
+        def decoder(chunks, decoder_context):
+            received_contexts.append({
+                "data_formats": decoder_context["data_formats"],
+                "symbol_rate": decoder_context["symbol_rate"],
+            })
+
+            b"".join(chunks)
+
+            if len(received_contexts) == 1:
+                raise RuntimeError("Temporary signal failure")
+
+            return {
+                "message_content": "Signal recovered",
+                "message_type": "test",
+            }
+
+        definition = self.registry.get("integration-decoder")
+
+        with patch.object(
+            definition,
+            "decoder",
+            side_effect=decoder,
+        ):
+            first_result = pipeline.process_recording(
+                recording["iq_file_path"],
+                signal_context,
+                chunk_size=4,
+                track_decode_job=True,
+            )
+
+            self.assertEqual(first_result["status"], "failed")
+
+            jobs = database.get_decode_jobs_for_segment(
+                context["capture_segment_id"]
+            )
+
+            expected_key = build_signal_key(signal_context)
+
+            matching_jobs = [
+                item
+                for item in jobs
+                if item["signal_key"] == expected_key
+            ]
+
+            self.assertEqual(len(matching_jobs), 1)
+
+            signal_job = matching_jobs[0]
+
+            saved = json.loads(signal_job["decode_context"])
+
+            self.assertEqual(saved["data_formats"], ["AX25"])
+            self.assertEqual(saved["symbol_rate"], 1200)
+
+            with database.get_connection() as connection:
+                connection.execute(
+                    """
+                    UPDATE decode_jobs
+                    SET next_retry_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        "2000-01-01T00:00:00+00:00",
+                        signal_job["id"],
+                    ),
+                )
+
+            retry_result = pipeline.retry_decode_job(
+                signal_job["id"]
+            )
+
+        self.assertEqual(retry_result["status"], "decoded")
+
+        self.assertEqual(
+            received_contexts,
+            [
+                {
+                    "data_formats": ["AX25"],
+                    "symbol_rate": 1200,
+                },
+                {
+                    "data_formats": ["AX25"],
+                    "symbol_rate": 1200,
+                },
+            ],
+        )
+
+        final_job = database.get_decode_job(signal_job["id"])
+
+        self.assertEqual(final_job["signal_key"], expected_key)
+        self.assertEqual(final_job["attempt_count"], 2)
+
+    def test_retry_rejects_modified_signal_identity(self):
+        pipeline, recording, context, job, decoder_calls = (
+            self._prepare_retry_regression()
+        )
+
+        saved = json.loads(job["decode_context"])
+
+        saved["context"]["frequency_hz"] = 145810000
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET decode_context = ?
+                WHERE id = ?
+                """,
+                (json.dumps(saved), job["id"]),
+            )
+
+        result = pipeline.retry_decode_job(job["id"])
+
+        self.assertEqual(result["status"], "failed")
+
+        self.assertIn(
+            "Stored signal identity does not match decode job",
+            result["error"],
+        )
+
+        final_job = database.get_decode_job(job["id"])
+
+        self.assertEqual(final_job["status"], "failed")
+        self.assertEqual(final_job["attempt_count"], 2)
+        self.assertIsNone(final_job["next_retry_at"])
+
+        self.assertEqual(
+            final_job["signal_key"],
+            job["signal_key"],
+        )
+
+        self.assertEqual(len(decoder_calls), 1)
+
+    def test_retry_decode_job_rejects_changed_iq_checksum(self):
+        from unittest.mock import patch
+
+        (
+            pipeline,
+            recording,
+            context,
+            original_job,
+            decoder_calls,
+        ) = self._prepare_retry_regression()
+
+        changed_recording = {
+            **recording,
+            "sha256": "0" * 64,
+        }
+
+        self.assertNotEqual(
+            recording["sha256"],
+            changed_recording["sha256"],
+        )
+
+        with patch.object(
+            pipeline.iq_storage,
+            "read_recording",
+            return_value=changed_recording,
+        ):
+            result = pipeline.retry_decode_job(
+                original_job["id"]
+            )
+
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["messages_saved"], 0)
+
+        self.assertEqual(
+            result["error"],
+            "Original IQ recording SHA-256 does not match",
+        )
+
+        self.assertEqual(len(decoder_calls), 1)
+
+        job = database.get_decode_job(original_job["id"])
+
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["attempt_count"], 2)
+        self.assertIsNone(job["next_retry_at"])
+
+        self.assertEqual(
+            job["decode_context"],
+            original_job["decode_context"],
+        )
+
+        self.assertFalse(
+            database.start_decode_job(job["id"])
+        )
+
+    def test_recording_retry_does_not_select_another_decoder(self):
+        from unittest.mock import patch
+
+        (
+            pipeline,
+            recording,
+            context,
+            original_job,
+            decoder_calls,
+        ) = self._prepare_retry_regression()
+
+        alternative_calls = []
+
+        def alternative_decoder(chunks, decoder_context):
+            alternative_calls.append(True)
+            raise AssertionError(
+                "Alternative decoder must not run"
+            )
+
+        alternative = DecoderDefinition(
+            name="alternative-decoder",
+            protocols={"AX25"},
+            modulations={"AFSK"},
+            description="Alternative retry regression decoder",
+            available=True,
+            decoder=alternative_decoder,
+            metadata={"version": "2.0"},
+        )
+
+        self.registry.register(alternative)
+
+        with patch.object(
+            self.registry,
+            "find_compatible",
+            return_value=[alternative],
+        ) as selection:
+            result = pipeline.process_recording(
+                recording["iq_file_path"],
+                context,
+                chunk_size=4,
+                track_decode_job=True,
+            )
+
+        selection.assert_not_called()
+
+        self.assertEqual(
+            result["status"],
+            "decoded",
+            repr(result),
+        )
+
+        self.assertEqual(alternative_calls, [])
+
+        self.assertEqual(
+            decoder_calls,
+            [
+                b"\x01\x02\x03\x04",
+                b"\x01\x02\x03\x04",
+            ],
+        )
+
+        jobs = database.get_decode_jobs_for_segment(
+            original_job["capture_segment_id"]
+        )
+
+        self.assertEqual(len(jobs), 1)
+
+        job = jobs[0]
+
+        self.assertEqual(job["id"], original_job["id"])
+        self.assertEqual(job["status"], "decoded")
+        self.assertEqual(job["attempt_count"], 2)
+
+        for field in (
+            "decoder_name",
+            "decoder_version",
+            "decode_context",
+        ):
+            self.assertEqual(
+                job[field],
+                original_job[field],
+            )
+
+    def test_retry_decode_job_recovers_unexpected_registry_error(self):
+        from datetime import datetime
+        from unittest.mock import patch
+
+        (
+            pipeline,
+            recording,
+            context,
+            original_job,
+            decoder_calls,
+        ) = self._prepare_retry_regression()
+
+        with patch.object(
+            self.registry,
+            "get",
+            side_effect=RuntimeError(
+                "Unexpected registry failure"
+            ),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "Unexpected registry failure",
+            ):
+                pipeline.retry_decode_job(
+                    original_job["id"]
+                )
+
+        job = database.get_decode_job(original_job["id"])
+
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["attempt_count"], 2)
+
+        self.assertEqual(
+            job["last_error"],
+            "Unexpected registry failure",
+        )
+
+        self.assertIsNotNone(job["next_retry_at"])
+
+        retry_at = datetime.fromisoformat(
+            job["next_retry_at"]
+        )
+
+        completed_at = datetime.fromisoformat(
+            job["completed_at"]
+        )
+
+        self.assertEqual(
+            (retry_at - completed_at).total_seconds(),
+            300,
+        )
+
+        self.assertEqual(
+            job["decode_context"],
+            original_job["decode_context"],
+        )
+
+        self.assertEqual(len(decoder_calls), 1)
+
+        self.assertFalse(
+            database.start_decode_job(job["id"])
+        )
+
+    def test_retry_decode_job_uses_original_recording_and_context(self):
+        context, session_key, segment_id = (
+            self._create_decode_job_capture()
+        )
+
+        storage = IQStorage(
+            base_dir=Path(self.temp_dir.name) / "raw",
+            max_storage_bytes=1024 * 1024,
+            min_free_bytes=0,
+            chunk_size=4,
+        )
+
+        recording = storage.write_recording(
+            b"\x01\x02\x03\x04",
+            {
+                "norad_id": 25544,
+                "satellite_name": "ISS",
+                "center_frequency_hz": 145800000,
+                "sample_rate_hz": 48000,
+                "sample_format": "ci8_interleaved",
+                "device_name": "Test Source",
+            },
+            recording_id="original-recording-retry",
+        )
+
+        decoder_calls = []
+
+        def decoder(chunks, decoder_context):
+            decoder_calls.append(
+                (
+                    b"".join(chunks),
+                    dict(decoder_context),
+                )
+            )
+
+            if len(decoder_calls) == 1:
+                raise RuntimeError("Temporary decoder failure")
+
+            return {
+                "message_content": "Recovered using original context",
+                "message_type": "test",
+            }
+
+        self.register_decoder(decoder)
+
+        pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        first = pipeline.process_recording(
+            recording["iq_file_path"],
+            context,
+            chunk_size=4,
+            track_decode_job=True,
+        )
+
+        self.assertEqual(first["status"], "failed")
+
+        jobs = database.get_decode_jobs_for_segment(
+            segment_id
+        )
+
+        self.assertEqual(len(jobs), 1)
+
+        original_job = jobs[0]
+        job_id = original_job["id"]
+
+        self.assertEqual(original_job["attempt_count"], 1)
+        self.assertIsNotNone(original_job["next_retry_at"])
+
+        early_retry = pipeline.retry_decode_job(job_id)
+
+        self.assertTrue(early_retry["already_processed"])
+        self.assertEqual(len(decoder_calls), 1)
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            original_job,
+        )
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET next_retry_at = ?
+                WHERE id = ?
+                  AND status = 'failed'
+                """,
+                ("2000-01-01T00:00:00+00:00", job_id),
+            )
+
+        restarted_pipeline = DecoderPipeline(
+            registry=self.registry,
+            message_saver=database.save_message,
+            iq_storage=storage,
+        )
+
+        result = restarted_pipeline.retry_decode_job(job_id)
+
+        self.assertEqual(
+            result["status"],
+            "decoded",
+            repr(result),
+        )
+
+        self.assertEqual(result["messages_saved"], 1)
+        self.assertEqual(len(decoder_calls), 2)
+        self.assertEqual(decoder_calls[0], decoder_calls[1])
+
+        jobs_after_retry = (
+            database.get_decode_jobs_for_segment(segment_id)
+        )
+
+        self.assertEqual(len(jobs_after_retry), 1)
+
+        final_job = jobs_after_retry[0]
+
+        self.assertEqual(final_job["id"], job_id)
+        self.assertEqual(final_job["status"], "decoded")
+        self.assertEqual(final_job["attempt_count"], 2)
+        self.assertIsNone(final_job["next_retry_at"])
+        self.assertIsNone(final_job["last_error"])
+
+        for field in (
+            "capture_session_key",
+            "capture_segment_id",
+            "norad_id",
+            "decoder_name",
+            "decoder_version",
+            "decode_context",
+            "created_at",
+        ):
+            self.assertEqual(
+                final_job[field],
+                original_job[field],
+            )
+
+        repeated = restarted_pipeline.retry_decode_job(
+            job_id
+        )
+
+        self.assertTrue(repeated["already_processed"])
+        self.assertEqual(len(decoder_calls), 2)
+
+        self.assertEqual(
+            database.get_decode_job(job_id),
+            final_job,
         )
 
     def test_completed_decode_job_is_not_processed_again(self):

@@ -305,7 +305,28 @@ class TestCaptureEndToEnd(unittest.TestCase):
 
         context["capture_session_key"] = self.session_key
         context["capture_segment_id"] = result["segment"]["id"]
+        failed_jobs = database.get_decode_jobs_for_segment(
+            result["segment"]["id"]
+        )
 
+        self.assertEqual(len(failed_jobs), 1)
+        self.assertEqual(failed_jobs[0]["status"], "failed")
+        self.assertEqual(failed_jobs[0]["attempt_count"], 1)
+        self.assertIsNotNone(failed_jobs[0]["next_retry_at"])
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE decode_jobs
+                SET next_retry_at = ?
+                WHERE id = ?
+                  AND status = 'failed'
+                """,
+                (
+                    "2000-01-01T00:00:00+00:00",
+                    failed_jobs[0]["id"],
+                ),
+            )
         retry_result = self.decoder_pipeline.process_recording(
             recording_path,
             context,

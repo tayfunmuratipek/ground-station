@@ -2,9 +2,10 @@ import hashlib
 import json
 import sqlite3
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import contextmanager
+from app.signal_identity import build_signal_key
 
 DATABASE_PATH = Path(
     "/var/lib/ground-station/database/groundstation.db"
@@ -242,10 +243,214 @@ def _migrate_capture_sessions_expired(connection):
         ON capture_sessions(started_at)
     """)
 
+def _migrate_decode_jobs_signal_key(connection):
+    columns = [
+        row["name"]
+        for row in connection.execute(
+            "PRAGMA table_info(decode_jobs)"
+        ).fetchall()
+    ]
+
+    if "signal_key" in columns:
+        return
+
+    connection.execute(
+        "SAVEPOINT decode_jobs_signal_migration"
+    )
+
+    try:
+        table = connection.execute(
+            """
+            SELECT sql
+            FROM sqlite_master
+            WHERE type = 'table'
+              AND name = 'decode_jobs'
+            """
+        ).fetchone()
+
+        if table is None:
+            raise RuntimeError("Decode jobs table is missing")
+
+        sequence = connection.execute(
+            """
+            SELECT seq
+            FROM sqlite_sequence
+            WHERE name = 'decode_jobs'
+            """
+        ).fetchone()
+
+        old_sequence = (
+            int(sequence["seq"])
+            if sequence is not None
+            else 0
+        )
+
+        old_count = connection.execute(
+            "SELECT COUNT(*) FROM decode_jobs"
+        ).fetchone()[0]
+
+        connection.execute("""
+            CREATE TABLE decode_jobs_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                capture_segment_id INTEGER NOT NULL,
+                capture_session_key TEXT NOT NULL,
+                norad_id INTEGER NOT NULL,
+                decoder_name TEXT NOT NULL,
+                decoder_version TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (
+                        status IN (
+                            'pending',
+                            'processing',
+                            'decoded',
+                            'partial',
+                            'failed',
+                            'unsupported'
+                        )
+                    ),
+                attempt_count INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                next_retry_at TEXT,
+                started_at TEXT,
+                completed_at TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                decode_context TEXT NOT NULL DEFAULT '{}',
+                signal_key TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY (capture_segment_id)
+                    REFERENCES capture_segments(id)
+                    ON DELETE CASCADE,
+                FOREIGN KEY (capture_session_key)
+                    REFERENCES capture_sessions(session_key)
+                    ON DELETE CASCADE,
+                UNIQUE (
+                    capture_segment_id,
+                    norad_id,
+                    decoder_name,
+                    decoder_version,
+                    signal_key
+                )
+            )
+        """)
+
+        column_sql = ", ".join(
+            f'"{name}"' for name in columns
+        )
+
+        placeholders = ", ".join(
+            "?" for _ in range(len(columns) + 1)
+        )
+
+        rows = connection.execute(
+            "SELECT * FROM decode_jobs ORDER BY id"
+        )
+
+        for row in rows:
+            try:
+                saved = json.loads(row["decode_context"])
+
+                signal_key = build_signal_key(
+                    saved["context"],
+                    data_formats=saved.get("data_formats"),
+                    symbol_rate=saved.get("symbol_rate"),
+                )
+
+            except (
+                KeyError,
+                TypeError,
+                ValueError,
+                OverflowError,
+                AttributeError,
+            ):
+                signal_key = f"legacy:{row['id']}"
+
+            connection.execute(
+                f"""
+                INSERT INTO decode_jobs_new (
+                    {column_sql},
+                    signal_key
+                )
+                VALUES ({placeholders})
+                """,
+                (
+                    *(row[name] for name in columns),
+                    signal_key,
+                ),
+            )
+
+        new_count = connection.execute(
+            "SELECT COUNT(*) FROM decode_jobs_new"
+        ).fetchone()[0]
+
+        if old_count != new_count:
+            raise RuntimeError(
+                "Decode job migration row count mismatch"
+            )
+
+        connection.execute("DROP TABLE decode_jobs")
+
+        connection.execute("""
+            ALTER TABLE decode_jobs_new
+            RENAME TO decode_jobs
+        """)
+
+        current_sequence = connection.execute(
+            """
+            SELECT seq
+            FROM sqlite_sequence
+            WHERE name = 'decode_jobs'
+            """
+        ).fetchone()
+
+        if current_sequence is None:
+            connection.execute(
+                """
+                INSERT INTO sqlite_sequence (name, seq)
+                VALUES ('decode_jobs', ?)
+                """,
+                (old_sequence,),
+            )
+
+        elif int(current_sequence["seq"]) < old_sequence:
+            connection.execute(
+                """
+                UPDATE sqlite_sequence
+                SET seq = ?
+                WHERE name = 'decode_jobs'
+                """,
+                (old_sequence,),
+            )
+
+        violations = connection.execute(
+            "PRAGMA foreign_key_check(decode_jobs)"
+        ).fetchall()
+
+        if violations:
+            raise RuntimeError(
+                "Decode job migration foreign key violation"
+            )
+
+        connection.execute(
+            "RELEASE SAVEPOINT decode_jobs_signal_migration"
+        )
+
+    except Exception:
+        connection.execute(
+            "ROLLBACK TO SAVEPOINT decode_jobs_signal_migration"
+        )
+
+        connection.execute(
+            "RELEASE SAVEPOINT decode_jobs_signal_migration"
+        )
+
+        raise
+
 def initialize_database():
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -644,6 +849,7 @@ def initialize_database():
                 completed_at TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                decode_context TEXT NOT NULL DEFAULT '{}',
                 FOREIGN KEY (capture_segment_id)
                     REFERENCES capture_segments(id)
                     ON DELETE CASCADE,
@@ -658,6 +864,21 @@ def initialize_database():
                 )
             )
         """)
+        decode_job_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(decode_jobs)"
+            ).fetchall()
+        }
+
+        if "decode_context" not in decode_job_columns:
+            connection.execute(
+                "ALTER TABLE decode_jobs "
+                "ADD COLUMN decode_context "
+                "TEXT NOT NULL DEFAULT '{}'"
+            )
+        _migrate_decode_jobs_signal_key(connection)
+
         connection.execute("""
             CREATE INDEX IF NOT EXISTS idx_decode_jobs_status_retry
             ON decode_jobs(status, next_retry_at)
@@ -2600,6 +2821,8 @@ def create_decode_job(
     norad_id,
     decoder_name,
     decoder_version="",
+    decode_context=None,
+    signal_key="",
 ):
     if not capture_segment_id:
         raise ValueError("Capture segment ID is required")
@@ -2616,10 +2839,27 @@ def create_decode_job(
     if not decoder_name:
         raise ValueError("Decoder name is required")
 
+    if decode_context is None:
+        decode_context = {}
+
+    if not isinstance(decode_context, dict):
+        raise ValueError("Decode context must be a dictionary")
+
+    if not isinstance(signal_key, str):
+        raise ValueError("Signal key must be a string")
+
+    decode_context_json = json.dumps(
+        decode_context,
+        ensure_ascii=False,
+        sort_keys=True,
+        allow_nan=False,
+    )
+
     now = datetime.now(timezone.utc).isoformat()
 
     with get_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
+
         segment = connection.execute(
             """
             SELECT capture_session_key
@@ -2636,6 +2876,32 @@ def create_decode_job(
             raise ValueError(
                 "Capture session key does not match the segment"
             )
+
+        if signal_key:
+            existing = connection.execute(
+                """
+                SELECT id
+                FROM decode_jobs
+                WHERE capture_segment_id = ?
+                  AND norad_id = ?
+                  AND signal_key = ?
+                ORDER BY id
+                """,
+                (
+                    int(capture_segment_id),
+                    int(norad_id),
+                    signal_key,
+                ),
+            ).fetchall()
+
+            if len(existing) > 1:
+                raise RuntimeError(
+                    "Multiple decode jobs exist for the same signal"
+                )
+
+            if existing:
+                return existing[0]["id"]
+
         cursor = connection.execute(
             """
             INSERT INTO decode_jobs (
@@ -2647,14 +2913,17 @@ def create_decode_job(
                 status,
                 attempt_count,
                 created_at,
-                updated_at
+                updated_at,
+                decode_context,
+                signal_key
             )
-            VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)
+            VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?)
             ON CONFLICT (
                 capture_segment_id,
                 norad_id,
                 decoder_name,
-                decoder_version
+                decoder_version,
+                signal_key
             ) DO NOTHING
             """,
             (
@@ -2665,6 +2934,8 @@ def create_decode_job(
                 decoder_version,
                 now,
                 now,
+                decode_context_json,
+                signal_key,
             ),
         )
 
@@ -2679,20 +2950,23 @@ def create_decode_job(
               AND norad_id = ?
               AND decoder_name = ?
               AND decoder_version = ?
+              AND signal_key = ?
             """,
             (
                 int(capture_segment_id),
                 int(norad_id),
                 decoder_name,
                 decoder_version,
+                signal_key,
             ),
         ).fetchone()
 
         if row is None:
-            raise RuntimeError("Decode job could not be created or retrieved")
+            raise RuntimeError(
+                "Decode job could not be created or retrieved"
+            )
 
         return row["id"]
-
 
 def get_decode_job(job_id):
     with get_connection() as connection:
@@ -2722,7 +2996,11 @@ def get_decode_jobs_for_segment(capture_segment_id):
 
     return [dict(row) for row in rows]
 
-
+MAX_DECODE_ATTEMPTS = 3
+DECODE_RETRY_DELAYS_SECONDS = {
+    1: 60,
+    2: 300,
+}
 def start_decode_job(job_id):
     now = datetime.now(timezone.utc).isoformat()
 
@@ -2742,27 +3020,33 @@ def start_decode_job(job_id):
                 updated_at = ?
             WHERE id = ?
               AND status IN ('pending', 'failed')
+              AND attempt_count < ?
               AND (
-                    next_retry_at IS NULL
-                    OR next_retry_at <= ?
+                    status = 'pending'
+                    OR (
+                        status = 'failed'
+                        AND next_retry_at IS NOT NULL
+                        AND next_retry_at <= ?
+                    )
               )
             """,
             (
                 now,
                 now,
                 int(job_id),
+                MAX_DECODE_ATTEMPTS,
                 now,
             ),
         )
 
         return cursor.rowcount == 1
 
-
 def finish_decode_job(
     job_id,
     status,
     error=None,
     next_retry_at=None,
+    retryable=True,
 ):
     allowed_statuses = {
         "decoded",
@@ -2774,9 +3058,43 @@ def finish_decode_job(
     if status not in allowed_statuses:
         raise ValueError(f"Invalid decode job status: {status}")
 
-    now = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        job = connection.execute(
+            """
+            SELECT attempt_count
+            FROM decode_jobs
+            WHERE id = ?
+              AND status = 'processing'
+            """,
+            (int(job_id),),
+        ).fetchone()
+
+        if job is None:
+            return False
+
+        attempt_count = int(job["attempt_count"])
+
+        if (
+            status != "failed"
+            or not retryable
+            or attempt_count >= MAX_DECODE_ATTEMPTS
+        ):
+            next_retry_at = None
+
+        elif next_retry_at is None:
+            delay = DECODE_RETRY_DELAYS_SECONDS[
+                attempt_count
+            ]
+
+            next_retry_at = (
+                now_dt + timedelta(seconds=delay)
+            ).isoformat()
+
         cursor = connection.execute(
             """
             UPDATE decode_jobs
@@ -2801,27 +3119,120 @@ def finish_decode_job(
 
         return cursor.rowcount == 1
 
+def recover_interrupted_decode_jobs(now=None):
+    if now is None:
+        now_dt = datetime.now(timezone.utc)
+    elif isinstance(now, datetime):
+        now_dt = now
+    else:
+        now_dt = datetime.fromisoformat(str(now))
+
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=timezone.utc)
+
+    now_dt = now_dt.astimezone(timezone.utc)
+    now = now_dt.isoformat()
+
+    recovered = 0
+
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        jobs = connection.execute(
+            """
+            SELECT id, attempt_count
+            FROM decode_jobs
+            WHERE status = 'processing'
+            ORDER BY id ASC
+            """
+        ).fetchall()
+
+        for job in jobs:
+            attempt_count = int(job["attempt_count"])
+            next_retry_at = None
+
+            if attempt_count < MAX_DECODE_ATTEMPTS:
+                delay = DECODE_RETRY_DELAYS_SECONDS.get(
+                    attempt_count,
+                    60,
+                )
+
+                next_retry_at = (
+                    now_dt + timedelta(seconds=delay)
+                ).isoformat()
+
+            cursor = connection.execute(
+                """
+                UPDATE decode_jobs
+                SET
+                    status = 'failed',
+                    last_error = ?,
+                    next_retry_at = ?,
+                    completed_at = ?,
+                    updated_at = ?
+                WHERE id = ?
+                  AND status = 'processing'
+                """,
+                (
+                    "Decode interrupted by application restart.",
+                    next_retry_at,
+                    now,
+                    now,
+                    job["id"],
+                ),
+            )
+
+            recovered += cursor.rowcount
+
+    return recovered
+
 def recover_stale_decode_jobs(now=None, timeout_seconds=1200):
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
 
     if now is None:
-        now = datetime.now(timezone.utc).isoformat()
+        now_dt = datetime.now(timezone.utc)
+    elif isinstance(now, datetime):
+        now_dt = now
     else:
-        now = str(now)
+        now_dt = datetime.fromisoformat(str(now))
+
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=timezone.utc)
+
+    now_dt = now_dt.astimezone(timezone.utc)
+    now = now_dt.isoformat()
+
+    first_retry_at = (
+        now_dt + timedelta(
+            seconds=DECODE_RETRY_DELAYS_SECONDS[1]
+        )
+    ).isoformat()
+
+    second_retry_at = (
+        now_dt + timedelta(
+            seconds=DECODE_RETRY_DELAYS_SECONDS[2]
+        )
+    ).isoformat()
 
     error = (
         "Decode job abandoned: processing timeout exceeded"
     )
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
         cursor = connection.execute(
             """
             UPDATE decode_jobs
             SET
                 status = 'failed',
                 last_error = ?,
-                next_retry_at = NULL,
+                next_retry_at = CASE
+                    WHEN attempt_count >= ? THEN NULL
+                    WHEN attempt_count <= 1 THEN ?
+                    ELSE ?
+                END,
                 completed_at = ?,
                 updated_at = ?
             WHERE status = 'processing'
@@ -2831,6 +3242,9 @@ def recover_stale_decode_jobs(now=None, timeout_seconds=1200):
             """,
             (
                 error,
+                MAX_DECODE_ATTEMPTS,
+                first_retry_at,
+                second_retry_at,
                 now,
                 now,
                 now,
@@ -2850,14 +3264,20 @@ def get_retryable_decode_jobs(now=None, limit=20):
             SELECT *
             FROM decode_jobs
             WHERE status IN ('pending', 'failed')
+              AND attempt_count < ?
               AND (
-                    next_retry_at IS NULL
-                    OR next_retry_at <= ?
+                    status = 'pending'
+                    OR (
+                        status = 'failed'
+                        AND next_retry_at IS NOT NULL
+                        AND next_retry_at <= ?
+                    )
               )
             ORDER BY created_at ASC, id ASC
             LIMIT ?
             """,
             (
+                MAX_DECODE_ATTEMPTS,
                 str(now),
                 max(1, int(limit)),
             ),
