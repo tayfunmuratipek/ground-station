@@ -162,7 +162,7 @@ def start_ground_station():
     segment_manager = CaptureSegmentManager()
 
     decoder_registry = DecoderRegistry()
-    register_gr_satellites_decoder(decoder_registry)
+    register_gr_satellites_decoder(decoder_registry, doppler_at=tracker.get_doppler)
 
     decoder_pipeline = DecoderPipeline(
         registry=decoder_registry,

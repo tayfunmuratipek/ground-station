@@ -1,11 +1,13 @@
+import math
 import os
 import re
 import subprocess
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from app.decoder_registry import DecoderDefinition
 
+from app.iq_channelizer import IQChannelizer
 from app.iq_format_converter import IQFormatConverter
 from app.kiss_parser import KISSParser
 
@@ -38,9 +40,11 @@ class GrSatellitesDecoder:
         self,
         executable="/usr/bin/gr_satellites",
         timeout_seconds=600,
+        doppler_at=None,
     ):
         self.executable = str(executable)
         self.timeout_seconds = int(timeout_seconds)
+        self.doppler_at = doppler_at
 
         if self.timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
@@ -311,6 +315,44 @@ class GrSatellitesDecoder:
 
         return messages
 
+    def _prepare_nusat_channel(self, recording, metadata, chunks):
+        """Center the NuSat 1 40 kbaud downlink before invoking its profile."""
+        frequency_hz = 436_445_000
+        input_rate = metadata["sample_rate_hz"]
+        if self.doppler_at is None:
+            raise GrSatellitesDecoderError("NuSat 1 Doppler provider is unavailable")
+
+        # Keep the verified 170 kHz passband with at least 192 kHz output.
+        decimation = next(
+            (factor for factor in range(input_rate // 192_000, 0, -1)
+             if input_rate % factor == 0),
+            1,
+        )
+        duration = (recording["file_size_bytes"] // 2) / input_rate
+        started_at = datetime.fromisoformat(recording["metadata"]["started_at"])
+        offsets = [*range(0, math.ceil(duration), 5), duration]
+        track = [
+            [offset, self.doppler_at(
+                41557, frequency_hz, started_at + timedelta(seconds=offset),
+            )["doppler_shift_hz"]]
+            for offset in offsets
+        ]
+        channelizer = IQChannelizer(
+            input_rate, frequency_hz - metadata["center_frequency_hz"],
+            170_000, decimation, doppler_track=track,
+        )
+        metadata.update(
+            center_frequency_hz=frequency_hz,
+            sample_rate_hz=channelizer.output_rate_hz,
+        )
+        # Bound the FFT and complex work buffers even when storage yields large chunks.
+        blocks = (
+            chunk[offset:offset + 65_536]
+            for chunk in chunks
+            for offset in range(0, len(chunk), 65_536)
+        )
+        return channelizer.convert_chunks(blocks)
+
     def decode(self, iq_chunks, context):
         """
         Decode an IQ recording supplied as a streaming iterator.
@@ -321,6 +363,14 @@ class GrSatellitesDecoder:
         recording, metadata = self._get_recording_metadata(context)
 
         normalized_metadata = self._validate_metadata(metadata)
+        if (
+            normalized_metadata["norad_id"] == 41557
+            and context.get("protocol") == "NUSAT"
+            and context.get("modulation") == "FSK"
+            and context.get("frequency_hz") == 436_445_000
+            and context.get("symbol_rate") in (None, 40_000, "40000")
+        ):
+            iq_chunks = self._prepare_nusat_channel(recording, normalized_metadata, iq_chunks)
 
         with tempfile.TemporaryDirectory(
             prefix="ground-station-gr-satellites-"
@@ -436,6 +486,8 @@ def register_gr_satellites_decoder(
     registry,
     executable="/usr/bin/gr_satellites",
     timeout_seconds=600,
+    *,
+    doppler_at=None,
 ):
     executable_path = Path(executable)
     profile_directory = (
@@ -465,6 +517,7 @@ def register_gr_satellites_decoder(
     decoder = GrSatellitesDecoder(
         executable=executable,
         timeout_seconds=timeout_seconds,
+        doppler_at=doppler_at,
     )
 
     definition = DecoderDefinition(

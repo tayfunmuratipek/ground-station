@@ -2792,17 +2792,17 @@ def get_pending_decode_dispatches(limit=20):
     return [dict(row) for row in rows]
 
 
-def record_decode_dispatch_result(segment_id, error=None):
+def record_decode_dispatch_result(segment_id, error=None, *, skipped_reason=None):
     with get_connection() as connection:
         if error is None:
             connection.execute("""
                 UPDATE capture_segments
-                SET metadata = json_remove(
+                SET metadata = json_patch(json_remove(
                     metadata, '$.decode_dispatch_pending',
                     '$.decode_dispatch_retry_at', '$.decode_dispatch_error'
-                )
+                ), json_object('decode_dispatch_skipped_reason', ?))
                 WHERE id = ? AND status = 'completed'
-            """, (int(segment_id),))
+            """, (skipped_reason, int(segment_id)))
         else:
             retry_at = datetime.now(timezone.utc) + timedelta(seconds=60)
             connection.execute("""

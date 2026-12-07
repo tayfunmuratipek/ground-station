@@ -56,6 +56,12 @@ class CapturePipeline:
             "transmitters": metadata.get("transmitters", []),
         })
 
+        if not contexts and metadata.get("transmitters"):
+            reason = "No transmitter has an unambiguous decoder context"
+            database.record_decode_dispatch_result(segment_id, skipped_reason=reason)
+            logger.warning("Decode dispatch skipped for segment %s: %s", segment_id, reason)
+            return [{"status": "unsupported", "error": reason, "messages_saved": 0}]
+
         results = []
         dispatch_error = None
         options = {"enqueue_only": True} if enqueue_only else {}

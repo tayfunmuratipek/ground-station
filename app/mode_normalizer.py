@@ -41,6 +41,7 @@ MODULATION_RULES = {
 }
 
 PROTOCOL_RULES = {
+    "NUSAT": r"\bNUSAT\b",
     "AX100": r"AX\.100",
     "AX25": r"AX\.25|\bAPRS\b",
     "WSJT": r"(?<![A-Z])WSJT(?![A-Z])",

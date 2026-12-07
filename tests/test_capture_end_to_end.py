@@ -13,6 +13,7 @@ from app.decoder_registry import (
     DecoderDefinition,
     DecoderRegistry,
 )
+from app.gr_satellites_decoder import GrSatellitesDecoder
 from app.iq_storage import IQStorage
 class FailingEndToEndIQStorage(IQStorage):
 
@@ -107,6 +108,59 @@ class TestCaptureEndToEnd(unittest.TestCase):
     def tearDown(self):
         self.database_patch.stop()
         self.temp_dir.cleanup()
+
+    def test_nusat_dispatch_channelizes_samples_and_persists_decoder_frame(self):
+        def run_decoder(**options):
+            self.assertEqual(options["norad_id"], 41557)
+            self.assertEqual(options["sample_rate_hz"], 192_000)
+            self.assertEqual(options["input_path"].stat().st_size, 1920 * 4)
+            options["kiss_path"].write_bytes(b"\xc0\x00\x01\x02\x03\xc0")
+
+        decoder = GrSatellitesDecoder(
+            doppler_at=lambda *_: {"doppler_shift_hz": 1000},
+        )
+        self.registry.register(DecoderDefinition(
+            name="gr-satellites", available=True, decoder=decoder,
+            fallback=True, supported_norad_ids={41557},
+        ))
+        with patch.object(decoder, "_run_gr_satellites", side_effect=run_decoder):
+            result = self.capture_pipeline.capture_segment(
+                self.session_key,
+                duration_seconds=0.01,
+                source_options={
+                    "sample_rate_hz": 384_000,
+                    "center_frequency_hz": 436_405_000,
+                    "tone_frequency_hz": 41_000,
+                },
+                session_metadata={"transmitters": [{
+                    "norad_id": 41557, "satellite_name": "NuSat 1",
+                    "frequency_type": "exact",
+                    "low_hz": 436_445_000, "high_hz": 436_445_000,
+                    "modulation": "FSK", "framing": "NuSat", "baudrate": 40_000,
+                }]},
+            )
+
+        self.assertEqual(result["decoding"][0]["status"], "decoded", result["decoding"])
+        jobs = database.get_decode_jobs_for_segment(result["segment"]["id"])
+        self.assertEqual([job["status"] for job in jobs], ["decoded"])
+        messages = database.get_messages(norad_id=41557)
+        self.assertEqual([message["payload_hex"] for message in messages], ["010203"])
+        self.assertEqual(messages[0]["frequency_hz"], 436_445_000)
+        self.assertEqual(messages[0]["raw_file_path"], str(result["recording"]["iq_file_path"]))
+
+    def test_missing_decoder_context_records_terminal_skip_reason(self):
+        result = self.capture_pipeline.capture_segment(
+            self.session_key,
+            duration_seconds=0.01,
+            session_metadata={"transmitters": [{"norad_id": 41557}]},
+        )
+
+        self.assertEqual(result["decoding"][0]["status"], "unsupported")
+        segment_id = result["segment"]["id"]
+        segment = database.get_capture_segment(segment_id)
+        self.assertIn("decode_dispatch_skipped_reason", segment["metadata"])
+        self.assertNotIn("decode_dispatch_pending", segment["metadata"])
+        self.assertEqual(database.get_decode_jobs_for_segment(segment_id), [])
 
     def test_simulated_iq_is_captured_verified_decoded_and_saved(self):
         result = self.capture_pipeline.capture_segment(
