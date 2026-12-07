@@ -167,6 +167,77 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
 
         self.run_with_database(run_test)
 
+    def test_delayed_live_segments_recover_after_restart_without_recapturing_verified_iq(self):
+        def run_test(temp_dir):
+            baseline, manager, storage = self.make_executor(temp_dir)
+            plan = baseline.planner.build_plan()
+            plan["session"]["tasks"][0]["transmitters"] = [{
+                "frequency_type": "exact",
+                "low_hz": 145_800_000,
+                "high_hz": 145_800_000,
+                "modulation": "AFSK",
+                "framing": "AX.25",
+            }]
+            source = Path(temp_dir) / "restart-rtl_sdr"
+            source.write_text(
+                f"#!{sys.executable}\n"
+                "import sys, time\n"
+                "time.sleep(0.01)\n"
+                "count = int(sys.argv[sys.argv.index('-n') + 1])\n"
+                "sys.stdout.buffer.write(bytes([127, 128]) * count)\n"
+            )
+            source.chmod(0o700)
+            source_factory = live_capture_source({
+                "capture_mode": "live", "enabled": True,
+                "executable": str(source), "sample_rate_hz": 1000,
+            })
+
+            def new_executor():
+                new_manager = CaptureSegmentManager()
+                return CaptureExecutor(
+                    planner=Mock(build_plan=Mock(return_value=plan)),
+                    segment_manager=new_manager, dry_run=False,
+                    pipeline=CapturePipeline(
+                        segment_manager=new_manager, iq_storage=storage,
+                        source_factory=source_factory, decoder_pipeline=Mock(),
+                    ),
+                )
+
+            start = datetime.fromisoformat(plan["session"]["start_at"])
+            first = new_executor().execute_once(now=start + timedelta(seconds=5))
+            session_key = first["session_key"]
+            first_segment, second_segment = manager.get_segments(session_key)
+            self.assertEqual(first_segment["status"], "completed")
+            self.assertEqual(first_segment["file_size_bytes"], 110_000)
+            self.assertTrue(first_segment["metadata"]["decode_dispatch_pending"])
+
+            interrupted_at = start + timedelta(seconds=61)
+            self.assertTrue(manager.start_segment(
+                second_segment["id"], started_at=interrupted_at.isoformat(),
+            ))
+            restart_at = interrupted_at + timedelta(seconds=1)
+            restarted = new_executor()
+            self.assertEqual(restarted.pipeline.recover_interrupted_recordings(), 0)
+            self.assertEqual(database.recover_interrupted_capture_sessions(now=restart_at), 1)
+            self.assertEqual(database.recover_interrupted_capture_sessions(now=restart_at), 0)
+
+            retry_at = datetime.fromisoformat(database.get_capture_session(session_key)["next_retry_at"])
+            self.assertEqual(retry_at, start + timedelta(seconds=92))
+            finished = restarted.execute_once(now=retry_at)
+            self.assertEqual(finished["status"], "completed", finished)
+            first_after, second_after = manager.get_segments(session_key)
+            self.assertEqual(first_after["iq_file_path"], first_segment["iq_file_path"])
+            self.assertEqual(second_after["file_size_bytes"], 56_000)
+            self.assertTrue(second_after["metadata"]["decode_dispatch_pending"])
+            self.assertEqual(len(list(storage.base_dir.rglob("*.iq"))), 2)
+            for segment in (first_after, second_after):
+                self.assertEqual(
+                    storage.read_recording(segment["iq_file_path"])["sha256"],
+                    segment["metadata"]["iq_sha256"],
+                )
+
+        self.run_with_database(run_test)
+
     def test_future_active_and_completed_segments(self):
 
         def run_test(temp_dir):
