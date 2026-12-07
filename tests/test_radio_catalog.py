@@ -245,7 +245,7 @@ transmitters:
         self.session.get.assert_not_called()
 
     def test_downloaded_catalog_is_cached(self):
-        response = Mock()
+        response = Mock(status_code=200, headers={}, links={})
         response.text = '[{"norad_cat_id": 123}]'
         self.session.get.return_value = response
 
@@ -270,7 +270,7 @@ transmitters:
         response.raise_for_status.assert_called_once()
 
     def test_empty_download_is_rejected(self):
-        response = Mock()
+        response = Mock(status_code=200, headers={}, links={})
         response.text = "   "
         self.session.get.return_value = response
 
@@ -309,6 +309,45 @@ transmitters:
             content,
             "previous catalog",
         )
+
+    def test_partial_download_preserves_previous_satnogs_catalog(self):
+        cache = self.catalog.satnogs_cache_path
+        previous = '[{"norad_cat_id": 123}, {"norad_cat_id": 456}]'
+        cases = (
+            (206, {}, {}),
+            (200, {"Content-Range": "items 0-0/2"}, {}),
+            (200, {}, {"next": {"url": "https://example.com/catalog?page=2"}}),
+        )
+
+        for status_code, headers, links in cases:
+            with self.subTest(status_code=status_code, headers=headers, links=links):
+                cache.write_text(previous, encoding="utf-8")
+                response = Mock(
+                    status_code=status_code,
+                    headers=headers,
+                    links=links,
+                    text='[{"norad_cat_id": 123}]',
+                )
+                self.session.get.return_value = response
+
+                with patch.object(self.catalog, "_cache_is_fresh", return_value=False):
+                    records = self.catalog._load_satnogs_records()
+
+                self.assertEqual([record["norad_cat_id"] for record in records], [123, 456])
+                self.assertEqual(cache.read_text(encoding="utf-8"), previous)
+
+    def test_partial_download_without_cache_is_rejected(self):
+        self.session.get.return_value = Mock(
+            status_code=206,
+            headers={},
+            links={},
+            text='[{"norad_cat_id": 123}]',
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "Incomplete SatNOGS catalog"):
+            self.catalog._load_satnogs_records()
+
+        self.assertFalse(self.catalog.satnogs_cache_path.exists())
 
     def test_download_failure_without_cache_is_raised(self):
         self.session.get.side_effect = RuntimeError(

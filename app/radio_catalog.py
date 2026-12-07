@@ -76,6 +76,13 @@ class RadioCatalog:
             logger.info("Downloading %s catalog", label)
             response = self.session.get(url, timeout=90)
             response.raise_for_status()
+            if (
+                response.status_code == 206
+                or "Content-Range" in response.headers
+                or "next" in response.links
+            ):
+                raise RuntimeError("Incomplete %s catalog response" % label)
+
             content = response.text
 
             if not content.strip():

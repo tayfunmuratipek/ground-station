@@ -18,6 +18,9 @@ class TestCatalogScheduleRecovery(unittest.TestCase):
         database.initialize_database()
         self.now = datetime.now(timezone.utc)
         self.catalog = RadioCatalog(self.root / "cache", Mock())
+        self.catalog.session.get.return_value.configure_mock(
+            status_code=200, headers={}, links={},
+        )
         self.scheduler = ListeningScheduler(self.db, self.root / "schedule.json")
 
     def test_bad_satnogs_and_amsat_responses_leave_previous_snapshots_intact(self):
