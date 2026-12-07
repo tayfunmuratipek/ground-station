@@ -1,3 +1,12 @@
+## Support the Project
+
+Ground Station is free and open-source.
+If you find this project useful and would like
+to support its continued development,
+consider buying me a coffee.
+
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/tayfunmuratipek)
+
 # Ground Station
 
 **A satellite-tracking, radio-catalog, listening-planning,
@@ -947,3 +956,12 @@ Yalnızca veritabanının yedeğini almak ham IQ dosyalarını kapsamaz.
 
 Add the project's chosen license and copyright information here before
 distributing the software.
+
+## Support the Project
+
+Ground Station is free and open-source.
+If you find this project useful and would like
+to support its continued development,
+consider buying me a coffee.
+
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/tayfunmuratipek)
