@@ -1,3 +1,4 @@
+import threading
 import unittest
 
 from datetime import datetime, timedelta, timezone
@@ -67,6 +68,26 @@ class TestSatelliteTrackerPasses(unittest.TestCase):
         self.assertEqual(passes[0]["set"], event_times[2].utc_datetime().isoformat())
         self.assertGreater(passes[0]["max_elevation_deg"], 85)
         save_passes.assert_called_once_with(passes)
+
+    def test_shutdown_during_last_candidate_skips_pass_publication(self):
+        stop_event = threading.Event()
+        tracker = SatelliteTracker.__new__(SatelliteTracker)
+        tracker.timescale = Mock()
+        tracker.observer = object()
+        tracker.pass_candidate_ids = {12345}
+        satellite = Mock(name="satellite")
+        tracker.satellites = {12345: satellite}
+
+        def find_events(*args, **kwargs):
+            stop_event.set()
+            return [], []
+
+        satellite.find_events.side_effect = find_events
+        with patch("app.satellite_tracker.save_satellite_passes") as save_passes:
+            self.assertEqual(tracker.find_passes(stop_event=stop_event), [])
+
+        satellite.find_events.assert_called_once()
+        save_passes.assert_not_called()
 
     def test_descending_pass_at_search_start_is_recorded(self):
         tracker = SatelliteTracker.__new__(SatelliteTracker)

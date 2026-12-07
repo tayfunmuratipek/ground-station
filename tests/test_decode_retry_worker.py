@@ -128,6 +128,26 @@ class TestDecodeRetryWorker(unittest.TestCase):
         self.assertGreaterEqual(len(calls), 2)
         self.assertFalse(worker.is_running)
 
+    def test_timed_stop_reports_active_worker_without_allowing_duplicate_start(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        def execute_once(stop_event=None):
+            entered.set()
+            release.wait(timeout=3)
+            return {"selected": 0}
+
+        self.executor.execute_once.side_effect = execute_once
+        worker = self.create_worker()
+        self.addCleanup(release.set)
+        worker.start()
+        self.assertTrue(entered.wait(timeout=3))
+        self.assertFalse(worker.stop(timeout=0))
+        self.assertTrue(worker.is_running)
+        self.assertFalse(worker.start())
+        release.set()
+        self.assertTrue(worker.stop(timeout=3))
+
     def test_worker_can_restart_after_stop(self):
         worker = self.create_worker()
 

@@ -26,8 +26,9 @@ class TestServiceLoops(unittest.TestCase):
             main.running = False
             return {"status": "idle"}
 
-        def stop_decoder():
+        def stop_decoder(timeout=None):
             release_pass.set()
+            return True
 
         tracker.find_passes.side_effect = predict_passes
         executor.execute_once.side_effect = capture
@@ -38,7 +39,7 @@ class TestServiceLoops(unittest.TestCase):
 
         self.assertTrue(capture_ran.is_set())
         decode_worker.start.assert_called_once_with()
-        decode_worker.stop.assert_called_once_with()
+        decode_worker.stop.assert_called_once_with(timeout=main.WORKER_SHUTDOWN_GRACE_SECONDS)
         scheduler.generate_schedule.assert_not_called()
 
     def test_maintenance_updates_schedule_after_pass_prediction(self):

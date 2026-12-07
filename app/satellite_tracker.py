@@ -236,10 +236,12 @@ class SatelliteTracker:
 
             return "failed"
 
-    def download_catalogs(self, force=False):
+    def download_catalogs(self, force=False, stop_event=None):
         results = {}
 
         for source, (query_type, query_value) in self.SOURCES.items():
+            if stop_event is not None and stop_event.is_set():
+                break
             results[source] = self._download_source(
                 source,
                 query_type,
@@ -379,13 +381,15 @@ class SatelliteTracker:
 
         return satellites, statistics
 
-    def load_satellites(self):
+    def load_satellites(self, stop_event=None):
         satellites = {}
         selected_epochs = {}
         source_membership = {}
         source_counts = {}
 
         for source in self.SOURCES:
+            if stop_event is not None and stop_event.is_set():
+                return None
             cache_path = self._cache_path(source)
 
             if not cache_path.exists():
@@ -437,19 +441,28 @@ class SatelliteTracker:
                 logger.exception("Could not read catalog: %s", source)
                 source_counts[source] = 0
 
+        if stop_event is not None and stop_event.is_set():
+            return None
+
         radio_classification = self.radio_catalog.classify(
             satellites.keys()
         )
 
-        self.radio_candidate_ids = radio_classification["candidate_ids"]
+        radio_candidate_ids = radio_classification["candidate_ids"]
 
         missing_orbital_ids = (
-            self.radio_candidate_ids - set(satellites.keys())
+            radio_candidate_ids - set(satellites.keys())
         )
+
+        if stop_event is not None and stop_event.is_set():
+            return None
 
         satnogs_satellites, satnogs_statistics = (
             self._load_satnogs_orbital(missing_orbital_ids)
         )
+
+        if stop_event is not None and stop_event.is_set():
+            return None
 
         for norad_id, satellite in satnogs_satellites.items():
             satellites[norad_id] = satellite
@@ -457,6 +470,7 @@ class SatelliteTracker:
                 "satnogs_orbital"
             )
 
+        self.radio_candidate_ids = radio_candidate_ids
         self.satnogs_orbital_statistics = satnogs_statistics
         self.satellites = satellites
         self.source_membership = source_membership
@@ -489,9 +503,13 @@ class SatelliteTracker:
             "satnogs_orbital": satnogs_statistics,
         }
 
-    def update(self, force=False):
-        download_results = self.download_catalogs(force=force)
-        load_results = self.load_satellites()
+    def update(self, force=False, stop_event=None):
+        download_results = self.download_catalogs(force=force, stop_event=stop_event)
+        if stop_event is not None and stop_event.is_set():
+            return None
+        load_results = self.load_satellites(stop_event=stop_event)
+        if load_results is None:
+            return None
 
         if not load_results.get("total_unique", 0):
             raise RuntimeError(
@@ -601,6 +619,7 @@ class SatelliteTracker:
         hours=24,
         minimum_elevation=10,
         sample_minutes=5,
+        stop_event=None,
     ):
         """Find passes for every radio candidate using Skyfield's event search.
 
@@ -629,6 +648,8 @@ class SatelliteTracker:
         )
 
         for index, norad_id in enumerate(candidate_ids, start=1):
+            if stop_event is not None and stop_event.is_set():
+                return []
             satellite = self.satellites.get(norad_id)
             if satellite is None:
                 continue
@@ -731,6 +752,9 @@ class SatelliteTracker:
                     index,
                     len(candidate_ids),
                 )
+
+        if stop_event is not None and stop_event.is_set():
+            return []
 
         passes.sort(key=lambda item: item["rise"])
         save_satellite_passes(passes)

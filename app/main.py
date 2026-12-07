@@ -34,6 +34,7 @@ CATALOG_INTERVAL = 2 * 60 * 60
 PASS_INTERVAL = 30 * 60
 SCHEDULE_INTERVAL = 5 * 60
 CAPTURE_INTERVAL = 10
+WORKER_SHUTDOWN_GRACE_SECONDS = 5
 RETENTION_INTERVAL = 24 * 60 * 60
 
 running = True
@@ -219,7 +220,7 @@ def run_maintenance_loop(tracker, scheduler, stop_event):
         if now >= next_catalog:
             success = run_task(
                 "Satellite catalog update",
-                lambda: tracker.update(force=False),
+                lambda: tracker.update(force=False, stop_event=stop_event),
             )
             now = time.monotonic()
             next_catalog = now + (CATALOG_INTERVAL if success else 300)
@@ -230,7 +231,7 @@ def run_maintenance_loop(tracker, scheduler, stop_event):
         if not stop_event.is_set() and tracker_ready and time.monotonic() >= next_pass:
             success = run_task(
                 "Satellite pass prediction",
-                lambda: tracker.find_passes(hours=24, minimum_elevation=10),
+                lambda: tracker.find_passes(hours=24, minimum_elevation=10, stop_event=stop_event),
             )
             now = time.monotonic()
             next_pass = now + (PASS_INTERVAL if success else 300)
@@ -280,6 +281,8 @@ def run_service_loops(tracker, scheduler, executor, decode_retry_worker):
                 time.sleep(min(1.0, next_capture - now))
                 continue
 
+            delay_seconds = now - next_capture
+            logging.debug("Capture check schedule delay: %.3fs", delay_seconds)
             next_capture = now + CAPTURE_INTERVAL
             try:
                 result = executor.execute_once()
@@ -295,10 +298,15 @@ def run_service_loops(tracker, scheduler, executor, decode_retry_worker):
     finally:
         maintenance_stop.set()
         try:
-            decode_retry_worker.stop()
+            if not decode_retry_worker.stop(timeout=WORKER_SHUTDOWN_GRACE_SECONDS):
+                logging.warning("Still waiting for the active decode operation to stop")
+                decode_retry_worker.stop()
         finally:
             if maintenance_thread.ident is not None:
-                maintenance_thread.join()
+                maintenance_thread.join(timeout=WORKER_SHUTDOWN_GRACE_SECONDS)
+                if maintenance_thread.is_alive():
+                    logging.warning("Still waiting for the active maintenance operation to stop")
+                    maintenance_thread.join()
 
 
 if __name__ == "__main__":

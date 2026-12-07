@@ -3,6 +3,7 @@ import csv
 import json
 import os
 import tempfile
+import threading
 import time
 import unittest
 
@@ -262,6 +263,23 @@ class TestSatelliteTrackerUpdate(unittest.TestCase):
         self.tracker.download_catalogs = Mock(
             return_value={"source": "downloaded"}
         )
+
+    def test_shutdown_skips_remaining_catalogs_and_loading(self):
+        del self.tracker.download_catalogs
+        stop_event = threading.Event()
+        self.tracker.SOURCES = {"first": ("GROUP", "first"), "later": ("GROUP", "later")}
+
+        def download(*args, **kwargs):
+            stop_event.set()
+            return "downloaded"
+
+        self.tracker._download_source = Mock(side_effect=download)
+        self.tracker.load_satellites = Mock()
+        self.assertIsNone(self.tracker.update(stop_event=stop_event))
+        self.tracker._download_source.assert_called_once_with(
+            "first", "GROUP", "first", force=False,
+        )
+        self.tracker.load_satellites.assert_not_called()
 
     def test_update_raises_when_no_orbital_data_loaded(self):
         self.tracker.load_satellites = Mock(

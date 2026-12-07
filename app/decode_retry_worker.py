@@ -61,16 +61,16 @@ class DecodeRetryWorker:
 
             return True
 
-    def stop(self):
+    def stop(self, timeout=None):
         with self._lifecycle_lock:
             self._stop_event.set()
 
             thread = self._thread
 
         if thread is not None:
-            thread.join()
+            thread.join(timeout=timeout)
 
-        return True
+        return thread is None or not thread.is_alive()
 
     def _run(self):
         logger.info("Decode retry worker started")
