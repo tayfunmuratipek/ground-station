@@ -61,6 +61,7 @@ class CaptureSegmentManager:
         center_frequency_hz=None,
         device_name=None,
         gain_db=None,
+        recording_id=None,
     ):
         updated = update_capture_segment_status(
             segment_id,
@@ -70,6 +71,7 @@ class CaptureSegmentManager:
             center_frequency_hz=center_frequency_hz,
             device_name=device_name,
             gain_db=gain_db,
+            recording_id=recording_id,
         )
 
         if not updated:
@@ -84,6 +86,7 @@ class CaptureSegmentManager:
         iq_file_path=None,
         file_size_bytes=None,
         metadata=None,
+        recording_id=None,
     ):
         updated = update_capture_segment_status(
             segment_id,
@@ -92,6 +95,7 @@ class CaptureSegmentManager:
             iq_file_path=iq_file_path,
             file_size_bytes=file_size_bytes,
             metadata=metadata,
+            recording_id=recording_id,
         )
         if not updated:
             return False
@@ -105,6 +109,7 @@ class CaptureSegmentManager:
         iq_file_path=None,
         file_size_bytes=None,
         metadata=None,
+        recording_id=None,
     ):
         updated = update_capture_segment_status(
             segment_id,
@@ -114,6 +119,7 @@ class CaptureSegmentManager:
             iq_file_path=iq_file_path,
             file_size_bytes=file_size_bytes,
             metadata=metadata,
+            recording_id=recording_id,
         )
         if not updated:
             return False

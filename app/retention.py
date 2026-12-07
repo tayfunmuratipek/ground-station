@@ -77,7 +77,12 @@ def _safe_sessions_cte():
                 SELECT 1
                 FROM capture_segments seg
                 WHERE seg.capture_session_key = cs.session_key
-                  AND seg.iq_file_path IS NOT NULL
+                  AND (
+                      seg.iq_file_path IS NOT NULL
+                      OR json_array_length(
+                          seg.metadata, '$.previous_iq_attempts'
+                      ) > 0
+                  )
             )
             AND NOT EXISTS (
                 SELECT 1

@@ -119,6 +119,13 @@ class IQStorage:
             "sample_rate_hz": sample_rate,
         }
 
+    @staticmethod
+    def _validate_sample_size(sample_format, file_size):
+        if file_size <= 0:
+            raise IQStorageError("IQ recording contains no samples")
+        if sample_format == "ci8_interleaved" and file_size % 2:
+            raise IQStorageError("CI8 recording ends with an incomplete I/Q pair")
+
     def _completed_storage_bytes(self, exclude_path=None):
         total = 0
 
@@ -312,10 +319,7 @@ class IQStorage:
                     digest.update(chunk)
                     file_size += len(chunk)
 
-                if file_size <= 0:
-                    raise IQStorageError(
-                        "IQ recording contains no samples"
-                    )
+                self._validate_sample_size(metadata["sample_format"], file_size)
 
                 output.flush()
                 os.fsync(output.fileno())
@@ -357,7 +361,7 @@ class IQStorage:
                 final_iq_path.unlink(missing_ok=True)
                 raise
 
-            return {
+            recording = {
                 "recording_id": recording_id,
                 "iq_file_path": str(final_iq_path),
                 "metadata_file_path": str(final_metadata_path),
@@ -365,6 +369,19 @@ class IQStorage:
                 "sha256": digest.hexdigest(),
                 "metadata": recording_metadata,
             }
+
+            try:
+                directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except OSError as exc:
+                error = IQStorageError("Could not sync the IQ recording directory")
+                error.recording = recording
+                raise error from exc
+
+            return recording
 
         except Exception:
             # Partial files are intentionally preserved for inspection.
@@ -415,10 +432,7 @@ class IQStorage:
 
         actual_size = iq_path.stat().st_size
 
-        if actual_size <= 0:
-            raise IQStorageError(
-                "IQ recording contains no samples"
-            )
+        self._validate_sample_size(metadata.get("sample_format"), actual_size)
 
         if metadata.get("file_size_bytes") != actual_size:
             raise IQStorageError(

@@ -2293,6 +2293,22 @@ def schedule_capture_retry(session_key, now=None):
         connection.commit()
         return connection.total_changes > 0
 
+def get_interrupted_iq_attempts():
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT id, capture_session_key, metadata
+            FROM capture_segments
+            WHERE status = 'recording'
+              AND json_type(metadata, '$.recording_id') = 'text'
+        """).fetchall()
+
+    return [
+        (row["id"], row["capture_session_key"],
+         json.loads(row["metadata"])["recording_id"])
+        for row in rows
+    ]
+
+
 def recover_interrupted_capture_sessions(now=None):
     from datetime import timedelta
 
@@ -2576,6 +2592,22 @@ def claim_capture_retry(session_key, now=None):
                 SET status = 'planned',
                     started_at = NULL,
                     ended_at = NULL,
+                    metadata = CASE
+                        WHEN iq_file_path IS NULL THEN metadata
+                        ELSE json_insert(
+                            json_insert(metadata, '$.previous_iq_attempts', json('[]')),
+                            '$.previous_iq_attempts[#]',
+                            json_object(
+                                'recording_id', json_extract(metadata, '$.recording_id'),
+                                'iq_file_path', iq_file_path,
+                                'file_size_bytes', file_size_bytes,
+                                'iq_sha256', json_extract(metadata, '$.iq_sha256'),
+                                'iq_metadata_file_path',
+                                    json_extract(metadata, '$.iq_metadata_file_path'),
+                                'iq_verified', json_extract(metadata, '$.iq_verified')
+                            )
+                        )
+                    END,
                     iq_file_path = NULL,
                     file_size_bytes = NULL,
                     error_message = NULL,
@@ -2721,6 +2753,7 @@ def update_capture_segment_status(
     iq_file_path=None,
     file_size_bytes=None,
     metadata=None,
+    recording_id=None,
 ):
     allowed_statuses = {
         "planned",
@@ -2755,6 +2788,20 @@ def update_capture_segment_status(
 
         current_status = row["status"]
 
+        current_metadata = json.loads(row["metadata"] or "{}")
+        if recording_id is not None and status != "recording":
+            owns_recording = (
+                current_status == "recording"
+                and current_metadata.get("recording_id") == recording_id
+            )
+            unclaimed_failure = (
+                status == "failed"
+                and current_status == "planned"
+                and current_metadata.get("recording_id") is None
+            )
+            if not (owns_recording or unclaimed_failure):
+                return False
+
         if status == current_status:
             return False
 
@@ -2764,9 +2811,16 @@ def update_capture_segment_status(
                 f"{current_status} -> {status}"
             )
 
-        current_metadata = json.loads(row["metadata"] or "{}")
         if metadata is not None:
             current_metadata.update(metadata)
+
+        if recording_id is not None and status == "recording":
+            current_metadata.update({
+                "recording_id": recording_id,
+                "iq_verified": False,
+            })
+            current_metadata.pop("iq_sha256", None)
+            current_metadata.pop("iq_metadata_file_path", None)
 
         now = datetime.now(timezone.utc).isoformat()
 
@@ -2796,6 +2850,7 @@ def update_capture_segment_status(
                 updated_at = ?
             WHERE id = ?
               AND status = ?
+              AND metadata = ?
         """, (
             status,
             started_at,
@@ -2811,6 +2866,7 @@ def update_capture_segment_status(
             now,
             int(segment_id),
             current_status,
+            row["metadata"],
         ))
 
         return cursor.rowcount == 1

@@ -1,9 +1,16 @@
+import json
+import logging
+from uuid import uuid4
 from datetime import datetime, timezone
+from app import database
 from app.decoder_context import build_decoder_contexts
 from app.capture_segment_manager import CaptureSegmentManager
 from app.capture_segment_planner import CaptureSegmentPlanner
-from app.iq_storage import IQStorage
+from app.iq_storage import IQStorage, IQStorageError
 from app.simulated_iq_source import SimulatedIQSource
+
+
+logger = logging.getLogger(__name__)
 
 
 class CapturePipeline:
@@ -305,6 +312,11 @@ class CapturePipeline:
             session_metadata,
         )
 
+        recording_id = uuid4().hex
+        metadata.update({
+            "capture_session_key": session_key,
+            "capture_segment_id": segment_id,
+        })
         recording = None
         verified = None
 
@@ -315,6 +327,7 @@ class CapturePipeline:
                 sample_rate_hz=metadata["sample_rate_hz"],
                 center_frequency_hz=metadata["center_frequency_hz"],
                 device_name=metadata["device_name"],
+                recording_id=recording_id,
             )
 
             if not started_segment:
@@ -328,6 +341,7 @@ class CapturePipeline:
                 ),
                 metadata=metadata,
                 started_at=started_at,
+                recording_id=recording_id,
             )
 
             verified = self.iq_storage.read_recording(
@@ -339,6 +353,7 @@ class CapturePipeline:
                 ended_at=datetime.now(timezone.utc).isoformat(),
                 iq_file_path=verified["iq_file_path"],
                 file_size_bytes=verified["file_size_bytes"],
+                recording_id=recording_id,
                 metadata={
                     "iq_sha256": verified["sha256"],
                     "iq_metadata_file_path": verified.get(
@@ -378,29 +393,101 @@ class CapturePipeline:
             }
 
         except Exception as exc:
-            file_info = verified or recording or {}
-
-            segment_metadata = {}
-
-            if file_info.get("sha256"):
-                segment_metadata["iq_sha256"] = file_info["sha256"]
-
-            if file_info.get("metadata_file_path"):
-                segment_metadata["iq_metadata_file_path"] = (
-                    file_info["metadata_file_path"]
-                )
-
-            segment_metadata["iq_verified"] = verified is not None
-
-            self.segment_manager.fail_segment(
-                segment_id,
-                error=str(exc),
-                ended_at=datetime.now(timezone.utc).isoformat(),
-                iq_file_path=file_info.get("iq_file_path"),
-                file_size_bytes=file_info.get("file_size_bytes"),
-                metadata=segment_metadata,
+            self._record_capture_failure(
+                segment_id, recording_id, exc,
+                verified or recording or getattr(exc, "recording", None),
+                verified is not None,
             )
             raise
+
+    def _record_capture_failure(
+        self, segment_id, recording_id, error, recording, verified,
+    ):
+        file_info = recording or {}
+        metadata = {"iq_verified": verified}
+        if file_info.get("sha256"):
+            metadata["iq_sha256"] = file_info["sha256"]
+        if file_info.get("metadata_file_path"):
+            metadata["iq_metadata_file_path"] = file_info["metadata_file_path"]
+
+        try:
+            self.segment_manager.fail_segment(
+                segment_id,
+                error=str(error),
+                iq_file_path=file_info.get("iq_file_path"),
+                file_size_bytes=file_info.get("file_size_bytes"),
+                metadata=metadata,
+                recording_id=recording_id,
+            )
+        except Exception:
+            logger.exception(
+                "Could not persist capture failure for segment %s, "
+                "recording %s. Capture error: %s",
+                segment_id, recording_id, error,
+            )
+
+    def recover_interrupted_recordings(self):
+        """Attach verified IQ evidence before the interrupted sessions are reset."""
+        attempts = {
+            recording_id: (segment_id, session_key)
+            for segment_id, session_key, recording_id
+            in database.get_interrupted_iq_attempts()
+        }
+        if not attempts:
+            return 0
+
+        recovered = 0
+        storage_root = self.iq_storage.base_dir.resolve()
+        for path in storage_root.rglob("capture_*.iq*"):
+            if path.name.endswith(".iq.partial"):
+                recording_id = path.name.removeprefix("capture_").removesuffix(".iq.partial")
+            elif path.suffix == ".iq":
+                recording_id = path.stem.removeprefix("capture_")
+            else:
+                continue
+
+            if recording_id not in attempts or not path.is_file():
+                continue
+            if not path.resolve().is_relative_to(storage_root):
+                continue
+
+            segment_id, session_key = attempts[recording_id]
+            sidecar = path.with_name(f"capture_{recording_id}.json")
+            if not sidecar.is_file():
+                sidecar = sidecar.with_suffix(".json.partial")
+
+            info = {"iq_verified": False}
+            error = "Capture interrupted by restart after IQ was written."
+            try:
+                if not sidecar.resolve().is_relative_to(storage_root):
+                    raise IQStorageError("IQ sidecar is outside the storage directory")
+                metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+                if not isinstance(metadata, dict) or (
+                    metadata.get("capture_segment_id") != segment_id
+                    or metadata.get("capture_session_key") != session_key
+                    or metadata.get("recording_id") != recording_id
+                ):
+                    raise IQStorageError("Recording identity does not match the segment")
+                info["iq_sha256"] = metadata.get("sha256")
+                info["iq_metadata_file_path"] = str(sidecar)
+                self.iq_storage.read_recording(path)
+                info["iq_verified"] = True
+            except (IQStorageError, ValueError, OSError) as exc:
+                error = f"Capture interrupted; IQ verification failed: {exc}"
+
+            failed = self.segment_manager.fail_segment(
+                segment_id,
+                error=error,
+                recording_id=recording_id,
+                iq_file_path=str(path),
+                file_size_bytes=path.stat().st_size,
+                metadata=info,
+            )
+            if failed:
+                del attempts[recording_id]
+                recovered += 1
+
+        return recovered
 
     def process_due_segments(
         self,
@@ -587,6 +674,11 @@ class CapturePipeline:
         )
 
         segment_id = segment["id"]
+        recording_id = uuid4().hex
+        metadata.update({
+            "capture_session_key": session_key,
+            "capture_segment_id": segment_id,
+        })
         recording = None
         verified = None
 
@@ -597,6 +689,7 @@ class CapturePipeline:
                 sample_rate_hz=metadata["sample_rate_hz"],
                 center_frequency_hz=metadata["center_frequency_hz"],
                 device_name=metadata["device_name"],
+                recording_id=recording_id,
             )
 
             if not started_segment:
@@ -610,6 +703,7 @@ class CapturePipeline:
                 ),
                 metadata=metadata,
                 started_at=started_at,
+                recording_id=recording_id,
             )
 
             verified = self.iq_storage.read_recording(
@@ -621,6 +715,7 @@ class CapturePipeline:
                 ended_at=datetime.now(timezone.utc).isoformat(),
                 iq_file_path=verified["iq_file_path"],
                 file_size_bytes=verified["file_size_bytes"],
+                recording_id=recording_id,
                 metadata={
                     "iq_sha256": verified["sha256"],
                     "iq_metadata_file_path": verified.get(
@@ -660,26 +755,9 @@ class CapturePipeline:
             }
 
         except Exception as exc:
-            file_info = verified or recording or {}
-
-            segment_metadata = {}
-
-            if file_info.get("sha256"):
-                segment_metadata["iq_sha256"] = file_info["sha256"]
-
-            if file_info.get("metadata_file_path"):
-                segment_metadata["iq_metadata_file_path"] = (
-                    file_info["metadata_file_path"]
-                )
-
-            segment_metadata["iq_verified"] = verified is not None
-
-            self.segment_manager.fail_segment(
-                segment_id,
-                error=str(exc),
-                ended_at=datetime.now(timezone.utc).isoformat(),
-                iq_file_path=file_info.get("iq_file_path"),
-                file_size_bytes=file_info.get("file_size_bytes"),
-                metadata=segment_metadata,
+            self._record_capture_failure(
+                segment_id, recording_id, exc,
+                verified or recording or getattr(exc, "recording", None),
+                verified is not None,
             )
             raise

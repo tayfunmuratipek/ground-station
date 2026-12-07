@@ -129,13 +129,6 @@ def start_ground_station():
         "Interrupted decode job recovery completed: %s job(s) recovered",
         recovered_decode_jobs,
     )
-    recovered_sessions = recover_interrupted_capture_sessions()
-
-    logging.info(
-        "Interrupted capture recovery completed: %s session(s) recovered",
-        recovered_sessions,
-    )
-
     if config["sdr"]["enabled"]:
         logging.warning(
             "SDR is enabled in configuration, but real capture "
@@ -184,6 +177,15 @@ def start_ground_station():
         segment_manager=segment_manager,
         iq_storage=iq_storage,
         decoder_pipeline=decoder_pipeline,
+    )
+
+    recovered_recordings = capture_pipeline.recover_interrupted_recordings()
+    logging.info("Interrupted IQ recordings linked: %s", recovered_recordings)
+    recovered_sessions = recover_interrupted_capture_sessions()
+
+    logging.info(
+        "Interrupted capture recovery completed: %s session(s) recovered",
+        recovered_sessions,
     )
 
     executor = CaptureExecutor(
