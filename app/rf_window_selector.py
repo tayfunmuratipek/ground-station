@@ -79,18 +79,25 @@ class RFWindowSelector:
 
         best = None
 
-        for anchor in candidates:
-            anchor_center = (
-                anchor["_low"] + anchor["_high"]
-            ) / 2
+        half_bandwidth = self.bandwidth_hz / 2
+        # A task fits for left edges in [high - bandwidth, low].
+        # Between adjacent endpoints the set of fitting tasks is constant.
+        endpoints = sorted(
+            {task["_high"] - self.bandwidth_hz for task in candidates}
+            | {task["_low"] for task in candidates}
+        )
+        # Evaluate the previous carrier-centered windows first to retain
+        # their tuning frequency when they already have the best score.
+        centered_edges = [
+            (task["_low"] + task["_high"]) / 2 - half_bandwidth
+            for task in candidates
+        ]
+        interior_edges = [
+            (left + right) / 2 for left, right in zip(endpoints, endpoints[1:])
+        ]
 
-            window_low = (
-                anchor_center - self.bandwidth_hz / 2
-            )
-
-            window_high = (
-                anchor_center + self.bandwidth_hz / 2
-            )
+        for window_low in dict.fromkeys(centered_edges + interior_edges + endpoints):
+            window_high = window_low + self.bandwidth_hz
 
             selected = [
                 task
@@ -122,7 +129,7 @@ class RFWindowSelector:
                     "low_hz": window_low,
                     "high_hz": window_high,
                     "center_frequency_hz": (
-                        window_low + self.bandwidth_hz / 2
+                        window_low + half_bandwidth
                     ),
                     "bandwidth_hz": self.bandwidth_hz,
                     "task_count": len(selected),

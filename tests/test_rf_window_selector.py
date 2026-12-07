@@ -80,6 +80,41 @@ class TestRFWindowSelector(unittest.TestCase):
         self.assertEqual(result["task_count"], 2)
         self.assertEqual(result["satellite_count"], 2)
 
+    def test_groups_carriers_that_need_a_center_between_them(self):
+        tasks = [
+            self.make_task(10001, 145_800_000, 145_800_000),
+            self.make_task(10002, 147_600_000, 147_600_000),
+        ]
+        result = self.selector.select(tasks, now=self.now)
+        self.assertEqual(result["task_count"], 2)
+        self.assertLessEqual(result["low_hz"], 145_800_000)
+        self.assertGreaterEqual(result["high_hz"], 147_600_000)
+
+    def test_window_score_matches_exhaustive_frequency_grid(self):
+        selector = RFWindowSelector(bandwidth_hz=10, lookahead_seconds=60)
+        cases = [
+            [(100, 100), (109, 109), (125, 125)],
+            [(100, 103), (108, 110), (111, 115)],
+            [(100, 110), (110, 110), (110, 120)],
+        ]
+        for ranges in cases:
+            with self.subTest(ranges=ranges):
+                tasks = [
+                    self.make_task(index, low, high, elevation=15 * index)
+                    for index, (low, high) in enumerate(ranges, start=1)
+                ]
+                expected_score = max(
+                    selector._score(
+                        [task for task in tasks
+                         if edge <= task["low_hz"] and task["high_hz"] <= edge + 10],
+                        self.now,
+                    )
+                    for edge in range(90, 126)
+                )
+                result = selector.select(tasks, now=self.now)
+                self.assertEqual(result["score"], expected_score)
+                self.assertEqual(result["high_hz"] - result["low_hz"], 10)
+
     def test_rejects_expired_task(self):
         task = self.make_task(
             10001, 145_800_000, 145_800_000,
