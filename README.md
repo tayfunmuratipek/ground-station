@@ -952,11 +952,8 @@ Yalnızca veritabanının yedeğini almak ham IQ dosyalarını kapsamaz.
 
 ------------------------------------------------------------------------
 
-## Support the Project
+## Projeyi Destekle
 
-Ground Station is free and open-source.
-If you find this project useful and would like
-to support its continued development,
-consider buying me a coffee.
+Ground Station ücretsiz ve açık kaynaklı bir projedir. Bu projeyi faydalı buluyor ve geliştirilmesine destek olmak istiyorsanız, bana bir kahve ısmarlayabilirsiniz.
 
 [![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/kralmurat)
