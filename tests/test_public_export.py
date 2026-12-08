@@ -131,6 +131,10 @@ class TestPublicExport(unittest.TestCase):
             "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
             "0000000a49444154789c636000000002000148afa4710000000049454e44ae426082"
         ))
+        self.manifest.write_text(json.dumps({str(message_id): [{"path": "source.tiff"}]}))
+        with self.assertRaisesRegex(ValueError, "TIFF attachment requires a preview_png"):
+            export_public_snapshot(self.db, self.output, [message_id], media_manifest=self.manifest)
+
         self.manifest.write_text(json.dumps({
             str(message_id): [{"path": "source.tiff", "preview_png": "small.png"}],
         }))

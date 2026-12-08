@@ -117,6 +117,8 @@ def stage_attachment(item, manifest_dir, stage):
         "label": label, "size_bytes": size,
     }
     preview = item.get("preview_png")
+    if extension in {".tif", ".tiff"} and not preview:
+        raise ValueError(f"TIFF attachment requires a preview_png: {relative}")
     if preview is not None:
         if extension not in {".tif", ".tiff"} or Path(preview).suffix.lower() != ".png":
             raise ValueError("preview_png requires a TIFF attachment and a PNG preview")

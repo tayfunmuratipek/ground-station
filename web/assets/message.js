@@ -79,14 +79,30 @@ async function findMessage(id, pageHint) {
 }
 
 const pngPreviewPath = /^media\/[a-f0-9]{64}\.png$/;
+const mediaPath = /^media\/[a-f0-9]{64}\.([a-z0-9]+)$/;
+const mediaTypes = {
+  png: 'image', jpg: 'image', jpeg: 'image', webp: 'image', gif: 'image',
+  tif: 'tiff', tiff: 'tiff',
+  wav: 'audio', mp3: 'audio', ogg: 'audio', flac: 'audio', m4a: 'audio',
+  mp4: 'video', webm: 'video',
+  txt: 'text', csv: 'text', json: 'text', bin: 'text'
+};
+
+function mediaType(item) {
+  const match = mediaPath.exec(item?.path ?? '');
+  return match && Object.hasOwn(mediaTypes, match[1]) ? mediaTypes[match[1]] : null;
+}
 
 async function readMediaPrefix(path, limit) {
-  const response = await fetch(`data/public/${path}`, {signal: AbortSignal.timeout(8000)});
-  if (!response.ok || !response.body) throw Error(`HTTP ${response.status}`);
-  const reader = response.body.getReader();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   const bytes = new Uint8Array(limit + 1);
   let length = 0;
+  let reader;
   try {
+    const response = await fetch(`data/public/${path}`, {signal: controller.signal});
+    if (!response.ok || !response.body) throw Error(`HTTP ${response.status}`);
+    reader = response.body.getReader();
     while (length < bytes.length) {
       const {done, value} = await reader.read();
       if (done) break;
@@ -95,7 +111,8 @@ async function readMediaPrefix(path, limit) {
       length += chunk.length;
     }
   } finally {
-    await reader.cancel();
+    clearTimeout(timeout);
+    if (reader) await reader.cancel().catch(() => {});
   }
   return {bytes: bytes.subarray(0, Math.min(length, limit)), truncated: length > limit};
 }
@@ -111,20 +128,7 @@ function hexDump(bytes) {
   return lines.join('\n');
 }
 
-async function loadMediaPreviews() {
-  let index;
-  for (const tile of document.querySelectorAll('[data-tiff-preview]')) {
-    index ??= json('data/public/media/previews.json').catch(() => ({}));
-    const path = (await index)?.[tile.dataset.tiffPreview]?.path;
-    if (pngPreviewPath.test(path)) {
-      const image = document.createElement('img');
-      image.src = `data/public/${path}`;
-      image.alt = tile.getAttribute('aria-label');
-      image.loading = 'lazy';
-      tile.replaceWith(image);
-    }
-  }
-
+async function loadTextMediaPreviews() {
   await Promise.all(Array.from(document.querySelectorAll('[data-text-preview]'), async preview => {
     const path = preview.dataset.textPreview;
     const binary = path.endsWith('.bin');
@@ -132,7 +136,7 @@ async function loadMediaPreviews() {
     try {
       const {bytes, truncated} = await readMediaPrefix(path, limit);
       let value = binary ? hexDump(bytes) : new TextDecoder().decode(bytes);
-      if (!binary && !truncated) {
+      if (path.endsWith('.json') && !truncated) {
         try {
           value = JSON.stringify(JSON.parse(value), null, 2);
         } catch {
@@ -148,35 +152,29 @@ async function loadMediaPreviews() {
   }));
 }
 
-function renderMedia(items) {
+function renderMedia(items, previewIndex = {}) {
   if (!Array.isArray(items)) return '';
-  const formats = {
-    image: /^(png|jpe?g|webp|gif)$/,
-    audio: /^(wav|mp3|ogg|flac|m4a)$/,
-    video: /^(mp4|webm)$/,
-    file: /^(txt|csv|json|tiff?|bin)$/
-  };
   const tiles = items.flatMap(item => {
-    const match = /^media\/[a-f0-9]{64}\.([a-z0-9]+)$/.exec(item?.path ?? '');
-    const format = Object.hasOwn(formats, item?.kind) && formats[item.kind];
-    if (!match || !format || !format.test(match[1])) return [];
-    const source = `data/public/${match[0]}`;
+    const type = mediaType(item);
+    if (!type) return [];
+    const source = `data/public/${item.path}`;
     const label = esc(item.label || 'Attachment');
     const download = `<a class="media-download" href="${source}" download>Download file</a>`;
     let preview = '';
-    if (item.kind === 'image') {
+    if (type === 'image') {
       preview = `<img src="${source}" alt="${label}" loading="lazy" decoding="async">`;
-    } else if (item.kind === 'audio') {
+    } else if (type === 'audio') {
       preview = `<audio src="${source}" controls preload="metadata" aria-label="${label}"></audio>`;
-    } else if (item.kind === 'video') {
+    } else if (type === 'video') {
       preview = `<video src="${source}" controls playsinline preload="metadata" aria-label="${label}"></video>`;
-    } else if (/^tiff?$/.test(match[1])) {
-      const path = item.preview?.path;
+    } else if (type === 'tiff') {
+      const inlinePath = item.preview?.path;
+      const path = pngPreviewPath.test(inlinePath) ? inlinePath : previewIndex?.[item.path]?.path;
       preview = pngPreviewPath.test(path)
-        ? `<img src="data/public/${path}" alt="${label}" loading="lazy" decoding="async">`
-        : `<p class="media-preview-note" data-tiff-preview="${match[0]}" aria-label="${label}">TIFF preview unavailable.</p>`;
-    } else if (/^(json|bin)$/.test(match[1])) {
-      preview = `<pre class="media-text-preview" data-text-preview="${match[0]}" aria-label="${label}" tabindex="0">Loading preview…</pre>`;
+        ? `<img src="data/public/${path}" alt="${label}" decoding="async">`
+        : '<p class="media-preview-note">TIFF preview unavailable. Download the original file.</p>';
+    } else if (type === 'text') {
+      preview = `<pre class="media-text-preview" data-text-preview="${item.path}" aria-label="${label}" tabindex="0">Loading preview…</pre>`;
     }
     return `<figure class="media-tile">${preview}
       <figcaption><span>${label}</span>${download}</figcaption></figure>`;
@@ -187,7 +185,7 @@ function renderMedia(items) {
     : '';
 }
 
-function renderMessage(message) {
+function renderMessage(message, previewIndex) {
   const satellite = message.satellite || {};
   const rf = message.rf || {};
   const position =
@@ -232,7 +230,7 @@ function renderMessage(message) {
 
   $('detail-content').innerHTML = `
     <section class="detail-grid">
-      ${renderMedia(message.media)}
+      ${renderMedia(message.media, previewIndex)}
 
       <article class="panel">
         <div class="panel-head">
@@ -436,8 +434,14 @@ function renderMessage(message) {
       throw Error('Message not found');
     }
 
-    renderMessage(message);
-    await loadMediaPreviews();
+    const needsTiffIndex = Array.isArray(message.media) && message.media.some(item =>
+      mediaType(item) === 'tiff' && !pngPreviewPath.test(item.preview?.path)
+    );
+    const previewIndex = needsTiffIndex
+      ? await json('data/public/media/previews.json').catch(() => ({}))
+      : {};
+    renderMessage(message, previewIndex);
+    await loadTextMediaPreviews();
 
   } catch (error) {
     console.error(error);

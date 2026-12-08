@@ -19,6 +19,7 @@ def verify_public_archive(public):
     index = load_index((archive / "index.json").read_bytes())
     indexed_messages = {}
     verified_media = {}
+    tiff_needing_preview = set()
 
     def verify_attachment(attachment, origin, required_extension=None):
         path = attachment["path"]
@@ -49,6 +50,8 @@ def verify_public_archive(public):
                     if extension not in {".tif", ".tiff"}:
                         raise ValueError(f"{origin}: PNG companion requires a TIFF attachment")
                     verify_attachment(attachment["preview"], origin, required_extension=".png")
+                elif extension in {".tif", ".tiff"}:
+                    tiff_needing_preview.add(attachment["path"])
 
     for path in sorted(set(index) | {
         file.relative_to(archive).as_posix() for file in archive.glob("*/page-*.json")
@@ -90,6 +93,9 @@ def verify_public_archive(public):
             if original not in verified_media or Path(original).suffix not in {".tif", ".tiff"}:
                 raise ValueError(f"Unreferenced TIFF preview entry: {original}")
             verify_attachment(preview, "media/previews.json", required_extension=".png")
+            tiff_needing_preview.discard(original)
+    if tiff_needing_preview:
+        raise ValueError(f"Missing TIFF previews: {', '.join(sorted(tiff_needing_preview))}")
     return len(index), len(indexed_messages), len(verified_media)
 
 
