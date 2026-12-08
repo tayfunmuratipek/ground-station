@@ -545,7 +545,7 @@ class ListeningScheduler:
 
         temporary_path.replace(self.output_path)
 
-        self.last_expired_tasks = skip_expired_listening_tasks()
+        self.last_expired_tasks = skip_expired_listening_tasks(now, database_path=self.database_path)
 
         return result
 

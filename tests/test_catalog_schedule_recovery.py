@@ -76,6 +76,29 @@ class TestCatalogScheduleRecovery(unittest.TestCase):
         database.save_radio_frequencies({25544: [self.frequency]})
         self.assertEqual(len(self.scheduler.generate_schedule()["tasks"]), 1)
 
+    def test_schedule_write_respects_database_budget_and_rolls_back(self):
+        import sqlite3
+        self.seed_schedule()
+        task, = self.pending()
+        task["satellite_name"] = "x" * (self.db.stat().st_size * 2)
+        with patch.object(database, "DATABASE_MAX_BYTES", self.db.stat().st_size):
+            with self.assertRaises(sqlite3.OperationalError) as error:
+                database.save_listening_tasks([task])
+            self.assertEqual(error.exception.sqlite_errorcode, sqlite3.SQLITE_FULL)
+        self.assertEqual(self.pending()[0]["satellite_name"], "Test")
+
+    def test_explicit_scheduler_database_owns_expiration(self):
+        self.seed_schedule()
+        with database.get_connection() as db:
+            db.execute("DELETE FROM satellite_passes")
+            db.execute("UPDATE listening_tasks SET set_at = ?", (self.now.isoformat(),))
+        with patch.object(database, "DATABASE_PATH", self.root / "other.db"):
+            self.scheduler.generate_schedule()
+            self.assertFalse(database.DATABASE_PATH.exists())
+        with database.get_connection() as db:
+            self.assertEqual(db.execute("SELECT status FROM listening_tasks").fetchone()[0],
+                             "skipped")
+
     def pending(self):
         return database.get_listening_tasks_in_window(self.now, self.end)
 

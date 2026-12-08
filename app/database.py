@@ -28,9 +28,9 @@ def configure_database(database_path, max_bytes=None):
 
 
 @contextmanager
-def get_connection():
+def get_connection(database_path=None):
     connection = sqlite3.connect(
-        DATABASE_PATH,
+        DATABASE_PATH if database_path is None else database_path,
         timeout=30,
     )
     connection.row_factory = sqlite3.Row
@@ -1389,107 +1389,98 @@ def save_radio_frequencies(
 
     return inserted
 
-def save_listening_tasks(tasks, database_path=DATABASE_PATH, *, reconcile_at=None):
+def save_listening_tasks(tasks, database_path=None, *, reconcile_at=None):
     inserted = 0
     updated = 0
     snapshot_keys = set()
     missing_reason = "Task is absent from the latest listening schedule."
 
-    connection = sqlite3.connect(
-        database_path,
-        timeout=30,
-    )
-    connection.row_factory = sqlite3.Row
+    with get_connection(database_path) as connection:
+        if reconcile_at is not None:
+            connection.execute("BEGIN IMMEDIATE")
 
-    try:
-        with connection:
-            if reconcile_at is not None:
-                connection.execute("BEGIN IMMEDIATE")
+        for task in tasks:
+            task_key = _task_key(task)
+            snapshot_keys.add(task_key)
 
-            for task in tasks:
-                task_key = _task_key(task)
-                snapshot_keys.add(task_key)
+            existing = connection.execute("""
+                SELECT id
+                FROM listening_tasks
+                WHERE task_key = ?
+            """, (task_key,)).fetchone()
 
-                existing = connection.execute("""
-                    SELECT id
-                    FROM listening_tasks
-                    WHERE task_key = ?
-                """, (task_key,)).fetchone()
-
-                connection.execute("""
-                    INSERT INTO listening_tasks (
-                        task_key,
-                        norad_id,
-                        satellite_name,
-                        rise_at,
-                        set_at,
-                        low_hz,
-                        high_hz,
-                        center_frequency_hz,
-                        max_elevation_deg,
-                        modes,
-                        mode_classification,
-                        sources,
-                        transmitters
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(task_key) DO UPDATE SET
-                        satellite_name = excluded.satellite_name,
-                        max_elevation_deg = excluded.max_elevation_deg,
-                        modes = excluded.modes,
-                        mode_classification = excluded.mode_classification,
-                        sources = excluded.sources,
-                        transmitters = excluded.transmitters,
-                        updated_at = CURRENT_TIMESTAMP
-                """, (
+            connection.execute("""
+                INSERT INTO listening_tasks (
                     task_key,
-                    int(task["norad_id"]),
-                    task["satellite_name"],
-                    task["rise_at"],
-                    task["set_at"],
-                    float(task["low_hz"]),
-                    float(task["high_hz"]),
-                    float(task["center_frequency_hz"]),
-                    float(task["max_elevation_deg"]),
-                    json.dumps(task.get("modes", [])),
-                    json.dumps(task.get("mode_classification", {})),
-                    json.dumps(task.get("sources", [])),
-                    json.dumps(task.get("transmitters", [])),
-                ))
-
-                if reconcile_at is not None:
-                    connection.execute("""
-                        UPDATE listening_tasks
-                        SET status = 'pending', last_error = NULL
-                        WHERE task_key = ? AND status = 'skipped' AND last_error = ?
-                    """, (task_key, missing_reason))
-
-                if existing:
-                    updated += 1
-                else:
-                    inserted += 1
+                    norad_id,
+                    satellite_name,
+                    rise_at,
+                    set_at,
+                    low_hz,
+                    high_hz,
+                    center_frequency_hz,
+                    max_elevation_deg,
+                    modes,
+                    mode_classification,
+                    sources,
+                    transmitters
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(task_key) DO UPDATE SET
+                    satellite_name = excluded.satellite_name,
+                    max_elevation_deg = excluded.max_elevation_deg,
+                    modes = excluded.modes,
+                    mode_classification = excluded.mode_classification,
+                    sources = excluded.sources,
+                    transmitters = excluded.transmitters,
+                    updated_at = CURRENT_TIMESTAMP
+            """, (
+                task_key,
+                int(task["norad_id"]),
+                task["satellite_name"],
+                task["rise_at"],
+                task["set_at"],
+                float(task["low_hz"]),
+                float(task["high_hz"]),
+                float(task["center_frequency_hz"]),
+                float(task["max_elevation_deg"]),
+                json.dumps(task.get("modes", [])),
+                json.dumps(task.get("mode_classification", {})),
+                json.dumps(task.get("sources", [])),
+                json.dumps(task.get("transmitters", [])),
+            ))
 
             if reconcile_at is not None:
-                protected = _active_capture_task_keys(connection, reconcile_at)
-                pending = connection.execute("""
-                    SELECT task_key
-                    FROM listening_tasks
-                    WHERE status = 'pending' AND julianday(set_at) > julianday(?)
-                """, (_normalize_timestamp(reconcile_at),))
-                removed_keys = [
-                    (missing_reason, row["task_key"])
-                    for row in pending
-                    if row["task_key"] not in snapshot_keys
-                    and row["task_key"] not in protected
-                ]
-                connection.executemany("""
+                connection.execute("""
                     UPDATE listening_tasks
-                    SET status = 'skipped', last_error = ?, updated_at = CURRENT_TIMESTAMP
-                    WHERE task_key = ? AND status = 'pending'
-                """, removed_keys)
+                    SET status = 'pending', last_error = NULL
+                    WHERE task_key = ? AND status = 'skipped' AND last_error = ?
+                """, (task_key, missing_reason))
 
-    finally:
-        connection.close()
+            if existing:
+                updated += 1
+            else:
+                inserted += 1
+
+        if reconcile_at is not None:
+            protected = _active_capture_task_keys(connection, reconcile_at)
+            pending = connection.execute("""
+                SELECT task_key
+                FROM listening_tasks
+                WHERE status = 'pending' AND julianday(set_at) > julianday(?)
+            """, (_normalize_timestamp(reconcile_at),))
+            removed_keys = [
+                (missing_reason, row["task_key"])
+                for row in pending
+                if row["task_key"] not in snapshot_keys
+                and row["task_key"] not in protected
+            ]
+            connection.executemany("""
+                UPDATE listening_tasks
+                SET status = 'skipped', last_error = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE task_key = ? AND status = 'pending'
+            """, removed_keys)
+
 
     return {
         "inserted": inserted,
@@ -1567,15 +1558,16 @@ def get_pending_listening_tasks(now=None, limit=100):
 
     return tasks
 
-def skip_expired_listening_tasks(now=None):
+def skip_expired_listening_tasks(now=None, *, database_path=None):
     now_text = _normalize_timestamp(now)
 
-    with get_connection() as connection:
+    with get_connection(database_path) as connection:
+        connection.execute("BEGIN IMMEDIATE")
         active_sessions = connection.execute("""
             SELECT metadata
             FROM capture_sessions
-            WHERE status IN ('planned', 'waiting', 'capturing')
-              AND planned_end_at > ?
+            WHERE status = 'capturing'
+               OR (status IN ('planned', 'waiting') AND planned_end_at > ?)
         """, (now_text,)).fetchall()
 
         protected_task_keys = set()
@@ -1592,9 +1584,9 @@ def skip_expired_listening_tasks(now=None):
                     protected_task_keys.add(str(task_key))
 
         expired_tasks = connection.execute("""
-            SELECT id, task_key
+            SELECT id, task_key, status
             FROM listening_tasks
-            WHERE status = 'pending'
+            WHERE status IN ('pending', 'active')
               AND set_at <= ?
         """, (now_text,)).fetchall()
 
@@ -1604,16 +1596,19 @@ def skip_expired_listening_tasks(now=None):
             if str(task["task_key"]) in protected_task_keys:
                 continue
 
-            cursor = connection.execute("""
-                UPDATE listening_tasks
-                SET
-                    status = 'skipped',
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-                  AND status = 'pending'
-            """, (task["id"],))
-
-            skipped += cursor.rowcount
+            if task["status"] == "active":
+                connection.execute("""
+                    UPDATE listening_tasks
+                    SET status = 'failed', last_error = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                """, ("Pass ended without a live capture session.", task["id"]))
+            else:
+                connection.execute("""
+                    UPDATE listening_tasks
+                    SET status = 'skipped', updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                """, (task["id"],))
+                skipped += 1
 
         connection.commit()
         return skipped
@@ -1631,6 +1626,7 @@ def update_listening_task_status(task_key, status, error=None):
         raise ValueError(f"Invalid listening task status: {status}")
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
         row = connection.execute("""
             SELECT status
             FROM listening_tasks
@@ -2094,6 +2090,7 @@ def complete_capture_session_with_tasks(session_key, tasks):
     completed_at = datetime.now(timezone.utc).isoformat()
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
         session = connection.execute("""
             SELECT status
             FROM capture_sessions

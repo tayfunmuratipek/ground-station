@@ -1005,6 +1005,26 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(counts["sessions"], 2)
         self.assertEqual(counts["messages"], 1)
 
+    def test_capture_finalization_after_set_completes_reserved_task(self):
+        self._insert_listening_task("reserved", "pending", self.old)
+        self._insert_session("late", status="capturing")
+        tasks = [{"task_key": "reserved"}]
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_sessions SET metadata = ? WHERE session_key = 'late'",
+                       ('{"tasks":[{"task_key":"reserved"}]}',))
+        database.skip_expired_listening_tasks(self.now)
+        database.complete_capture_session_with_tasks("late", tasks)
+        with database.get_connection() as db:
+            self.assertEqual(db.execute("SELECT status FROM listening_tasks").fetchone()[0],
+                             "completed")
+
+    def test_expired_unowned_active_task_becomes_failed(self):
+        self._insert_listening_task("orphan", "active", self.old)
+        database.skip_expired_listening_tasks(self.now)
+        with database.get_connection() as db:
+            self.assertEqual(db.execute("SELECT status FROM listening_tasks").fetchone()[0],
+                             "failed")
+
     def test_expired_pending_task_linked_to_active_session_is_protected(self):
         self._insert_listening_task(
             "protected_pending",

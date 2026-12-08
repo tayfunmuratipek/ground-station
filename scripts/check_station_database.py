@@ -29,10 +29,40 @@ def check_database(path):
             SELECT COUNT(*), MIN(created_at) FROM decode_jobs
             WHERE status = 'pending'
         """).fetchone()
+        lifecycle = {
+            "active_tasks_past_set": db.execute("""
+                SELECT COUNT(*) FROM listening_tasks
+                WHERE status = 'active' AND julianday(set_at) <= julianday('now')
+            """).fetchone()[0],
+            "recording_segments_in_terminal_sessions": db.execute("""
+                SELECT COUNT(*) FROM capture_segments g JOIN capture_sessions s
+                  ON s.session_key = g.capture_session_key
+                WHERE g.status = 'recording'
+                  AND s.status IN ('completed','cancelled','expired','failed')
+            """).fetchone()[0],
+            "skipped_tasks_in_completed_sessions": db.execute("""
+                SELECT COUNT(DISTINCT t.id) FROM capture_sessions s CROSS JOIN
+                     json_each(s.metadata, '$.tasks') item
+                CROSS JOIN listening_tasks t ON t.task_key = json_extract(item.value, '$.task_key')
+                WHERE s.status = 'completed' AND t.status = 'skipped'
+            """).fetchone()[0],
+            "decode_job_session_mismatches": db.execute("""
+                SELECT COUNT(*) FROM decode_jobs j JOIN capture_segments g
+                  ON g.id = j.capture_segment_id
+                WHERE j.capture_session_key != g.capture_session_key
+            """).fetchone()[0],
+            "duplicate_message_key_groups": db.execute("""
+                SELECT COUNT(*) FROM (
+                    SELECT dedupe_key FROM messages WHERE dedupe_key IS NOT NULL
+                    GROUP BY dedupe_key HAVING COUNT(*) > 1
+                )
+            """).fetchone()[0],
+        }
         journal_mode = db.execute("PRAGMA journal_mode").fetchone()[0]
 
     return {
         "quick_check": integrity,
+        "lifecycle_review_counts": lifecycle,
         "foreign_key_violations": len(foreign_keys),
         "status_counts": counts,
         "dispatch_pending": {"count": pending_dispatch[0], "oldest_ended_at": pending_dispatch[1]},
