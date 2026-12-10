@@ -44,6 +44,23 @@ class TestRuntimePlanner(unittest.TestCase):
         }
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_in_progress_pass_only_plans_remaining_capture(self, get_tasks):
+        from app.capture_executor import CaptureExecutor
+        from app.capture_segment_planner import CaptureSegmentPlanner
+
+        task = self.make_task(41557, 436445000, -125, 35)
+        get_tasks.return_value = [task]
+        planner = RuntimePlanner()
+        session = planner.build_plan(now=self.now)["session"]
+        later = planner.build_plan(now=self.now + timedelta(seconds=1))["session"]
+        segments = CaptureSegmentPlanner().plan_segments(session)["segments"]
+        self.assertEqual(len(segments), 1)
+        self.assertEqual(segments[0]["duration_seconds"], 35)
+        self.assertEqual(session["tasks"][0]["rise_at"], task["rise_at"])
+        self.assertEqual(CaptureExecutor._create_session_key(session),
+                         CaptureExecutor._create_session_key(later))
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_prefers_decoder_window_over_stronger_unsupported_window(self, get_tasks):
         unsupported = [
             self.make_task(norad_id, frequency, 0, 300)

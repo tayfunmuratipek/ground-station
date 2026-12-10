@@ -178,7 +178,8 @@ class TestRadioCatalogLoading(unittest.TestCase):
         )
 
     def test_load_gr_satellites_supports_yml_and_yaml(self):
-        directory = Path(self.temp_dir.name)
+        directory = self.catalog.cache_dir / "gr-satellites-satyaml"
+        directory.mkdir()
 
         yml_file = directory / "satellite-one.yml"
         yaml_file = directory / "satellite-two.yaml"
@@ -205,12 +206,7 @@ transmitters:
             encoding="utf-8",
         )
 
-        with patch.object(
-            self.catalog,
-            "GR_SATELLITES_DIR",
-            self.temp_dir.name,
-        ):
-            records = self.catalog._load_gr_satellites_records()
+        records = self.catalog._load_gr_satellites_records()
 
         self.assertEqual(len(records), 2)
 

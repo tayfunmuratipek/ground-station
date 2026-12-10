@@ -128,7 +128,7 @@ class CaptureExecutor:
             }
 
         identity = {
-            "start_at": session["start_at"],
+            "start_at": session.get("window_start_at", session["start_at"]),
             "end_at": session["end_at"],
             "center_frequency_hz": session["center_frequency_hz"],
             "low_hz": session["low_hz"],
@@ -421,6 +421,12 @@ class CaptureExecutor:
                 "Capture session could not be retrieved "
                 "after creation."
             )
+
+        # A concurrent planner may already have reserved this same RF window.
+        if session.get("window_start_at") and not result["database_created"]:
+            start_at = self._parse_time(database_session["planned_start_at"])
+            session["start_at"] = start_at.isoformat()
+            session["duration_seconds"] = (end_at - start_at).total_seconds()
 
         database_status = database_session["status"]
         result["database_status"] = database_status

@@ -167,7 +167,12 @@ def start_ground_station():
         "Interrupted decode job recovery completed: %s job(s) recovered",
         recovered_decode_jobs,
     )
-    tracker = SatelliteTracker(config_path=str(CONFIG_PATH))
+    storage = config["storage"]
+    tracker = SatelliteTracker(
+        config_path=str(CONFIG_PATH),
+        cache_dir=storage.get("satellites_dir") or storage.get("satellites")
+        or "/var/lib/ground-station/satellites",
+    )
     scheduler = ListeningScheduler(
         database_path=database_path,
         output_path=(

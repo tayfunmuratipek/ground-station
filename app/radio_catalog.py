@@ -27,11 +27,6 @@ class RadioCatalog:
 
     CACHE_HOURS = 24
 
-    GR_SATELLITES_DIR = (
-        "/var/lib/ground-station/satellites/"
-        "gr-satellites-satyaml"
-    )
-
     def __init__(self, cache_dir, session):
         self.cache_dir = Path(cache_dir)
         self.session = session
@@ -300,7 +295,7 @@ class RadioCatalog:
         )
 
     def _load_gr_satellites_records(self):
-        directory = Path(self.GR_SATELLITES_DIR)
+        directory = self.cache_dir / "gr-satellites-satyaml"
 
         if not directory.exists():
             raise FileNotFoundError(

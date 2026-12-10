@@ -168,6 +168,7 @@ class RuntimePlanner:
                 **decoder_summary,
             }
 
+        capture_start = max(common_start, now)
         selected_tasks = selection["tasks"]
 
         if self.frequency_tracker is not None:
@@ -183,10 +184,11 @@ class RuntimePlanner:
             "candidate_count": candidate_count,
             "session": {
                 "require_pending_tasks": True,
-                "start_at": common_start.isoformat(),
+                "start_at": capture_start.isoformat(),
+                "window_start_at": common_start.isoformat(),
                 "end_at": common_end.isoformat(),
                 "duration_seconds": (
-                    common_end - common_start
+                    common_end - capture_start
                 ).total_seconds(),
                 "center_frequency_hz": (
                     selection["center_frequency_hz"]
