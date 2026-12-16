@@ -1,4 +1,5 @@
 from app.mode_normalizer import normalize_modes
+from app.orbcomm_decoder import supports_orbcomm
 
 
 def build_decoder_contexts(segment):
@@ -10,6 +11,7 @@ def build_decoder_contexts(segment):
         raise TypeError("segment must be a dictionary")
 
     contexts = []
+    orbcomm_channels = set()
 
     for transmitter in segment.get("transmitters", []):
         if not isinstance(transmitter, dict):
@@ -38,6 +40,18 @@ def build_decoder_contexts(segment):
             or low_hz != high_hz
             or not satellite_name
         ):
+            continue
+
+        if supports_orbcomm(norad_id, low_hz):
+            signal = (norad_id, low_hz)
+            if signal not in orbcomm_channels:
+                orbcomm_channels.add(signal)
+                contexts.append({
+                    "norad_id": norad_id, "satellite_name": str(satellite_name),
+                    "frequency_hz": low_hz, "modulation": "SDPSK",
+                    "protocol": "ORBCOMM", "data_formats": [], "symbol_rate": 4800,
+                    "transmitter_name": transmitter.get("transmitter_name"),
+                })
             continue
 
         labels = [

@@ -31,15 +31,41 @@ class TestPublicPublish(unittest.TestCase):
     def test_auto_enrollment_starts_at_current_id_and_skips_failed_messages(self):
         old = self.save_message("2026-12-07T10:00:00Z")
         self.queue.enroll_new()
-        new = self.save_message("2026-12-07T10:01:00Z")
-        self.save_message("2026-12-07T10:02:00Z", status="failed")
+        live = {
+            "start_at": "2026-12-07T10:00:00Z", "end_at": "2026-12-07T10:05:00Z",
+            "center_frequency_hz": 137800000, "low_hz": 137780000,
+            "high_hz": 137820000, "bandwidth_hz": 40000, "capture_mode": "live",
+        }
+        database.create_capture_session(live, "live-session")
+        database.create_capture_session({**live, "capture_mode": "dry_run"}, "test-session")
+        observation = {
+            "norad_id": 41189, "satellite_name": "ORBCOMM FM116",
+            "captured_at": "2026-12-07T10:01:00Z", "frequency_hz": 137800000,
+            "decoder": "orbcomm", "protocol": "ORBCOMM", "decode_status": "decoded",
+            "capture_session_key": "live-session", "payload_hex": "ABCD",
+            "message_content": "private text", "raw_file_path": "/private/recording.iq",
+            "metadata": {"orbcomm_ephemeris": {
+                "satellite_id": "0x2E", "latitude_deg": 20.43, "longitude_deg": .90,
+                "altitude_km": 694.74, "speed_km_s": 7.1688,
+            }},
+        }
+        new = database.save_message(observation)
+        database.save_message({**observation, "capture_session_key": "test-session",
+                               "captured_at": "2026-12-07T10:01:01Z"})
+        database.save_message({**observation, "decode_status": "failed",
+                               "captured_at": "2026-12-07T10:01:02Z"})
+        self.save_message("2026-12-07T10:02:00Z")
         restarted = PublicationQueue(self.db)
         restarted.enroll_new()
         restarted.enroll_new()
         batch = restarted.next_batch(10)
         messages = restarted.messages(batch["id"])
         self.assertEqual([message["id"] for message in messages], [f"msg-{new}"])
-        self.assertTrue({"decoded_message", "payload_hex", "raw_file_path"}.isdisjoint(messages[0]))
+        self.assertEqual(messages[0]["telemetry"]["altitude_km"], 694.74)
+        self.assertIn("694.7 km", messages[0]["decoded_message"])
+        self.assertIsNone(messages[0]["satellite"]["norad_id"])
+        self.assertTrue({"payload_hex", "raw_file_path"}.isdisjoint(messages[0]))
+        self.assertNotIn("private text", str(messages[0]))
         restarted.enqueue([old])
         restarted.confirm(batch["id"])
         next_batch = restarted.next_batch(10)

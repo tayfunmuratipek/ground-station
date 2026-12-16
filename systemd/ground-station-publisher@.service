@@ -1,0 +1,15 @@
+[Unit]
+Description=Ground Station verified live telemetry publisher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/opt/ground-station
+ExecStart=/opt/ground-station/.venv/bin/python -u -m app.public_publish --db /var/lib/ground-station/database/groundstation.db run --git-cache /home/%i/ground-station-publish.git --pages-url https://tayfunmuratipek.github.io/ground-station/ --auto-new --watch
+Restart=on-failure
+RestartSec=30s
+
+[Install]
+WantedBy=multi-user.target

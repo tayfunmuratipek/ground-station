@@ -22,6 +22,7 @@ from app.listening_scheduler import ListeningScheduler
 from app.capture_executor import CaptureExecutor
 from app.capture_pipeline import CapturePipeline
 from app.retention import run_retention_report
+from app.orbcomm_decoder import register_orbcomm_decoder
 from app.iq_storage import IQStorage
 from app.storage_volume import StorageVolume
 from app.rtl_sdr_iq_source import RtlSdrIQSource
@@ -191,6 +192,7 @@ def start_ground_station():
     segment_manager = CaptureSegmentManager()
 
     decoder_registry = DecoderRegistry()
+    register_orbcomm_decoder(decoder_registry, doppler_at=tracker.get_doppler)
     register_gr_satellites_decoder(
         decoder_registry,
         doppler_at=tracker.get_doppler,

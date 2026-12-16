@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -37,7 +38,7 @@ FORMATS = {
 def read_messages(database_path, message_ids, include_payload):
     fields = """
         id, satellite_name, norad_id, captured_at, frequency_hz,
-        modulation, protocol, decoder, decoder_version
+        modulation, protocol, decoder, decoder_version, metadata
     """
     if include_payload:
         fields += ", message_content, payload_hex"
@@ -60,6 +61,31 @@ def read_messages(database_path, message_ids, include_payload):
     return rows
 
 
+def public_orbcomm_telemetry(row):
+    """Allowlist measured satellite fields for unattended publication."""
+    if row["protocol"] != "ORBCOMM" or row["decoder"] != "orbcomm":
+        return None
+    try:
+        metadata = json.loads(row["metadata"] or "{}")
+        fields = metadata["orbcomm_ephemeris"]
+        satellite_id = fields["satellite_id"]
+        if not isinstance(satellite_id, str) or not re.fullmatch(r"0x[0-9A-F]{2}", satellite_id):
+            return None
+        bounds = {
+            "latitude_deg": (-90, 90), "longitude_deg": (-180, 180),
+            "altitude_km": (300, 1200), "speed_km_s": (5, 9),
+        }
+        result = {"type": "orbcomm_ephemeris", "satellite_id": satellite_id}
+        for name, (minimum, maximum) in bounds.items():
+            value = fields[name]
+            if type(value) not in (int, float) or not minimum <= value <= maximum:
+                return None
+            result[name] = value
+        return result
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
 def public_message(row, include_payload):
     timestamp = datetime.fromisoformat(row["captured_at"])
     if timestamp.tzinfo is None:
@@ -75,8 +101,17 @@ def public_message(row, include_payload):
         "decoder_name": row["decoder"],
         "decoder_version": row["decoder_version"],
     }
+    telemetry = public_orbcomm_telemetry(row)
+    if telemetry:
+        message["satellite"] = {"name": f"ORBCOMM (RF ID {telemetry['satellite_id']})", "norad_id": None}
+        message["telemetry"] = telemetry
+        message["decoded_message"] = (
+            f"Satellite-reported position: {telemetry['latitude_deg']:.5f}°, "
+            f"{telemetry['longitude_deg']:.5f}°. Altitude: {telemetry['altitude_km']:.1f} km. "
+            f"Earth-fixed speed: {telemetry['speed_km_s']:.3f} km/s."
+        )
     if include_payload:
-        if row["message_content"]:
+        if row["message_content"] and not telemetry:
             message["decoded_message"] = row["message_content"]
         if row["payload_hex"]:
             message["payload_hex"] = row["payload_hex"]

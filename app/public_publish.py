@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from app.public_export import ARCHIVE_PAGE_SIZE, public_message, read_messages, write_json
+from app.public_export import ARCHIVE_PAGE_SIZE, public_message, public_orbcomm_telemetry, read_messages, write_json
 
 
 PUBLIC_PATH = Path("web/data/public")
@@ -163,11 +163,14 @@ class PublicationQueue:
             connection.close()
 
     @staticmethod
-    def _enqueue(connection, rows):
-        connection.executemany("""
-            INSERT OR IGNORE INTO public_publish_queue(message_id, message) VALUES (?, ?)
-        """, ((row["id"], json.dumps(public_message(row, False), allow_nan=False))
-              for row in rows))
+    def _enqueue(connection, rows, *, live=False):
+        for row in rows:
+            message = public_message(row, False)
+            if live:
+                message["capture_mode"] = "live"
+            connection.execute("""
+                INSERT OR IGNORE INTO public_publish_queue(message_id, message) VALUES (?, ?)
+            """, (row["id"], json.dumps(message, allow_nan=False)))
 
     def enqueue(self, ids):
         rows = read_messages(self.path, ids, include_payload=False)
@@ -188,11 +191,18 @@ class PublicationQueue:
                 return
 
             rows = connection.execute("""
-                SELECT id, satellite_name, norad_id, captured_at, frequency_hz,
-                       modulation, protocol, decoder, decoder_version, decode_status
-                FROM messages WHERE id > ? ORDER BY id LIMIT 500
+                SELECT m.id, m.satellite_name, m.norad_id, m.captured_at, m.frequency_hz,
+                       m.modulation, m.protocol, m.decoder, m.decoder_version, m.decode_status,
+                       m.metadata, json_extract(c.metadata, '$.capture_mode') AS capture_mode
+                FROM messages m
+                LEFT JOIN capture_sessions c ON c.session_key = m.capture_session_key
+                WHERE m.id > ? ORDER BY m.id LIMIT 500
             """, (cursor["message_cursor"],)).fetchall()
-            self._enqueue(connection, (row for row in rows if row["decode_status"] == "decoded"))
+            self._enqueue(connection, (
+                row for row in rows
+                if row["capture_mode"] == "live" and row["decode_status"] == "decoded"
+                and public_orbcomm_telemetry(row) is not None
+            ), live=True)
             if rows:
                 connection.execute(
                     "UPDATE public_publish_auto SET message_cursor = ? WHERE singleton = 1",
@@ -350,6 +360,12 @@ def publish_once(queue, cache, read, *, auto_new=False):
         if batch is None:
             return "idle or waiting for retry"
         messages = queue.messages(batch["id"])
+        if auto_new and any(
+            message.get("capture_mode") != "live" or
+            message.get("telemetry", {}).get("type") != "orbcomm_ephemeris"
+            for message in messages
+        ):
+            return "Automatic publication stopped: an older batch requires operator review"
         try:
             expected = push_or_read_receipt(cache, batch["id"], messages)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -376,7 +392,7 @@ def main():
     publish = commands.add_parser("run")
     publish.add_argument("--git-cache", type=Path, required=True, help="Dedicated bare clone")
     publish.add_argument("--pages-url", required=True)
-    publish.add_argument("--auto-new", action="store_true", help="Enroll new decoded metadata")
+    publish.add_argument("--auto-new", action="store_true", help="Enroll new validated telemetry from live captures")
     publish.add_argument("--watch", action="store_true", help="Run again every 60 seconds")
     args = parser.parse_args()
     queue = PublicationQueue(args.db)
