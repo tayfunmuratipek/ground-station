@@ -7,8 +7,12 @@
       "id": "orbcomm-20261216132734",
       "received_at": "2026-12-16T13:27:34.196266+00:00",
       "satellite": {
-        "name": "ORBCOMM (RF ID 0x2E)",
-        "norad_id": null
+        "name": "ORBCOMM FM116 (RF ID 0x2E)",
+        "norad_id": 41189,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO",
+        "cospar_id": "2015-081L"
       },
       "frequency_hz": 137800000,
       "modulation": "SDPSK",
@@ -19,8 +23,12 @@
       "id": "orbcomm-20261216132730",
       "received_at": "2026-12-16T13:27:30.196266+00:00",
       "satellite": {
-        "name": "ORBCOMM (RF ID 0x2E)",
-        "norad_id": null
+        "name": "ORBCOMM FM116 (RF ID 0x2E)",
+        "norad_id": 41189,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO",
+        "cospar_id": "2015-081L"
       },
       "frequency_hz": 137800000,
       "modulation": "SDPSK",
@@ -33,8 +41,12 @@
       "id": "orbcomm-20261216132734",
       "received_at": "2026-12-16T13:27:34.196266+00:00",
       "satellite": {
-        "name": "ORBCOMM (RF ID 0x2E)",
-        "norad_id": null
+        "name": "ORBCOMM FM116 (RF ID 0x2E)",
+        "norad_id": 41189,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO",
+        "cospar_id": "2015-081L"
       },
       "frequency_hz": 137800000,
       "modulation": "SDPSK",
@@ -51,14 +63,48 @@
         "speed_km_s": 7.1689
       },
       "capture_mode": "live",
-      "archive_page": "2026-12-16/page-001-b2d8e18af25df6d03897a474f22cf205e380385d311ede82699234047ab39a8f.json"
+      "archive_page": "2026-12-16/page-001-1efe27d1580b3e1fe7fb1e2ec552b4ba123fcae4abc4f505180b47d95d63829e.json",
+      "satellite_position": {
+        "latitude": 20.26197,
+        "longitude": 1.06882,
+        "altitude_km": 694.731,
+        "azimuth_deg": 113.7,
+        "elevation_deg": 10.7,
+        "gps_week": 2449,
+        "gps_seconds_of_week": 307654,
+        "source": "Position from the satellite ephemeris. Look angles calculated for the receiving station."
+      },
+      "rf": {
+        "symbol_rate_baud": 4800,
+        "sample_rate_hz": 2000000,
+        "bandwidth_hz": 16000,
+        "bandwidth_kind": "channel_extraction",
+        "doppler_hz": -2811,
+        "doppler_source": "ephemeris"
+      },
+      "station_name": "Canary Islands Ground Station",
+      "receiver": "RTL-SDR Blog V4L",
+      "antenna": "Outdoor horizontal V-dipole · 120° · 53.4 cm per element",
+      "packet_length_bytes": 24,
+      "checksum": {
+        "algorithm": "Fletcher-16",
+        "valid": true
+      },
+      "raw_payload": {
+        "hex": "1F2E3F564EE4815A531A1C9C34339D712FC6B1049109DA59",
+        "ascii": "..?VN..ZS...43.q/......Y"
+      }
     },
     {
       "id": "orbcomm-20261216132730",
       "received_at": "2026-12-16T13:27:30.196266+00:00",
       "satellite": {
-        "name": "ORBCOMM (RF ID 0x2E)",
-        "norad_id": null
+        "name": "ORBCOMM FM116 (RF ID 0x2E)",
+        "norad_id": 41189,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO",
+        "cospar_id": "2015-081L"
       },
       "frequency_hz": 137800000,
       "modulation": "SDPSK",
@@ -75,7 +121,37 @@
         "speed_km_s": 7.1688
       },
       "capture_mode": "live",
-      "archive_page": "2026-12-16/page-001-b2d8e18af25df6d03897a474f22cf205e380385d311ede82699234047ab39a8f.json"
+      "archive_page": "2026-12-16/page-001-1efe27d1580b3e1fe7fb1e2ec552b4ba123fcae4abc4f505180b47d95d63829e.json",
+      "satellite_position": {
+        "latitude": 20.42997,
+        "longitude": 0.89693,
+        "altitude_km": 694.74,
+        "azimuth_deg": 113.4,
+        "elevation_deg": 11.0,
+        "gps_week": 2449,
+        "gps_seconds_of_week": 307650,
+        "source": "Position from the satellite ephemeris. Look angles calculated for the receiving station."
+      },
+      "rf": {
+        "symbol_rate_baud": 4800,
+        "sample_rate_hz": 2000000,
+        "bandwidth_hz": 16000,
+        "bandwidth_kind": "channel_extraction",
+        "doppler_hz": -2805,
+        "doppler_source": "ephemeris"
+      },
+      "station_name": "Canary Islands Ground Station",
+      "receiver": "RTL-SDR Blog V4L",
+      "antenna": "Outdoor horizontal V-dipole · 120° · 53.4 cm per element",
+      "packet_length_bytes": 24,
+      "checksum": {
+        "algorithm": "Fletcher-16",
+        "valid": true
+      },
+      "raw_payload": {
+        "hex": "1F2E9454FE958115586A8E9C9A33BDA02FC2B104910980CC",
+        "ascii": "...T....Xj...3../......."
+      }
     }
   ],
   "demo": false

@@ -5,7 +5,24 @@ const fmtDate=(v,opts={})=>{if(!v)return '—';const d=new Date(v);return Number
 const frequency=hz=>hz==null?'—':(Number(hz)/1e6).toFixed(3)+' MHz';
 const showToast=m=>{const t=$('toast');if(!t)return;t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)};
 async function getJSON(path){const r=await fetch(path+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error(`${path}: HTTP ${r.status}`);return r.json()}
-function renderStation(s){$('station-name').textContent=s.name||'Unnamed station';$('station-location').textContent=s.location?.label||s.location||'Location not published';const status=(s.receiver?.status||'unknown').toLowerCase();$('receiver-status').textContent=status.toUpperCase();$('receiver-status').style.color=status==='online'?'var(--green)':'var(--amber)';$('receiver-detail').textContent=s.receiver?.detail||'Status supplied by station agent';$('hardware-receiver').textContent=s.hardware?.receiver||'—';$('hardware-antenna').textContent=s.hardware?.antenna||'—';$('hardware-location').textContent=s.location?.label||s.location||'—';$('hardware-software').textContent=s.software_version||'—';$('hardware-pill').textContent=status.toUpperCase();$('dashboard-updated').textContent=fmtDate(s.updated_at)}
+function renderStation(station) {
+  const receiver = station.receiver || {};
+  const age = Date.now() - Date.parse(receiver.checked_at);
+  const fresh = age >= -60000 && age <= 30 * 60 * 1000;
+  const status = fresh && ['online', 'offline', 'degraded'].includes(receiver.status)
+    ? receiver.status : 'offline';
+  $('station-name').textContent = station.name || 'Unnamed station';
+  $('station-location').textContent = station.location?.label || station.location || 'Location not published';
+  $('receiver-status').textContent = status.toUpperCase();
+  $('receiver-status').style.color = status === 'online' ? 'var(--green)' : 'var(--amber)';
+  $('receiver-detail').textContent = fresh ? receiver.detail || 'Station health report' : 'No recent station health report';
+  $('hardware-receiver').textContent = station.hardware?.receiver || '—';
+  $('hardware-antenna').textContent = station.hardware?.antenna || '—';
+  $('hardware-location').textContent = station.location?.label || station.location || '—';
+  $('hardware-software').textContent = station.software_version || '—';
+  $('hardware-pill').textContent = status.toUpperCase();
+  $('dashboard-updated').textContent = fmtDate(station.updated_at);
+}
 function mediaLabel(message) {
   const labels = { image: 'Image', audio: 'Audio', video: 'Video', file: 'Attachment' };
   const kinds = new Set((Array.isArray(message.media) ? message.media : [])
@@ -17,6 +34,7 @@ function renderLatest(data){const messages=Array.isArray(data.messages)?data.mes
 const REFRESH_INTERVAL_MS = 30_000;
 let refreshing = false;
 let hasFeed = false;
+let lastStation;
 
 async function refresh() {
   if (refreshing) return;
@@ -27,12 +45,14 @@ async function refresh() {
   label.textContent = 'Updating…';
   try {
     const [station, latest] = await Promise.all([getJSON(STATION_URL), getJSON(LATEST_URL)]);
+    lastStation = station;
     renderStation(station);
     renderLatest(latest);
     hasFeed = true;
     label.textContent = latest.demo ? 'Demo feed · simulated receptions' : 'JSON feed connected';
   } catch (error) {
     console.error(error);
+    if (lastStation) renderStation(lastStation);
     label.textContent = hasFeed ? 'Refresh failed · showing last update' : 'Data unavailable';
     if (!hasFeed) {
       $('reception-rows').innerHTML = '<tr><td colspan="5" class="empty">Could not load JSON data.</td></tr>';

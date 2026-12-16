@@ -104,7 +104,16 @@ def public_message(row, include_payload):
     telemetry = public_orbcomm_telemetry(row)
     if telemetry:
         message["satellite"] = {"name": f"ORBCOMM (RF ID {telemetry['satellite_id']})", "norad_id": None}
+        message["satellite"].update({
+            "type": "Communications satellite", "operator": "ORBCOMM", "orbit_type": "LEO",
+        })
+        message["station_name"] = "Canary Islands Ground Station"
+        message["rf"] = {"symbol_rate_baud": 4800}
         message["telemetry"] = telemetry
+        message["satellite_position"] = {
+            "latitude": telemetry["latitude_deg"], "longitude": telemetry["longitude_deg"],
+            "altitude_km": telemetry["altitude_km"], "source": "Satellite-reported ephemeris",
+        }
         message["decoded_message"] = (
             f"Satellite-reported position: {telemetry['latitude_deg']:.5f}°, "
             f"{telemetry['longitude_deg']:.5f}°. Altitude: {telemetry['altitude_km']:.1f} km. "

@@ -195,6 +195,8 @@ function renderMessage(message, previewIndex) {
 
   const telemetry = message.telemetry || {};
   const raw = message.raw_payload || {};
+  const ephemeris = telemetry.type === 'orbcomm_ephemeris';
+  const altitude = position.altitude_km ?? (ephemeris ? telemetry.altitude_km : null);
 
   const satelliteName =
     satellite.name ||
@@ -218,11 +220,11 @@ function renderMessage(message, previewIndex) {
 
   const latitude =
     position.latitude ??
-    satellite.latitude;
+    satellite.latitude ?? (ephemeris ? telemetry.latitude_deg : null);
 
   const longitude =
     position.longitude ??
-    satellite.longitude;
+    satellite.longitude ?? (ephemeris ? telemetry.longitude_deg : null);
 
   const frequency =
     message.frequency_hz ??
@@ -244,16 +246,17 @@ function renderMessage(message, previewIndex) {
         </div>
 
         <dl class="details">
-          ${row('NORAD catalog ID', satellite.norad_id ?? message.norad_id)}
-          ${row('COSPAR ID', satellite.cospar_id)}
+          ${row('NORAD catalog ID', satellite.norad_id ?? message.norad_id ?? (ephemeris ? 'RF ID not matched to catalog' : null))}
+          ${row('COSPAR ID', satellite.cospar_id ?? (ephemeris ? 'RF ID not matched to catalog' : null))}
+          ${ephemeris ? row('RF ID', telemetry.satellite_id) : ''}
           ${row('Satellite type', satellite.type)}
           ${row('Operator', satellite.operator)}
           ${row('Orbit', satellite.orbit_type)}
           ${row(
             'Altitude',
-            position.altitude_km == null
+            altitude == null
               ? null
-              : `${position.altitude_km} km`
+              : `${altitude} km`
           )}
         </dl>
       </article>
@@ -267,9 +270,9 @@ function renderMessage(message, previewIndex) {
           ${row('Longitude', longitude == null ? null : `${longitude}°`)}
           ${row(
             'Altitude',
-            position.altitude_km == null
+            altitude == null
               ? null
-              : `${position.altitude_km} km`
+              : `${altitude} km`
           )}
           ${row(
             'Azimuth',
@@ -283,11 +286,13 @@ function renderMessage(message, previewIndex) {
               ? null
               : `${position.elevation_deg}°`
           )}
-          ${row('Position epoch', date(position.timestamp || message.received_at))}
+          ${row('Position epoch', position.gps_week == null ? date(position.timestamp) :
+            `GPS week ${position.gps_week} · ${position.gps_seconds_of_week} s`)}
+          ${ephemeris ? row('Earth-fixed speed', `${telemetry.speed_km_s} km/s`) : ''}
         </dl>
 
         <p class="panel-note">
-          Position fields are shown only when supplied by the station data pipeline.
+          ${esc(position.source || (ephemeris ? 'Satellite-reported ephemeris' : 'Position supplied by the station'))}
         </p>
       </article>
 
@@ -296,7 +301,8 @@ function renderMessage(message, previewIndex) {
         <h2>Radio frequency details</h2>
 
         <dl class="details">
-          ${row('Center frequency', freq(frequency))}
+          ${row(ephemeris ? 'Downlink frequency' : 'Center frequency', freq(frequency))}
+          ${rf.center_frequency_hz == null ? '' : row('IQ capture center', freq(rf.center_frequency_hz))}
           ${row('Modulation', message.modulation || rf.modulation || message.protocol)}
           ${row('Protocol', message.protocol)}
           ${row(
@@ -306,7 +312,7 @@ function renderMessage(message, previewIndex) {
               : null
           )}
           ${row(
-            'Bandwidth',
+            rf.bandwidth_kind === 'channel_extraction' ? 'Extraction bandwidth' : 'Bandwidth',
             rf.bandwidth_hz
               ? `${rf.bandwidth_hz} Hz`
               : null
@@ -314,17 +320,17 @@ function renderMessage(message, previewIndex) {
           ${row(
             'SNR',
             (message.snr_db ?? rf.snr_db) == null
-              ? null
+              ? (ephemeris ? 'Not measured' : null)
               : `${message.snr_db ?? rf.snr_db} dB`
           )}
           ${row(
             'RSSI',
             rf.rssi_dbm == null
-              ? null
+              ? (ephemeris ? 'Not measured' : null)
               : `${rf.rssi_dbm} dBm`
           )}
           ${row(
-            'Doppler shift',
+            rf.doppler_source === 'ephemeris' ? 'Doppler shift (derived)' : 'Doppler shift',
             rf.doppler_hz == null
               ? null
               : `${rf.doppler_hz} Hz`
@@ -355,7 +361,9 @@ function renderMessage(message, previewIndex) {
               ? null
               : `${message.packet_length_bytes} bytes`
           )}
-          ${row(
+          ${message.checksum?.algorithm === 'Fletcher-16'
+            ? row('Fletcher-16 checksum', message.checksum.valid ? 'Verified' : 'Failed')
+            : row(
             'CRC valid',
             message.crc_valid == null
               ? null

@@ -25,6 +25,8 @@ PUBLIC_PATH = Path("web/data/public")
 PAGE = re.compile(r"(\d{4}-\d{2}-\d{2})/page-\d+-([a-f0-9]{64})\.json")
 BATCH = re.compile(r"[a-f0-9]{32}")
 POLL_SECONDS = 60
+HEARTBEAT_SECONDS = 900
+STATION_PATH = PUBLIC_PATH / "station.json"
 
 
 def digest(data):
@@ -281,6 +283,54 @@ def git(repository, *args):
     ).stdout.strip()
 
 
+def receiver_status(config_path, usb_devices=Path("/sys/bus/usb/devices")):
+    active = subprocess.run(
+        ["systemctl", "is-active", "--quiet", "ground-station.service"], timeout=5,
+    ).returncode == 0
+    if not active:
+        return "offline", "Capture service is stopped"
+    try:
+        sdr = read_json(config_path)["sdr"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return "degraded", "Live capture configuration unavailable"
+    if not isinstance(sdr, dict) or sdr.get("enabled") is not True or sdr.get("capture_mode") != "live":
+        return "degraded", "Live capture is disabled"
+    for vendor in usb_devices.glob("*/idVendor"):
+        try:
+            if vendor.read_text().strip() == "0bda" and vendor.with_name("idProduct").read_text().strip() == "2838":
+                return "online", "Live capture service active · SDR detected"
+        except OSError:
+            continue
+    return "offline", "RTL-SDR USB device not detected"
+
+
+def publish_receiver_status(cache, status, detail, now):
+    git(cache, "fetch", "--no-tags", "origin", "refs/heads/main")
+    revision = git(cache, "rev-parse", "FETCH_HEAD")
+    station = json.loads(git(cache, "show", f"{revision}:{STATION_PATH.as_posix()}"))
+    previous = station.get("receiver", {})
+    try:
+        age = (now - datetime.fromisoformat(previous["checked_at"])).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        age = HEARTBEAT_SECONDS
+    if (previous.get("status"), previous.get("detail")) == (status, detail) and 0 <= age < HEARTBEAT_SECONDS:
+        return
+    checked_at = now.isoformat(timespec="seconds")
+    station["receiver"] = {"status": status, "detail": detail, "checked_at": checked_at}
+    station["updated_at"] = checked_at
+    with tempfile.TemporaryDirectory(prefix="receiver-status-", dir=cache.parent) as temp:
+        checkout = Path(temp) / "tree"
+        git(cache, "worktree", "add", "--detach", str(checkout), revision)
+        try:
+            write_json(checkout / STATION_PATH, station)
+            git(checkout, "add", "--", STATION_PATH.as_posix())
+            git(checkout, "commit", "-m", "Update ground station receiver status")
+            git(checkout, "push", "origin", "HEAD:refs/heads/main")
+        finally:
+            git(cache, "worktree", "remove", "--force", str(checkout))
+    print(f"Receiver status published: {status} ({checked_at})", flush=True)
+
+
 def push_or_read_receipt(cache, batch_id, messages):
     if not BATCH.fullmatch(batch_id):
         raise ValueError("Invalid publication batch ID")
@@ -393,6 +443,7 @@ def main():
     publish.add_argument("--git-cache", type=Path, required=True, help="Dedicated bare clone")
     publish.add_argument("--pages-url", required=True)
     publish.add_argument("--auto-new", action="store_true", help="Enroll new validated telemetry from live captures")
+    publish.add_argument("--station-config", type=Path, help="Publish receiver status from this station configuration")
     publish.add_argument("--watch", action="store_true", help="Run again every 60 seconds")
     args = parser.parse_args()
     queue = PublicationQueue(args.db)
@@ -408,8 +459,25 @@ def main():
     if git(cache, "rev-parse", "--is-bare-repository") != "true":
         parser.error("--git-cache must be a dedicated bare clone")
     read = pages_reader(args.pages_url)
+    next_heartbeat = 0
+    last_status = None
     while True:
-        print(publish_once(queue, cache, read, auto_new=args.auto_new), flush=True)
+        if args.station_config:
+            try:
+                status = receiver_status(args.station_config)
+                if status != last_status or time.monotonic() >= next_heartbeat:
+                    publish_receiver_status(cache, *status, datetime.now(timezone.utc))
+                    last_status = status
+                    # Recheck halfway through the interval in case a remote update coalesced.
+                    next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS / 2
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                print(f"Receiver status delivery deferred: {error}", flush=True)
+        try:
+            print(publish_once(queue, cache, read, auto_new=args.auto_new), flush=True)
+        except sqlite3.OperationalError as error:
+            if not args.watch:
+                raise
+            print(f"Publication queue temporarily unavailable: {error}", flush=True)
         if not args.watch:
             break
         time.sleep(POLL_SECONDS)

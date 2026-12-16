@@ -7,7 +7,7 @@ Wants=network-online.target
 Type=simple
 User=%i
 WorkingDirectory=/opt/ground-station
-ExecStart=/opt/ground-station/.venv/bin/python -u -m app.public_publish --db /var/lib/ground-station/database/groundstation.db run --git-cache /home/%i/ground-station-publish.git --pages-url https://tayfunmuratipek.github.io/ground-station/ --auto-new --watch
+ExecStart=/opt/ground-station/.venv/bin/python -u -m app.public_publish --db /var/lib/ground-station/database/groundstation.db run --git-cache /home/%i/ground-station-publish.git --pages-url https://tayfunmuratipek.github.io/ground-station/ --auto-new --watch --station-config /opt/ground-station/config/station.json
 Restart=on-failure
 RestartSec=30s
 
