@@ -82,3 +82,18 @@ class MeteorPriority(unittest.TestCase):
             session=planner.build_plan(now)['session']
             self.assertTrue(session['continuous_lrpt'])
             self.assertEqual(session['tasks'][0]['norad_id'],57166)
+
+
+class UHF(unittest.TestCase):
+    def test_tone(self):
+        import numpy as np
+        import tempfile
+        from pathlib import Path
+        from scripts.check_uhf import contrast
+        with tempfile.NamedTemporaryFile() as f:
+            raw = np.random.default_rng(16).normal(0,5,(48000,2))
+            raw.astype('i1').tofile(f.name)
+            self.assertLess(abs(contrast(Path(f.name),240000,5000)[0]),1)
+            raw[:,0] += 60*np.sin(np.arange(len(raw))*0.13)
+            raw.astype('i1').tofile(f.name)
+            self.assertGreater(contrast(Path(f.name),240000,5000)[0],10)
