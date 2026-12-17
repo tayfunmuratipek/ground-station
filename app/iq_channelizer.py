@@ -36,6 +36,13 @@ class DopplerTrack:
 
     def phase_cycles(self, seconds):
         self.require_coverage(seconds[-1])
+        # Most streaming blocks fall within a single five-second track
+        # interval. Avoid building a per-sample lookup table in that case.
+        first = np.searchsorted(self.seconds[1:-1], seconds[0], side="right")
+        if seconds[-1] < self.seconds[first+1]:
+            elapsed = seconds-self.seconds[first]
+            return (self.cycles[first] + self.shifts[first]*elapsed
+                    + 0.5*self.slopes[first]*elapsed*elapsed)
         segment = np.searchsorted(self.seconds[1:-1], seconds, side="right")
         elapsed = seconds - self.seconds[segment]
         return self.cycles[segment] + elapsed * (
@@ -97,7 +104,8 @@ class IQChannelizer:
                 if self.doppler_track is not None:
                     seconds = (processed + indices) / self.sample_rate_hz
                     phase += self.doppler_track.phase_cycles(seconds)
-                samples *= np.exp(-2j * np.pi * (phase % 1))
+                radians = -2*np.pi*(phase % 1)
+                samples *= np.cos(radians) + 1j*np.sin(radians)
 
             block = np.concatenate((history, samples))
             required_size = 1 << (len(block) - 1).bit_length()
