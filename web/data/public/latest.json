@@ -1,8 +1,23 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T10:28:56+00:00",
-  "total_messages": 37,
+  "updated_at": "2026-12-17T12:33:01+00:00",
+  "total_messages": 38,
   "receptions": [
+    {
+      "id": "msg-788",
+      "received_at": "2026-12-17T12:23:21.437404+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x2E)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137662500.0,
+      "modulation": "SDPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-692",
       "received_at": "2026-12-17T10:26:03.516734+00:00",
@@ -562,6 +577,43 @@
     }
   ],
   "messages": [
+    {
+      "id": "msg-788",
+      "received_at": "2026-12-17T12:23:21.437404+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x2E)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137662500.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x2E",
+        "latitude_deg": 31.49329,
+        "longitude_deg": -2.94356,
+        "altitude_km": 696.617,
+        "speed_km_s": 7.166
+      },
+      "satellite_position": {
+        "latitude": 31.49329,
+        "longitude": -2.94356,
+        "altitude_km": 696.617,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 31.49329°, -2.94356°. Altitude: 696.6 km. Earth-fixed speed: 7.166 km/s.",
+      "capture_mode": "live",
+      "archive_page": "2026-12-17/page-001-9f2f91b5d6a36892bcc846005515218092b0602d7a9c9b29ada129b593aae3e1.json"
+    },
     {
       "id": "msg-692",
       "received_at": "2026-12-17T10:26:03.516734+00:00",
