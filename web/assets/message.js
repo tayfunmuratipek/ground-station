@@ -425,6 +425,54 @@ function renderMessage(message, previewIndex) {
   `;
 }
 
+// A bookmarked pass may have rolled out of the dashboard's ten latest windows.
+async function archivedPass(params) {
+  const start = Number(params.get('start')), end = Number(params.get('end'));
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start<=0 || end<start || end-start>86400) return;
+  const first = new Date(start*1000).toISOString().slice(0,10);
+  const last = new Date(end*1000).toISOString().slice(0,10);
+  const index = await json('data/public/messages/index.json');
+  const items = [];
+  for (const {path} of index.pages) {
+    if (path.slice(0,10)<first || path.slice(0,10)>last) continue;
+    const page = await json('data/public/messages/'+path);
+    for (const message of page.messages) {
+      const rf = message.telemetry?.satellite_id;
+      const identity = rf ? 'rf:'+String(rf).toUpperCase() : 'norad:'+message.satellite?.norad_id;
+      const time = Math.floor(Date.parse(message.received_at)/1000);
+      if (identity===params.get('pass') && time>=start && time<=end)
+        items.push({...message,archive_page:path});
+    }
+  }
+  if (!items.some(m=>m.id===params.get('id'))) return;
+  items.sort((a,b)=>Date.parse(b.received_at)-Date.parse(a.received_at));
+  return {name:items[0].satellite.name,items};
+}
+
+async function renderPass(params) {
+  const feed = await json('data/public/latest.json');
+  const group = feed.latest_passes?.find(g=>g.identity===params.get('pass') &&
+    g.start===Number(params.get('start')) && g.items.some(m=>m.id===params.get('id'))) || await archivedPass(params);
+  if (!group) return false;
+  const items = group.items;
+  document.title = group.name+' · Ground Station';
+  $('message-subtitle').textContent = group.name+' · '+items.length+
+    (items.length===1?' message':' messages')+' · '+date(items.at(-1).received_at);
+  const back = document.querySelector('.page-heading .back-link');
+  back.href = './#message-list';
+  back.textContent = '← Latest messages';
+  $('detail-content').innerHTML = items.map((item,i)=>{
+    const query = new URLSearchParams({id:item.id,page:item.archive_page});
+    return `<details class="pass-reading" name="readings" ${i===0?'open':''}>
+      <summary><strong>${esc(date(item.received_at))}</strong>
+        <span>${esc(item.protocol || item.decoder_name)} · ${esc(freq(item.frequency_hz))}</span></summary>
+      <div class="reading-body"><div class="decoded-message">${esc(item.decoded_message||'Media reception')}</div>
+        <a class="primary-link" href="message.html?${esc(query)}">Full reception record ↗</a>
+      </div></details>`;
+  }).join('');
+  return true;
+}
+
 (async () => {
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
@@ -436,6 +484,7 @@ function renderMessage(message, previewIndex) {
   }
 
   try {
+    if (params.has('pass') && await renderPass(params)) return;
     const message = await findMessage(id, params.get('page'));
 
     if (!message) {

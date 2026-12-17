@@ -7,7 +7,7 @@
   <meta name="description" content="Multi-satellite SDR ground station telemetry and reception dashboard.">
   <title>Ground Station · Telemetry</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/styles.css?v=20261217-passes">
+  <link rel="stylesheet" href="assets/styles.css?v=20261217-pass-detail">
 </head>
 <body>
   <div class="shell">
@@ -37,7 +37,7 @@
 
       <section class="metrics" aria-label="Station metrics">
         <article class="metric-card"><div class="metric-label">RECEIVER STATUS</div><div class="metric-value" id="receiver-status">—</div><div class="metric-foot" id="receiver-detail">Waiting for station data</div></article>
-        <article class="metric-card"><div class="metric-label">MESSAGES ARCHIVED</div><div class="metric-value" id="message-count">—</div><div class="metric-foot">Decoded messages in current feed</div></article>
+        <article class="metric-card"><div class="metric-label">LATEST MESSAGES</div><div class="metric-value" id="message-count">—</div><div class="metric-foot">One message per satellite pass</div></article>
         <article class="metric-card"><div class="metric-label">SATELLITES HEARD</div><div class="metric-value" id="satellite-count">—</div><div class="metric-foot">Distinct satellite identifiers</div></article>
         <article class="metric-card"><div class="metric-label">LAST CONTACT</div><div class="metric-value compact" id="last-contact">—</div><div class="metric-foot" id="last-contact-relative">No reception recorded</div></article>
       </section>
@@ -66,7 +66,7 @@
       <section class="panel messages-panel">
         <div class="panel-head"><div><div class="eyebrow">DECODED PAYLOADS</div><h2>Latest messages</h2></div><span class="subtle">Grouped by satellite pass</span></div>
         <div id="message-list" class="message-list"><div class="empty">Loading messages…</div></div>
-        <div class="archive-actions"><a class="primary-link" href="archive.html">View all messages →</a></div>
+        <div class="archive-actions"><a class="primary-link" href="archive.html">Open archive →</a></div>
       </section>
 
       <section class="bottom-grid">
@@ -87,6 +87,6 @@
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=20261217-passes" defer></script>
+  <script src="assets/app.js?v=20261217-pass-detail" defer></script>
 </body>
 </html>
