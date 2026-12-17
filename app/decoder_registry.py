@@ -221,6 +221,10 @@ class DecoderRegistry:
                 if frequency_hz not in carriers.get(normalized_norad_id, ()):
                     continue
 
+            if definition.name in ("direwolf", "multimon-ng") and definition.supported_symbol_rates:
+                if not symbol_rate or float(symbol_rate) not in definition.supported_symbol_rates or (
+                        (float(symbol_rate) in (1200,2400)) != (requested_modulations == {"AFSK"})):
+                    continue
             if definition.waveforms is not None and not match(
                     definition.waveforms.get(normalized_norad_id), frequency_hz,
                     requested_protocols, requested_modulations, symbol_rate):
@@ -242,6 +246,10 @@ class DecoderRegistry:
                 normal_matches.append(definition)
 
         # Specific decoders always take precedence.
+        # A matched SatYAML profile already runs the AX.25 fallbacks in the same job.
+        if (normal_matches and all(m.name in ("direwolf","multimon-ng") for m in normal_matches)
+                and any(m.name=="gr-satellites" and m.waveforms for m in fallback_matches)):
+            normal_matches = []
         matches = normal_matches
 
         # Use fallback decoders only when no specific decoder matches.

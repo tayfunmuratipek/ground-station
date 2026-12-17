@@ -74,7 +74,7 @@ function timeline(){
   }).join('')+'<div class="axis">'+[0,1,2,3,4].map(i=>'<span>'+clock(start+i*1800).slice(0,5)+'</span>').join('')+'</div>';
 }
 const jobStatus=j=>j.retry?'retry':j.decoder==='cw'&&(j.status==='decoded'||j.error==='Unverified Morse candidate')?'candidate':j.status;
-const jobLine=j=>'Job #'+j.id+' · IQ #'+j.segment+' · '+j.name+' · '+mhz(j.hz)+' · '+[j.fallback ? j.decoder+" → Dire Wolf" : j.decoder,j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' / ')+' · '+label(jobStatus(j))+(j.error?' · '+j.error:'');
+const jobLine=j=>'Job #'+j.id+' · IQ #'+j.segment+' · '+j.name+' · '+mhz(j.hz)+' · '+[j.fallback ? j.decoder+" → "+(j.fallback==="multimon-ng"?"multimon-ng":"Dire Wolf") : j.decoder,j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' / ')+' · '+label(jobStatus(j))+(j.error?' · '+j.error:'');
 const outputLine=r=>'#'+r.id+' · '+label(r.publication)+' · '+(r.summary||'No approved public summary');
 function build(){
   const active=data.sessions.find(s=>s.status==='capturing');

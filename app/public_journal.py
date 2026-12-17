@@ -17,6 +17,8 @@ def reason(error):
         return None
     text = error.lower()
     for fragment, label in (
+        ("unverified audio", "WAV saved locally for review"),
+        ("silent audio", "Silent audio channel"),
         ("ax25 address", "Invalid AX.25 address or structure"),
         ("constant iq", "Constant IQ samples"),
         ("quiet ax25", "No AX.25 frames, low channel contrast"),
@@ -93,7 +95,7 @@ def live_planner():
     return RuntimePlanner(decoder_registry=registry)
 
 
-ENGINES = ("orbcomm", "gr-satellites", "direwolf", "satdump", "lora", "cw", "sstv")
+ENGINES = ("orbcomm", "gr-satellites", "direwolf", "satdump", "lora", "cw", "sstv", "audio", "multimon-ng")
 
 
 def decoder_metrics(work, generated):
@@ -112,10 +114,10 @@ def decoder_metrics(work, generated):
             continue
         if not job["done"] or not generated-86400 <= job["done"] <= generated:
             continue
-        if name == "gr-satellites" and job.get("fallback") == "direwolf":
+        if name in ("gr-satellites","direwolf") and job.get("fallback") in ("direwolf","multimon-ng") and name != job["fallback"]:
             stats[name]["partial"] += 1
             stats[name]["reasons"]["No valid frame"] += 1
-            name = "direwolf"
+            name = job["fallback"]
         if state in ("decoded", "partial", "failed", "unsupported"):
             stats[name][state] += 1
             if state != "decoded":
@@ -236,7 +238,7 @@ def snapshot(path, now, receiver, planner=None):
                          protocol=str(ctx.get("protocol") or "")[:30],
                          modulation=str(ctx.get("modulation") or "")[:24],
                          decoder=row["decoder_name"] if row["decoder_name"] in ENGINES else "Other",
-                         fallback="direwolf" if row["fallback"] == "direwolf" else None,
+                         fallback=row["fallback"] if row["fallback"] in ("direwolf","multimon-ng") else None,
                          status=row["status"], attempts=row["attempt_count"], error=reason(row["last_error"]),
                          queued=stamp(row["created_at"]), started=stamp(row["started_at"]),
                          done=stamp(row["completed_at"]), retry=stamp(row["next_retry_at"])))

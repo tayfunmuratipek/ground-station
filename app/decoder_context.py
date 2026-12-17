@@ -115,6 +115,14 @@ def build_decoder_contexts(segment):
         elif (not protocols and classification["data_formats"] == ["SSTV"]
               and set(modulations) <= {"NFM", "FM"}):
             modulations, protocols = ["FM"], ["SSTV"]
+        if (not protocols and not classification["data_formats"] and len(modulations)==1
+                and modulations[0] in {"FM","NFM","USB","LSB","SSB"}
+                and not transmitter.get("framing") and not transmitter.get("baudrate")):
+            protocols = ["AUDIO"]
+        if protocols == ["AX25"] and not modulations and "APRS" in " ".join(map(str, labels)).upper():
+            if transmitter.get("baudrate") in (None,1200,"1200"):
+                modulations = ["AFSK"]
+                classification["symbol_rates_baud"] = [1200]
         if not protocols and transmitter.get("source")=="gr_satellites" and transmitter.get("framing"):
             protocols=["SATYAML."+str(transmitter["framing"]).upper()]
         if len(modulations) != 1 or len(protocols) != 1:

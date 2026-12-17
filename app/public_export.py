@@ -97,10 +97,22 @@ def public_telemetry(row):
         return None
     if not isinstance(meta, dict):
         return None
+    if decoder in ("lora","direwolf","gr-satellites") and meta.get("ssdv_complete") is True:
+        try:
+            item = attachment(base64.b64decode(meta["satellite_media"],validate=True))
+            if item["label"]=="Image" and item["path"].endswith(".jpg"):
+                return {"type":"satellite_media","file":item}
+        except (ValueError,KeyError,TypeError):
+            return None
     if (decoder, protocol) == ("lora", "LORA"):
         sf, size = meta.get("sf"), meta.get("length")
         if (meta.get("crc_valid") is True and meta.get("bandwidth_hz") == 125000
                 and type(sf) is int and 7 <= sf <= 12 and type(size) is int and 1 <= size <= 255):
+            values = meta.get("satellite_measurements")
+            if isinstance(values,dict):
+                fields = {k:v for k,v in values.items() if allowed(k,v)}
+                if 0 < len(fields) <= LIMIT:
+                    return {"type":"satellite_measurements",**fields}
             return {"type":"lora_frame", "sf":sf, "length":size, "bandwidth_hz":125000}
         return None
     if decoder in ("gr-satellites","direwolf","lora") and isinstance(meta.get("satellite_measurements"), dict):
@@ -117,7 +129,7 @@ def public_telemetry(row):
             return {"type":"satellite_media","file":item}
         except (ValueError,KeyError,TypeError):
             pass
-    if row["protocol"] != "AX25" or row["decoder"] != "gr-satellites":
+    if row["protocol"] != "AX25" or row["decoder"] not in ("gr-satellites","direwolf","multimon-ng"):
         return public_orbcomm_telemetry(row)
     try:
         fields = json.loads(row["metadata"])["aprs_telemetry"]

@@ -85,17 +85,24 @@ class RadioMode(ChannelDecoder):
                 if exc.returncode == 42:
                     raise ScanLimit("LoRa candidate budget exhausted") from exc
                 raise RuntimeError("LoRa worker failed: " + exc.stderr[-500:]) from exc
-            return json.loads(result.stdout)
+            messages = json.loads(result.stdout)
+            from app.ssdv import extend
+            from app.frame_tools import enrich
+            enrich(messages,None,context["norad_id"])
+            extend(messages,context,start)
+            return messages
         return decode(context["protocol"], iq, rate, start, context["frequency_hz"])
 
 
 def register_special(registry, doppler_at=None):
+    from app.extra_radio import register_extra
+    register_extra(registry, doppler_at)
     from app.radio_modes import available
     for protocol, modulation in (("LORA", "LORA"), ("CW", "CW"), ("SSTV", "FM")):
         ready = available(protocol)
         registry.register(DecoderDefinition(
             protocol.lower(), protocols={protocol}, modulations={modulation},
-            data_formats={protocol}, available=ready,
+            data_formats={protocol,"SSDV"} if protocol=="LORA" else {protocol}, available=ready,
             decoder=RadioMode(doppler_at=doppler_at) if ready else None,
             metadata={"version": "1"}))
 

@@ -45,3 +45,21 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def gr_packets(signal, frequency, sf, timeout):
+    import json, logging, subprocess, tempfile
+    from pathlib import Path
+    worker = Path(__file__).with_name("gr_lora_worker.py")
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
+        path = Path(tmp)/"candidate.fc32"
+        out = Path(tmp)/"frames.json"
+        (signal/128).astype("<c8").tofile(path)
+        try:
+            subprocess.run(["/usr/bin/python3","-I",str(worker),str(path),str(out),
+                            str(frequency),str(sf)],timeout=timeout,check=True,
+                           stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+            return [bytes.fromhex(value) for value in json.loads(out.read_text())]
+        except (OSError,ValueError,subprocess.SubprocessError) as error:
+            logging.warning("GNU Radio LoRa worker unavailable: %s",error)
+            return []

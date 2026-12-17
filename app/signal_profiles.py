@@ -42,6 +42,8 @@ def channel_profile(context):
     ):
         return NUSAT_1_CHANNEL_BANDWIDTH_HZ, 192_000, NUSAT_1_RF_TRANSITION_HZ
 
+    if protocol == "AUDIO":
+        return (25000 if modulation in ("FM","NFM") else 8000),48000,1000
     if protocol == "CW":
         return 2_500, 8_000, 500
     if protocol == "SSTV":
@@ -85,7 +87,7 @@ def channel_profile(context):
 
     if protocol == "AX25" and modulation == "AFSK":
         try:
-            if float(symbol_rate) in (1_200, 1_240):
+            if float(symbol_rate) in (1_200, 1_240, 2_400):
                 return AX25_AFSK_CHANNEL_BANDWIDTH_HZ, 48_000, AX25_AFSK_RF_TRANSITION_HZ
         except (OverflowError, TypeError, ValueError):
             pass

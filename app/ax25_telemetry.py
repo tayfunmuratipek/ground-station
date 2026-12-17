@@ -26,3 +26,19 @@ def numeric_telemetry(info):
         return None
     return {'type':'aprs_telemetry','sequence':int(match[1]),'channels':channels,
             'digital':match[3].decode('ascii')}
+
+
+def aprs_local(info):
+    """Uncompressed APRS report. The sender may be a relayed ground station."""
+    if not info.startswith(b"\x03\xf0") or not re.fullmatch(rb"[ -~]{1,256}",info[2:]):
+        return {}
+    body = info[2:].decode("ascii")
+    local = {"aprs_text":body}
+    m = re.match(r"(?:[!=]|[/@]\d{6}[zh/])(\d{2})([0-5]\d\.\d{2})([NS])."
+                 r"(\d{3})([0-5]\d\.\d{2})([EW]).",body)
+    if m:
+        lat = (int(m[1])+float(m[2])/60)*(-1 if m[3]=="S" else 1)
+        lon = (int(m[4])+float(m[5])/60)*(-1 if m[6]=="W" else 1)
+        if abs(lat)<=90 and abs(lon)<=180:
+            local["aprs_reported_position"] = [lat,lon]
+    return local

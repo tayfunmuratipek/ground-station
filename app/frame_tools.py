@@ -64,6 +64,8 @@ def enrich(messages, parser, norad=None):
     if parser and parser not in ('ax25','csp'):
         engines.append(('/usr/bin/python3','gr',parser))
     mapping=Path('/opt/ground-station-decoders/kaitai.json')
+    if not mapping.is_file() or not (mapping.parent/"venv/bin/python").exists():
+        mapping = mapping.parent/"generated/kaitai.json"
     if norad and mapping.is_file():
         try:
             name=json.loads(mapping.read_text()).get(str(norad))

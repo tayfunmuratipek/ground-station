@@ -1,0 +1,50 @@
+#!/bin/bash
+set -euo pipefail
+umask 022
+export DEBIAN_FRONTEND=noninteractive
+root=/opt/ground-station-decoders
+stage=$(mktemp -d "$HOME/gs-engines.XXXXXXXX")
+here=$(cd "$(dirname "$0")" && pwd)
+echo "Derleme dizini $stage"
+cd "$stage"
+sudo -v
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends git ca-certificates curl unzip build-essential cmake \
+  gnuradio-dev python3-dev python3-venv python3-numpy python3-packaging python3-yaml python3-pygccxml \
+  pybind11-dev libboost-dev libspdlog-dev libfmt-dev multimon-ng direwolf default-jre-headless
+if [[ ! -x /usr/bin/gr_satellites ]]; then sudo apt-get install -y gr-satellites; fi
+if [[ ! -x /usr/bin/satdump ]]; then sudo apt-get install -y satdump; fi
+sudo mkdir -p "$root"
+sudo install -d -m 700 -o "$(id -un)" -g "$(id -gn)" /var/lib/ground-station/{ssdv,audio-review}
+if ! command -v ssdv >/dev/null; then
+  git clone --depth=1 https://github.com/fsphil/ssdv.git
+  make -C ssdv -j2
+  sudo install -m755 ssdv/ssdv /usr/local/bin/ssdv
+fi
+if ! /usr/bin/python3 -I "$here/../app/gr_lora_worker.py" --check; then
+  git clone --depth=1 https://github.com/tapparelj/gr-lora_sdr.git
+  cmake -S gr-lora_sdr -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$root/gr" \
+      -DCMAKE_INSTALL_RPATH="$root/gr/lib;$root/gr/lib/aarch64-linux-gnu" \
+      -DPYTHON_EXECUTABLE=/usr/bin/python3 -DPython3_EXECUTABLE=/usr/bin/python3 -DENABLE_DOXYGEN=OFF
+  nice -n 10 cmake --build build --parallel 2
+  DESTDIR="$stage/prefix" cmake --install build
+  sudo mkdir -p "$root/gr"
+  sudo cp -a "$stage/prefix$root/gr/." "$root/gr/"
+  /usr/bin/python3 -I "$here/../app/gr_lora_worker.py" --check
+fi
+sudo touch "$root/gr-lora-ready"
+if [[ ! -s "$root/kaitai.json" || ! -x "$root/venv/bin/python" ]] && [[ ! -s "$root/generated/kaitai.json" || ! -x "$root/generated/venv/bin/python" ]]; then
+  git clone --depth=1 https://gitlab.com/librespacefoundation/satnogs/satnogs-decoders.git satnogs
+  curl -fsSL --retry 3 https://github.com/kaitai-io/kaitai_struct_compiler/releases/download/0.11/kaitai-struct-compiler-0.11.zip -o compiler.zip
+  unzip -q compiler.zip
+  python3 -m venv venv
+  venv/bin/python -m pip install kaitaistruct==0.11 PyYAML
+  target=$(venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/satnogsdecoders/decoder
+  mkdir -p "$target"
+  find satnogs/ksy -name '*.ksy' -print0 | xargs -0 -n 300 kaitai-struct-compiler-0.11/bin/kaitai-struct-compiler \
+      -t python --python-package satnogsdecoders.decoder -I satnogs/ksy --outdir "$target" || echo 'Kontrol edilebilir modüller deneniyor'
+  venv/bin/python "$here/prepare_kaitai.py" kaitai.json
+  sudo mkdir -p "$root/generated"
+  sudo cp -a venv "$root/generated/"
+  sudo install -m644 kaitai.json "$root/generated/kaitai.json"
+fi

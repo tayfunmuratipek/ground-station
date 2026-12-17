@@ -92,6 +92,18 @@ def lora_frames(raw, rate, frequency):
         duration = 3 + (1 << sf)*400/125000
         samples = complex_iq(raw[start*rate:int((start+duration)*rate)])
         signal = resample_poly(samples, 250000, rate)
+        # Limit the more expensive second implementation to the strongest
+        # two windows, preserving time for the original decoder.
+        from pathlib import Path
+        if len(scanned)<=2 and Path("/opt/ground-station-decoders/gr-lora-ready").is_file():
+            from app.lora_scan import gr_packets
+            frames = gr_packets(signal,frequency,sf,max(0.1,min(6,deadline-time.monotonic())))
+            for payload in frames:
+                if payload not in seen:
+                    seen.add(payload)
+                    yield payload, sf
+            if frames:
+                continue
         rx = LoRaReceiver(frequency, sf, 125000, 250000)
         try:
             packets = rx.demodulate(signal)[0]

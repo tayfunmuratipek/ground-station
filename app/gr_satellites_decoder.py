@@ -13,7 +13,7 @@ from app.decoder_registry import DecoderDefinition
 
 from app.iq_channelizer import IQChannelizer
 from app.live_media import collect
-from app.ax25_telemetry import information, numeric_telemetry
+from app.ax25_telemetry import information, numeric_telemetry, aprs_local
 from app.iq_format_converter import IQFormatConverter
 from app.kiss_parser import KISSParser
 from app.storage_volume import StorageVolume
@@ -517,6 +517,7 @@ class GrSatellitesDecoder:
                         info = information(bytes.fromhex(message["payload_hex"]))
                         if info is None:
                             continue
+                        message["metadata"].update(aprs_local(info))
                         fields = numeric_telemetry(info)
                         if fields:
                             message["metadata"]["aprs_telemetry"] = fields
@@ -536,11 +537,15 @@ class GrSatellitesDecoder:
                                 "message_content": frame.hex(), "payload_hex": frame.hex(),
                                 "captured_at": normalized_metadata["started_at"],
                                 "metadata": {"engine": "direwolf", "time_precision": "segment",
-                                             "aprs_telemetry": fields},
+                                             "aprs_telemetry": fields, **aprs_local(info)},
                             })
                     if context.get("_fallback_engine"):
                         counts.setdefault("direwolf",0)
                         counts["direwolf_rejected"] = counts["direwolf"] - len(valid)
+                    if not valid and profile and quality != "quiet" and getattr(self,"enable_direwolf",False):
+                        from app.extra_radio import afsk_fallback
+                        valid = afsk_fallback(converted_path,normalized_metadata["sample_rate_hz"],
+                                              context,normalized_metadata["started_at"])
                     messages = valid
                 counts["accepted"] = len(messages)
                 if not messages and not products:
@@ -552,6 +557,8 @@ class GrSatellitesDecoder:
                         context["_no_output"] = ("Quiet AX25 channel after primary decode"
                                                  if quality == "quiet" else "No KISS data frames")
                 frame_tools.enrich(messages, parser, normalized_metadata["norad_id"])
+                from app.ssdv import extend
+                extend(messages,context,normalized_metadata["started_at"])
                 return messages + products
 
 
