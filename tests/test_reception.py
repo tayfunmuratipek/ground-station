@@ -40,3 +40,14 @@ class Reception(unittest.TestCase):
             self.assertEqual(result['decode_status'],'decoded')
             self.assertFalse(result['metadata']['verified'])
             self.assertIsNone(public_telemetry(dict(decoder='cw',protocol='CW',metadata='{"verified":false}')))
+
+    def test_short_impulse_and_dropout(self):
+        import numpy as np
+        from app.radio_modes import cw_text, MORSE
+        codes={v:k for k,v in MORSE.items()}
+        key='000'.join('0'.join('1' if c=='.' else '111' for c in codes[x]) for x in 'TEST123')
+        raw=np.zeros((len(key)*800,2),dtype=np.int8)
+        raw[:,0]=np.repeat([60*int(x) for x in key],800)
+        raw[2700:2780,0]=60
+        raw[800:880,0]=0
+        self.assertEqual(cw_text(raw,8000),'TEST123')
