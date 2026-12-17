@@ -428,8 +428,24 @@ class GrSatellitesDecoder:
                 parser=names.pop()
             channel_context["symbol_rate"] = baud
             context["symbol_rate"] = baud
-            if len(installed["transmitters"]) > 1:
-                selected = dict(installed, transmitters={name: installed["transmitters"][name]})
+            transmitter = installed["transmitters"][name]
+            transports = installed.get("transports") or {}
+            required = set(transmitter.get("transports") or [])
+            unused = set(transports) - required
+
+            if len(installed["transmitters"]) > 1 or unused:
+                selected = dict(
+                    installed, transmitters={name: transmitter},
+                )
+
+                # Unused transport blocks can prevent GNU Radio from
+                # terminating after the IQ file reaches EOF.
+                if "transports" in installed:
+                    selected["transports"] = {
+                        key: value
+                        for key, value in transports.items()
+                        if key in required
+                    }
         profile = channel_profile(channel_context)
         if profile is not None:
             iq_chunks = self._prepare_channel(

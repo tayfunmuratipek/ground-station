@@ -52,27 +52,38 @@ def owned_pair(root, path):
     return iq, sidecar
 
 
-def review_samples(db, budget=2 * 1024**3):
-    """Keep the latest unsuccessful sample per target, prioritizing weather passes."""
+def review_samples(db, budget=20 * 1024**3):
+    """Retain unsuccessful IQ segments within age and byte limits."""
     rows = db.execute("""
-        SELECT s.id,s.file_size_bytes,j.norad_id,j.decoder_name='satdump' weather
-        FROM decode_jobs j JOIN capture_segments s ON s.id=j.capture_segment_id
+        SELECT s.id, s.file_size_bytes,
+               MAX(j.status='failed') AS failed,
+               MAX(j.decoder_name='satdump') AS weather
+        FROM decode_jobs j
+        JOIN capture_segments s ON s.id=j.capture_segment_id
         JOIN capture_sessions c ON c.session_key=s.capture_session_key
-        WHERE s.status='completed' AND s.iq_file_path IS NOT NULL AND s.file_size_bytes>0
+        WHERE s.status='completed'
+          AND s.iq_file_path IS NOT NULL
+          AND s.file_size_bytes>0
           AND json_extract(c.metadata,'$.capture_mode')='live'
-          AND j.status IN ('partial','failed') AND j.next_retry_at IS NULL
-          AND datetime(j.completed_at) >= datetime('now','-12 hours')
-        ORDER BY weather DESC,s.id DESC
+          AND j.next_retry_at IS NULL
+          AND (
+              (j.status='failed'
+               AND datetime(j.completed_at)>=datetime('now','-7 days'))
+              OR
+              (j.status='partial'
+               AND datetime(j.completed_at)>=datetime('now','-24 hours'))
+          )
+        GROUP BY s.id,s.file_size_bytes
+        ORDER BY failed DESC,weather DESC,s.id DESC
     """)
-    keep, seen = set(), set()
-    for sid, size, target, _ in rows:
-        if target in seen or size > budget:
+    keep = set()
+    for sid, size, _, _ in rows:
+        if size > budget:
             continue
-        seen.add(target)
-        if sid not in keep:
-            keep.add(sid)
-            budget -= size
+        keep.add(sid)
+        budget -= size
     return keep
+
 
 
 def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):

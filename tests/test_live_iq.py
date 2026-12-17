@@ -65,7 +65,7 @@ class LiveIQTest(unittest.TestCase):
             self.assertEqual(reclaim(self.root,review=True),0)
             self.assertTrue(self.iq.exists())
         with database.get_connection() as db:
-            db.execute("UPDATE decode_jobs SET completed_at=datetime('now','-13 hours')")
+            db.execute("UPDATE decode_jobs SET completed_at=datetime('now','-25 hours')")
             self.assertEqual(review_samples(db),set())
             db.execute("UPDATE decode_jobs SET completed_at=CURRENT_TIMESTAMP")
         with patch("app.live_iq.shutil.disk_usage",return_value=SimpleNamespace(free=16*1024**3)):
@@ -74,6 +74,114 @@ class LiveIQTest(unittest.TestCase):
             metadata=json.loads(db.execute("SELECT metadata FROM capture_segments").fetchone()[0])
             self.assertEqual(metadata["original_iq_bytes"],2)
             self.assertTrue(metadata["iq_reclaimed_at"])
+
+    def test_review_failed_seven_day_retention(self):
+        from app.live_iq import review_samples
+
+        jid = database.create_decode_job(
+            self.sid, 'session', 123, 'gr-satellites'
+        )
+        database.claim_decode_job(jid)
+        database.finish_decode_job(jid, 'failed')
+
+        with database.get_connection() as db:
+            db.execute("""
+                UPDATE decode_jobs
+                SET next_retry_at=NULL,
+                    completed_at=datetime('now','-6 days')
+                WHERE id=?
+            """, (jid,))
+
+            self.assertEqual(review_samples(db), {self.sid})
+
+            db.execute("""
+                UPDATE decode_jobs
+                SET completed_at=datetime('now','-8 days')
+                WHERE id=?
+            """, (jid,))
+
+            self.assertEqual(review_samples(db), set())
+
+    def test_review_partial_twenty_four_hour_retention(self):
+        from app.live_iq import review_samples
+
+        jid = database.create_decode_job(
+            self.sid, 'session', 123, 'gr-satellites'
+        )
+        database.claim_decode_job(jid)
+        database.finish_decode_job(jid, 'partial')
+
+        with database.get_connection() as db:
+            db.execute("""
+                UPDATE decode_jobs
+                SET completed_at=datetime('now','-23 hours')
+                WHERE id=?
+            """, (jid,))
+
+            self.assertEqual(review_samples(db), {self.sid})
+
+            db.execute("""
+                UPDATE decode_jobs
+                SET completed_at=datetime('now','-25 hours')
+                WHERE id=?
+            """, (jid,))
+
+            self.assertEqual(review_samples(db), set())
+
+    def test_review_multiple_segments_and_failed_priority(self):
+        from app.live_iq import review_samples
+
+        second = database.create_capture_segment('session', segment_index=2)
+
+        with database.get_connection() as db:
+            db.execute("""
+                UPDATE capture_segments
+                SET status='completed',
+                    iq_file_path=?,
+                    file_size_bytes=2
+                WHERE id=?
+            """, (str(self.root/'capture_second.iq'), second))
+
+        for sid, status in (
+            (self.sid, 'failed'),
+            (second, 'partial'),
+        ):
+            jid = database.create_decode_job(
+                sid, 'session', 123, 'gr-satellites'
+            )
+            database.claim_decode_job(jid)
+            database.finish_decode_job(jid, status)
+
+            with database.get_connection() as db:
+                db.execute("""
+                    UPDATE decode_jobs
+                    SET next_retry_at=NULL,
+                        completed_at=CURRENT_TIMESTAMP
+                    WHERE id=?
+                """, (jid,))
+
+        with database.get_connection() as db:
+            self.assertEqual(
+                review_samples(db, 4), {self.sid, second}
+            )
+            self.assertEqual(
+                review_samples(db, 2), {self.sid}
+            )
+            self.assertEqual(review_samples(db, 1), set())
+
+    def test_review_counts_segment_bytes_only_once(self):
+        from app.live_iq import review_samples
+
+        for decoder in ('gr-satellites', 'cw'):
+            jid = database.create_decode_job(
+                self.sid, 'session', 123, decoder
+            )
+            database.claim_decode_job(jid)
+            database.finish_decode_job(jid, 'partial')
+
+        with database.get_connection() as db:
+            self.assertEqual(review_samples(db, 2), {self.sid})
+            self.assertEqual(review_samples(db, 1), set())
 
     def test_unlink_retry(self):
         with patch.object(Path,'unlink',side_effect=PermissionError), self.assertLogs('app.live_iq'):

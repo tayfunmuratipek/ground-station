@@ -101,6 +101,85 @@ class TestGrSatellitesDecoder(unittest.TestCase):
             stderr="",
         )
 
+    def test_selected_satyaml_transport_dependencies(self):
+        import copy
+        import yaml
+
+        for multiple in (False, True):
+            for required in ([], ["KISS"], ["KISS", "KISS2"]):
+                with self.subTest(multiple=multiple, required=required):
+                    transmitter = {
+                        "frequency": 145800000,
+                        "modulation": "BPSK",
+                        "baudrate": 9600,
+                        "framing": "CCSDS Concatenated",
+                        "transports": required,
+                    }
+
+                    installed = {
+                        "name": "Test Satellite",
+                        "norad": 25544,
+                        "data": {"Telemetry": "unknown"},
+                        "transmitters": {"Selected": transmitter},
+                        "transports": {
+                            name: {
+                                "protocol": "KISS no control byte",
+                                "data": ["Telemetry"],
+                            }
+                            for name in ("KISS", "KISS2", "Unused")
+                        },
+                    }
+
+                    if multiple:
+                        installed["transmitters"]["Other"] = {
+                            **transmitter,
+                            "transports": ["Unused"],
+                        }
+
+                    original = copy.deepcopy(installed)
+                    self.decoder.waveforms = {25544: installed}
+
+                    def inspect_yaml(**call):
+                        selected = yaml.safe_load(
+                            Path(call["norad_id"]).read_text()
+                        )
+
+                        self.assertEqual(
+                            selected["transmitters"],
+                            {"Selected": transmitter},
+                        )
+                        self.assertEqual(
+                            selected["transports"],
+                            {
+                                key: installed["transports"][key]
+                                for key in required
+                            },
+                        )
+                        self.assertEqual(
+                            selected["data"], installed["data"]
+                        )
+
+                        call["kiss_path"].write_bytes(b"")
+
+                    with patch(
+                        "app.gr_satellites_decoder.match",
+                        return_value=("Selected", 9600),
+                    ), patch(
+                        "app.gr_satellites_decoder.channel_profile",
+                        return_value=None,
+                    ), patch.object(
+                        self.decoder,
+                        "_run_gr_satellites",
+                        side_effect=inspect_yaml,
+                    ) as run:
+                        self.decoder.decode(
+                            iter([b"\\x01\\x02"]),
+                            copy.deepcopy(self.context),
+                        )
+                        run.assert_called_once()
+
+                    self.assertEqual(installed, original)
+
     def test_context_satellite_overrides_recording_metadata(self):
         context = {
             **self.context,
