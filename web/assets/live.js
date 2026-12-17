@@ -73,7 +73,8 @@ function timeline(){
     return '<div class="track"><div class="lane" style="height:'+(Math.max(1,ends.length)*26+12)+'px"><strong>'+band+'</strong>'+bars+'</div></div>';
   }).join('')+'<div class="axis">'+[0,1,2,3,4].map(i=>'<span>'+clock(start+i*1800).slice(0,5)+'</span>').join('')+'</div>';
 }
-const jobLine=j=>'Job #'+j.id+' · IQ #'+j.segment+' · '+j.name+' · '+mhz(j.hz)+' · '+[j.fallback ? j.decoder+" → Dire Wolf" : j.decoder,j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' / ')+' · '+label(j.status)+(j.error?' · '+j.error:'');
+const jobStatus=j=>j.retry?'retry':j.decoder==='cw'&&(j.status==='decoded'||j.error==='Unverified Morse candidate')?'candidate':j.status;
+const jobLine=j=>'Job #'+j.id+' · IQ #'+j.segment+' · '+j.name+' · '+mhz(j.hz)+' · '+[j.fallback ? j.decoder+" → Dire Wolf" : j.decoder,j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' / ')+' · '+label(jobStatus(j))+(j.error?' · '+j.error:'');
 const outputLine=r=>'#'+r.id+' · '+label(r.publication)+' · '+(r.summary||'No approved public summary');
 function build(){
   const active=data.sessions.find(s=>s.status==='capturing');
@@ -103,7 +104,7 @@ function build(){
     extra:duration(t.set-t.rise),lines:['Predicted pass · '+stamp(t.rise)+' – '+stamp(t.set),
     'A compatible decoder is installed. Actual selection depends on timing, receiver availability and RF bandwidth.']}));
   upcoming.sort((a,b)=>a.start-b.start);
-  const jobRow=j=>({...j,key:'j'+j.id,status:j.retry?'retry':j.decoder==='cw'&&(j.status==='decoded'||j.error==='Unverified Morse candidate')?'candidate':j.status,sub:'Job #'+j.id+' · IQ #'+j.segment,
+  const jobRow=j=>({...j,key:'j'+j.id,status:jobStatus(j),sub:'Job #'+j.id+' · IQ #'+j.segment,
     start:j.started||j.queued,end:j.done,detail:j.error||j.decoder,extra:[j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' · '),
     lines:[jobLine(j),...Object.entries(j.counts||{}).map(([k,v])=>k.replaceAll('_',' ')+' · '+v),'NORAD '+j.norad+' · Session #'+j.session+' · Attempts '+j.attempts,
     'Queued '+stamp(j.queued)+' · Started '+stamp(j.started)+' · Finished '+stamp(j.done)+(j.retry?' · Retry '+stamp(j.retry):''),
@@ -116,7 +117,7 @@ function build(){
       lines:[outputLine(r),'Received '+stamp(r.time)+' · Decoded '+stamp(r.decoded)+' · Pages confirmed '+stamp(r.confirmed),
       'Session #'+r.session+' · IQ #'+r.segment]})),
     errors:[...history.filter(s=>s.error||Object.keys(s.issues).length||['failed','expired','cancelled'].includes(s.status)),
-      ...jobs.filter(j=>['failed','retry','unsupported'].includes(j.status))].sort((a,b)=>b.start-a.start)};
+      ...jobs.filter(j=>['failed','unsupported'].includes(j.status))].sort((a,b)=>b.start-a.start)};
   timeline();
   tabs();
 }
