@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 import wave
-
+import math
 
 def hex_frames(output):
     frame = bytearray()
