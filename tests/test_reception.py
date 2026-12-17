@@ -99,3 +99,19 @@ class Reception(unittest.TestCase):
             'app.runtime_planner.get_listening_tasks_in_window',return_value=[task(1,435000000,0),weather]):
             self.assertEqual(planner.build_plan(now)['session']['duration_seconds'],80)
             self.assertTrue(planner.build_plan(now+timedelta(seconds=90))['session']['continuous_lrpt'])
+
+    def test_cubebug_dispatch_depends_on_installation(self):
+        from app.decoder_context import installed_contexts
+        from app.decoder_registry import DecoderDefinition, DecoderRegistry
+        registry=DecoderRegistry()
+        tx=dict(frequency=437445000,modulation='FSK',baudrate=9600,framing='AX.25 G3RUH')
+        profile=dict(norad=39440,transmitters={'fsk':tx})
+        registry.register(DecoderDefinition('gr-satellites',fallback=True,available=True,
+            decoder=lambda *args: [],waveforms={39440:profile}))
+        ctx=dict(norad_id=39440,frequency_hz=437445000,protocol='AX25',modulation='FSK',
+                 symbol_rate=None,data_formats=[])
+        contexts=[ctx,dict(ctx,modulation='AFSK',symbol_rate=1200)]
+        result, = installed_contexts(contexts,registry)
+        self.assertEqual(result['symbol_rate'],9600)
+        profile['transmitters']['afsk']=dict(tx,modulation='AFSK',baudrate=1200,framing='AX.25')
+        self.assertEqual(len(installed_contexts(contexts,registry)),2)

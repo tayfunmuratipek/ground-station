@@ -140,3 +140,25 @@ def build_decoder_contexts(segment):
         contexts.append(context)
 
     return _distinct_signals(contexts)
+
+
+def installed_contexts(contexts, registry):
+    """Filter catalog alternatives against the actual installation before opening IQ."""
+    from app.transmitter_match import match
+    gr = registry.get("gr-satellites")
+    if gr is None or gr.waveforms is None:
+        return contexts
+    result = []
+    for ctx in contexts:
+        matches = registry.find_compatible(
+            norad_id=ctx["norad_id"], frequency_hz=ctx["frequency_hz"],
+            protocols=[ctx["protocol"]], modulations=[ctx["modulation"]],
+            symbol_rate=ctx["symbol_rate"], data_formats=ctx["data_formats"])
+        if not matches:
+            continue
+        if matches[0].name == "gr-satellites":
+            _, baud = match(gr.waveforms[ctx["norad_id"]], ctx["frequency_hz"],
+                            [ctx["protocol"]], [ctx["modulation"]], ctx["symbol_rate"])
+            ctx = dict(ctx, symbol_rate=baud)
+        result.append(ctx)
+    return _distinct_signals(result)

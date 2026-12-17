@@ -4,7 +4,8 @@ from itertools import chain
 from uuid import uuid4
 from datetime import datetime, timezone
 from app import database
-from app.decoder_context import build_decoder_contexts
+from app.decoder_context import build_decoder_contexts, installed_contexts
+from app.decoder_registry import DecoderRegistry
 from app.capture_segment_manager import CaptureSegmentManager
 from app.capture_segment_planner import CaptureSegmentPlanner
 from app.iq_storage import IQStorage, IQStorageError
@@ -55,6 +56,14 @@ class CapturePipeline:
         contexts = build_decoder_contexts({
             "transmitters": metadata.get("transmitters", []),
         })
+
+        registry = getattr(self.decoder_pipeline, "registry", None)
+        if enqueue_only and contexts and isinstance(registry, DecoderRegistry):
+            contexts = installed_contexts(contexts, registry)
+            if not contexts:
+                reason = "No matching installed transmitter profile"
+                database.record_decode_dispatch_result(segment_id, skipped_reason=reason)
+                return [{"status": "unsupported", "error": reason, "messages_saved": 0}]
 
         if not contexts and metadata.get("transmitters"):
             reason = "No transmitter has an unambiguous decoder context"
