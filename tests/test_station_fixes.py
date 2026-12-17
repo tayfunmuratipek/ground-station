@@ -32,6 +32,19 @@ class LoRa(unittest.TestCase):
             self.assertFalse(candidates(noise,sf))
             self.assertTrue(candidates(x+noise,sf))
 
+    def test_empty_lora_result_skips_telemetry_and_image_processing(self):
+        from app.special_decoders import RadioMode
+        from unittest.mock import patch
+        from pathlib import Path
+        with patch("subprocess.run") as worker, patch("app.frame_tools.enrich") as enrich, \
+                patch("app.ssdv.extend") as extend:
+            worker.return_value.stdout = "[]"
+            result = RadioMode().process(Path("iq"), 240000, "start",
+                                         dict(protocol="LORA", frequency_hz=436100000))
+        self.assertEqual(result, [])
+        enrich.assert_not_called()
+        extend.assert_not_called()
+
     def test_limit_no_retry(self):
         from app.special_decoders import RadioMode
         from app.lora_scan import ScanLimit

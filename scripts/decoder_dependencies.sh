@@ -46,7 +46,7 @@ if ! /usr/bin/python3 -I "$here/../app/gr_lora_worker.py" --check; then
   /usr/bin/python3 -I "$here/../app/gr_lora_worker.py" --check
 fi
 sudo touch "$root/gr-lora-ready"
-if [[ ! -s "$root/kaitai.json" || ! -x "$root/venv/bin/python" ]] && [[ ! -s "$root/generated/kaitai.json" || ! -x "$root/generated/venv/bin/python" ]]; then
+if [[ ! -s "$root/kaitai.json" || ! -x "$root/venv/bin/python" ]] && [[ ! -f "$root/generated/process-installed" || ! -s "$root/generated/kaitai.json" || ! -x "$root/generated/venv/bin/python" ]]; then
   git clone --depth=1 https://gitlab.com/librespacefoundation/satnogs/satnogs-decoders.git satnogs
   curl -fsSL --retry 3 https://github.com/kaitai-io/kaitai_struct_compiler/releases/download/0.11/kaitai-struct-compiler-0.11.zip -o compiler.zip
   unzip -q compiler.zip
@@ -54,10 +54,14 @@ if [[ ! -s "$root/kaitai.json" || ! -x "$root/venv/bin/python" ]] && [[ ! -s "$r
   venv/bin/python -m pip install kaitaistruct==0.11 PyYAML
   target=$(venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/satnogsdecoders/decoder
   mkdir -p "$target"
+  process=$(find satnogs -type d -path '*/satnogsdecoders/process' -print -quit)
+  [[ -n "$process" ]] || { echo "SatNOGS process dizini bulunamadı" >&2; exit 1; }
+  cp -R "$process" "$(dirname "$target")/process"
   find satnogs/ksy -name '*.ksy' -print0 | xargs -0 -n 300 kaitai-struct-compiler-0.11/bin/kaitai-struct-compiler \
       -t python --python-package satnogsdecoders.decoder -I satnogs/ksy --outdir "$target" || echo 'Kontrol edilebilir modüller deneniyor'
   venv/bin/python "$here/prepare_kaitai.py" kaitai.json
   sudo mkdir -p "$root/generated"
   sudo cp -a venv "$root/generated/"
   sudo install -m644 kaitai.json "$root/generated/kaitai.json"
+  sudo touch "$root/generated/process-installed"
 fi

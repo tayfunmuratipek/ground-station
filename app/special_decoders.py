@@ -86,6 +86,8 @@ class RadioMode(ChannelDecoder):
                     raise ScanLimit("LoRa candidate budget exhausted") from exc
                 raise RuntimeError("LoRa worker failed: " + exc.stderr[-500:]) from exc
             messages = json.loads(result.stdout)
+            if messages == []:
+                return []
             from app.ssdv import extend
             from app.frame_tools import enrich
             enrich(messages,None,context["norad_id"])
