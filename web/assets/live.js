@@ -91,7 +91,7 @@ function build(){
       ...s.targets.map(t=>t.name+' · NORAD '+t.norad+' · '+mhz(t.hz)+' · '+clock(t.rise)+' – '+clock(t.set)),
       ...issues,...jobs.map(jobLine),...results.map(outputLine)];
     if(s.error)lines.unshift(s.error);
-    return {...s,key:'s'+s.id,name:names(s),sub:'Session #'+s.id+' · '+s.attempts+' attempts',
+    return {...s,key:'s'+s.id,name:names(s),sub:'Session #'+s.id+' · '+s.attempts+(s.attempts===1?' attempt':' attempts'),
       detail:s.error||((s.status==='waiting'?s.segments.planned||0:completed)+' IQ · '+jobs.length+' jobs'),
       extra:results.length?results.length+' outputs':issues[0]|| (jobs.some(j=>j.status==='partial')?'No valid frame':''),
       start:s.actual||s.start,end:s.finished||s.end,lines};
@@ -111,7 +111,7 @@ function build(){
   const history=sessions.filter(s=>s.status!=='waiting').sort((a,b)=>b.start-a.start);
   lists={history,soon:upcoming.filter(r=>r.start<data.generated+7200),day:upcoming,queue:queue.map(jobRow),jobs,
     results:data.results.map(r=>({...r,key:'r'+r.id,start:r.decoded,end:null,status:r.publication,
-      sub:'Message #'+r.id+' · NORAD '+r.norad,detail:r.summary||'No approved summary',extra:'IQ #'+r.segment,
+      sub:'Message #'+r.id+' · Target NORAD '+r.norad,detail:r.summary||'No approved summary',extra:'IQ #'+r.segment,
       lines:[outputLine(r),'Received '+stamp(r.time)+' · Decoded '+stamp(r.decoded)+' · Pages confirmed '+stamp(r.confirmed),
       'Session #'+r.session+' · IQ #'+r.segment]})),
     errors:[...history.filter(s=>s.error||Object.keys(s.issues).length||['failed','expired','cancelled'].includes(s.status)),
@@ -135,7 +135,7 @@ function render(){
     queue:'Processing first, then queued time. Retry times appear in details.',
     jobs:'Started or queued time · No frame means the decoder returned no message.',
     errors:'Session and job errors · Expand for causes',
-    results:'Decoded time · Only approved output is shown.'}[view]||'Predicted passes and reserved windows · Select a bar to inspect';
+    results:'Decoded time · Satellite names identify recording targets. See the archived message for transmitter identity.'}[view]||'Predicted passes and reserved windows · Select a bar to inspect';
   $('heading').textContent=({history:'Recording history',jobs:'Decoder activity',errors:'Errors & skipped segments',results:'Decoded output',queue:'Decoder queue'})[view]||'Listening schedule';
   $('info').innerHTML='<span>'+esc(tip)+'</span><span>'+all.length+' entries · '+(local?'Local':'UTC')+'</span>';
   $('rows').innerHTML=all.slice(0,limit).map(r=>'<details id="'+r.key+'" '+(open.has(r.key)?'open':'')+'><summary>'+
@@ -166,7 +166,7 @@ async function refresh(){
   if(loading)return;
   loading=true;$('refresh').disabled=true;
   try{
-    const res=await fetch(feed+'?minute='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(18000)});
+    const res=await fetch(feed+'?at='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(18000)});
     if(!res.ok)throw Error('Feed unavailable');
     const next=await res.json();
     if(next.version!==1||!Number.isFinite(next.generated)||!['sessions','jobs','results','candidates'].every(k=>Array.isArray(next[k])))throw Error('Invalid snapshot');
