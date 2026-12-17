@@ -1,7 +1,7 @@
 // Use the same card and pass URL as the dashboard, including for historical passes.
 (() => {
   const filter = $('archive-filter'), more = $('archive-more');
-  const batchSize = 24;
+  const batchSize = 10;
   let groups = [], limit = batchSize, revision, loading = false;
 
   function render() {

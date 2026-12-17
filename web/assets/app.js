@@ -52,7 +52,7 @@ function passCards(events) {
     </a>`).join('');
 }
 function renderLatest(data) {
-  const groups = data.latest_passes || [];
+  const groups = (data.latest_passes || []).slice(0, 3);
   const events = passEvents(groups, data.receptions);
   $('message-count').textContent = groups.length;
   $('satellite-count').textContent = new Set(groups.map(g=>g.identity)).size;
@@ -66,7 +66,7 @@ function renderLatest(data) {
     <td>${esc(e.mode)}</td><td><span class="tag good">Decoded</span></td></tr>`).join('') ||
     '<tr><td colspan="5" class="empty">No receptions recorded yet.</td></tr>';
   $('message-list').innerHTML = passCards(events) || '<div class="empty">No decoded messages yet.</div>';
-  $('signal-list').innerHTML = events.slice(0,7).map(e=>`<div class="signal-row">
+  $('signal-list').innerHTML = events.map(e=>`<div class="signal-row">
     <span>${esc(e.name)} · ${esc(frequency(e.frequency_hz))}</span>
     <span>${esc(e.snr==null?'SNR —':'SNR '+e.snr+' dB')} / ${esc(fmtDate(e.received_at,{dateStyle:'short',timeStyle:'short'}))}</span>
     </div>`).join('') || '<div class="empty">No signal events yet.</div>';
