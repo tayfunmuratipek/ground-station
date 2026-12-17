@@ -784,6 +784,7 @@ class DecoderPipeline:
                     error=error,
                     retryable=retryable,
                     expected_attempt=attempt_count,
+                    frame_counts=decoder_context.get("_frame_counts"),
                     fallback_engine=decoder_context.get("_fallback_engine"),
                 )
                 if not finished:
@@ -861,13 +862,14 @@ class DecoderPipeline:
                     }
 
             if not decoded_messages:
+                reason = decoder_context.get("_no_output", "Decoder returned no messages")
                 message_id = self._save_status(
                     normalized_context,
                     "partial",
                     decoder_name=definition.name,
-                    error="Decoder returned no messages",
+                    error=reason,
                 )
-                finish_job("partial", error="Decoder returned no messages")
+                finish_job("partial", error=reason)
                 return {
                     "status": "partial",
                     "decoder": definition.name,

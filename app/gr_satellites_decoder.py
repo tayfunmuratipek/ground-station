@@ -306,8 +306,11 @@ class GrSatellitesDecoder:
         recording,
         metadata,
         normalized_metadata,
+        counts=None,
     ):
         messages = []
+        if counts is None:
+            counts = {}
 
         raw_file_path = recording.get("iq_file_path")
 
@@ -315,9 +318,11 @@ class GrSatellitesDecoder:
             # gr-satellites currently writes decoded data frames
             # with KISS command 0.
             if frame.command != 0:
+                counts["control"] = counts.get("control", 0) + 1
                 continue
 
             if not frame.payload:
+                counts["empty"] = counts.get("empty", 0) + 1
                 continue
 
             captured_at = (
@@ -471,7 +476,9 @@ class GrSatellitesDecoder:
                     )
                 if kiss_path.stat().st_size > available - input_bytes:
                     raise GrSatellitesDecoderError("Decoder output exceeded the scratch budget")
-                messages = self._parse_messages(kiss_path, recording, metadata, normalized_metadata)
+                counts = context["_frame_counts"] = {"samples": input_bytes // 4}
+                messages = self._parse_messages(kiss_path, recording, metadata, normalized_metadata, counts)
+                counts["kiss"] = len(messages)
                 if channel_context.get("protocol") == "AX25":
                     valid = []
                     for message in messages:
@@ -483,9 +490,11 @@ class GrSatellitesDecoder:
                             message["metadata"]["aprs_telemetry"] = fields
                             message["message_type"] = "aprs_telemetry"
                         valid.append(message)
+                    counts["ax25_rejected"] = len(messages) - len(valid)
                     if not valid and profile and getattr(self, "enable_direwolf", False):
                         for frame in frame_tools.direwolf(converted_path, normalized_metadata["sample_rate_hz"],
                                                            context, self.timeout_seconds):
+                            counts["direwolf"] = counts.get("direwolf",0) + 1
                             info = information(frame)
                             if info is None:
                                 continue
@@ -497,7 +506,18 @@ class GrSatellitesDecoder:
                                 "metadata": {"engine": "direwolf", "time_precision": "segment",
                                              "aprs_telemetry": fields},
                             })
+                    if context.get("_fallback_engine"):
+                        counts.setdefault("direwolf",0)
+                        counts["direwolf_rejected"] = counts["direwolf"] - len(valid)
                     messages = valid
+                counts["accepted"] = len(messages)
+                if not messages and not products:
+                    if counts["kiss"] or counts.get("direwolf"):
+                        context["_no_output"] = "AX25 address or structure rejected"
+                    elif counts.get("empty") or counts.get("control"):
+                        context["_no_output"] = "KISS control or empty only"
+                    else:
+                        context["_no_output"] = "No KISS data frames"
                 frame_tools.enrich(messages, getattr(self, "parsers", {}).get(normalized_metadata["norad_id"]))
                 return messages + products
 

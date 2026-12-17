@@ -115,3 +115,19 @@ class Reception(unittest.TestCase):
         self.assertEqual(result['symbol_rate'],9600)
         profile['transmitters']['afsk']=dict(tx,modulation='AFSK',baudrate=1200,framing='AX.25')
         self.assertEqual(len(installed_contexts(contexts,registry)),2)
+
+    def test_rejection_diagnostics(self):
+        from app.gr_satellites_decoder import GrSatellitesDecoder
+        from app.public_journal import reason
+        from unittest.mock import patch
+        gs=GrSatellitesDecoder()
+        def fake(**kwargs):
+            kwargs['kiss_path'].write_bytes(b'\xc0\x00XX\xc0\x01ZZ\xc0\x00\xc0')
+        ctx=dict(protocol='AX25',modulation='FSK',iq_recording=dict(file_size_bytes=100,
+            metadata=dict(norad_id=52900,satellite_name='test',started_at='2026-12-17T00:00:00Z',
+                 sample_format='ci8_interleaved',sample_rate_hz=240000,center_frequency_hz=436450000)))
+        with patch.object(gs,'_run_gr_satellites',side_effect=fake):
+            self.assertEqual(gs.decode([bytes(100)],ctx),[])
+        self.assertEqual(ctx['_frame_counts'],dict(kiss=1,control=1,empty=1,samples=50,
+                         accepted=0,ax25_rejected=1))
+        self.assertIn("Invalid AX.25",reason(ctx['_no_output']))

@@ -105,7 +105,7 @@ function build(){
   upcoming.sort((a,b)=>a.start-b.start);
   const jobRow=j=>({...j,key:'j'+j.id,status:j.retry?'retry':j.decoder==='cw'&&(j.status==='decoded'||j.error==='Unverified Morse candidate')?'candidate':j.status,sub:'Job #'+j.id+' · IQ #'+j.segment,
     start:j.started||j.queued,end:j.done,detail:j.error||j.decoder,extra:[j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' · '),
-    lines:[jobLine(j),'NORAD '+j.norad+' · Session #'+j.session+' · Attempts '+j.attempts,
+    lines:[jobLine(j),...Object.entries(j.counts||{}).map(([k,v])=>k.replaceAll('_',' ')+' · '+v),'NORAD '+j.norad+' · Session #'+j.session+' · Attempts '+j.attempts,
     'Queued '+stamp(j.queued)+' · Started '+stamp(j.started)+' · Finished '+stamp(j.done)+(j.retry?' · Retry '+stamp(j.retry):''),
     ...data.results.filter(r=>r.segment===j.segment&&r.norad===j.norad).map(outputLine)]});
   const jobs=data.jobs.map(jobRow).sort((a,b)=>b.start-a.start);

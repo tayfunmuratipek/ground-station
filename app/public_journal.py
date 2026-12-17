@@ -17,6 +17,13 @@ def reason(error):
         return None
     text = error.lower()
     for fragment, label in (
+        ("ax25 address", "Invalid AX.25 address or structure"),
+        ("no kiss", "No KISS data frames"),
+        ("kiss control", "Only control or empty frames"),
+        ("meteor no cadu", "No Meteor CADU"),
+        ("meteor cadu without", "Meteor data without a usable image"),
+        ("satdump pipeline", "SatDump pipeline failed"),
+        ("transmitter profile", "No matching decoder profile"),
         ("morse candidate", "Unverified Morse candidate"),
         ("timed out", "Processing time limit reached"),
         ("returned non-zero", "Decoder process failed"),
@@ -150,7 +157,7 @@ def snapshot(path, now, receiver, planner=None):
             SELECT j.id,c.id sid,j.capture_segment_id,j.norad_id,j.decoder_name,j.status,
                    j.attempt_count,j.last_error,j.next_retry_at,j.started_at,j.completed_at,
                    j.created_at,json_extract(j.decode_context,'$.context') ctx,
-                   j.fallback_engine fallback
+                   j.frame_counts,j.fallback_engine fallback
               FROM decode_jobs j JOIN capture_sessions c ON c.session_key=j.capture_session_key
              WHERE json_extract(c.metadata,'$.capture_mode')='live'
                AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL
@@ -215,7 +222,11 @@ def snapshot(path, now, receiver, planner=None):
     work = []
     for row in jobs:
         ctx = json.loads(row["ctx"] or "{}")
-        work.append(dict(id=row["id"], session=row["sid"], segment=row["capture_segment_id"],
+        counts = json.loads(row["frame_counts"] or "{}")
+        safe_counts = {k:v for k,v in counts.items() if k in (
+            "kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples"
+        ) and type(v) is int and v >= 0}
+        work.append(dict(counts=safe_counts,id=row["id"], session=row["sid"], segment=row["capture_segment_id"],
                          norad=row["norad_id"], name=str(ctx.get("satellite_name") or "Unidentified")[:80],
                          hz=number(ctx.get("frequency_hz")), baud=number(ctx.get("symbol_rate")),
                          protocol=str(ctx.get("protocol") or "")[:30],
