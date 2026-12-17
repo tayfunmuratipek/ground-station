@@ -411,6 +411,7 @@ class GrSatellitesDecoder:
         channel_context = {**context, "norad_id": normalized_metadata["norad_id"]}
         satellite = normalized_metadata["norad_id"]
         selected = None
+        parser = getattr(self, "parsers", {}).get(satellite)
         if getattr(self, "waveforms", None) is not None:
             installed = self.waveforms.get(satellite)
             choice = match(installed, context.get("frequency_hz"), [context.get("protocol")],
@@ -418,6 +419,13 @@ class GrSatellitesDecoder:
             if not choice:
                 raise GrSatellitesDecoderError("Missing or ambiguous installed transmitter profile")
             name, baud = choice
+            data = installed.get("data") or {}
+            names = {(data.get(k) or {}).get("telemetry")
+                     for k in installed["transmitters"][name].get("data", [])
+                     if isinstance(k,str) and isinstance(data.get(k),dict)}
+            names.discard(None)
+            if len(names)==1:
+                parser=names.pop()
             channel_context["symbol_rate"] = baud
             context["symbol_rate"] = baud
             if len(installed["transmitters"]) > 1:
@@ -518,7 +526,7 @@ class GrSatellitesDecoder:
                         context["_no_output"] = "KISS control or empty only"
                     else:
                         context["_no_output"] = "No KISS data frames"
-                frame_tools.enrich(messages, getattr(self, "parsers", {}).get(normalized_metadata["norad_id"]))
+                frame_tools.enrich(messages, parser, normalized_metadata["norad_id"])
                 return messages + products
 
 

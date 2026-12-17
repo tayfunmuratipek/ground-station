@@ -152,6 +152,25 @@ async function loadTextMediaPreviews() {
   }));
 }
 
+function instrumentPanel(t) {
+  if (t?.type !== 'satellite_measurements') return '';
+  const groups = new Map();
+  for (const [path, value] of Object.entries(t)) {
+    if (path === 'type' || !['boolean','number'].includes(typeof value)) continue;
+    const label = path.replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('_',' ').replaceAll('.', ' / ');
+    const title = /gps|latitude|longitude|altitude|gnss/i.test(path) ? 'Navigation' :
+      /temp|thermal/i.test(path) ? 'Thermal' :
+      /volt|solar|current|batt|power|panel|vbat|ibus/i.test(path) ? 'Power' :
+      /gyro|magnet|attitude|adcs|accel|bdot/i.test(path) ? 'Attitude' :
+      /uptime|boot|reset|status|fault|health|mode|valid|error/i.test(path) ? 'System health' : 'Instruments & sensors';
+    if (!groups.has(title)) groups.set(title,[]);
+    groups.get(title).push(row(label, typeof value==='boolean' ? (value?'True':'False') : value));
+  }
+  return '<div class="instrument-panel">'+Array.from(groups,([title,fields])=>
+    '<section><h3>'+esc(title)+'</h3><dl class="details telemetry-grid">'+fields.join('')+'</dl></section>'
+    ).join('')+'<p class="panel-note">Values follow the spacecraft decoder. Units are shown only when supplied in the field name.</p></div>';
+}
+
 function renderMedia(items, previewIndex = {}) {
   if (!Array.isArray(items)) return '';
   const tiles = items.flatMap(item => {
@@ -409,7 +428,7 @@ function renderMessage(message, previewIndex) {
         </div>
 
         ${
-          Object.keys(telemetry).length
+          telemetry.type === "satellite_measurements" ? instrumentPanel(telemetry) : Object.keys(telemetry).length
             ? `<dl class="details telemetry-grid">
                 ${Object.entries(telemetry)
                   .map(([key, value]) => row(key, value))
@@ -445,6 +464,7 @@ async function renderPass(params) {
       <summary><strong>${esc(date(item.received_at))}</strong>
         <span>${esc(item.protocol || item.decoder_name)} · ${esc(freq(item.frequency_hz))}</span></summary>
       <div class="reading-body"><div class="decoded-message">${esc(item.decoded_message||'Media reception')}</div>
+        ${instrumentPanel(item.telemetry)}${renderMedia(item.media)}
         <a class="primary-link" href="message.html?${esc(query)}">Full reception record ↗</a>
       </div></details>`;
   }).join('');

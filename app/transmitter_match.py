@@ -15,7 +15,7 @@ def match(profile, frequency, protocols, modulations, rate):
             if rate is not None and float(rate) != baud:
                 continue
             modes = normalize_modes([tx['modulation'], tx['framing']])
-            protocol, = modes['protocols']
+            protocol, = modes['protocols'] or ['SATYAML.'+tx['framing'].upper()]
             modulation, = modes['modulations']
         except (KeyError, TypeError, ValueError, OverflowError):
             continue

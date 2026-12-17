@@ -98,7 +98,7 @@ def dashboard_passes(previous, added, *, limit=10):
             groups.append(group)
         group["items"].append({k: m[k] for k in (
             "id", "received_at", "archive_page", "frequency_hz", "protocol",
-            "decoded_message", "media", "decoder_name") if k in m})
+            "decoded_message", "media", "decoder_name", "telemetry") if k in m})
     def order(item):
         return datetime.fromisoformat(item["received_at"]), item["id"]
     for group in groups:

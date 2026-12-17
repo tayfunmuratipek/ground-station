@@ -115,6 +115,8 @@ def build_decoder_contexts(segment):
         elif (not protocols and classification["data_formats"] == ["SSTV"]
               and set(modulations) <= {"NFM", "FM"}):
             modulations, protocols = ["FM"], ["SSTV"]
+        if not protocols and transmitter.get("source")=="gr_satellites" and transmitter.get("framing"):
+            protocols=["SATYAML."+str(transmitter["framing"]).upper()]
         if len(modulations) != 1 or len(protocols) != 1:
             continue
 

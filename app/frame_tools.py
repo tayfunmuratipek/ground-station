@@ -1,7 +1,7 @@
 """Secondary AX.25 reception and bounded local SatYAML telemetry extraction."""
 import json
 import logging
-import math
+from app.telemetry_fields import measurements
 from pathlib import Path
 import re
 import subprocess
@@ -55,44 +55,38 @@ def direwolf(path, rate, context, timeout):
     return list(hex_frames(run.stdout.decode(errors="replace")))
 
 
-def measurements(obj, prefix="", depth=0):
-    if not isinstance(obj, dict) or depth > 5:
+def enrich(messages, parser, norad=None):
+    frames=[m for m in messages if m.get('payload_hex')]
+    if not frames:
         return
-    for key, value in obj.items():
-        if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,30}', str(key)):
-            continue
-        name = prefix + key
-        if isinstance(value, dict):
-            yield from measurements(value, name + ".", depth+1)
-        elif (type(value) in (float, int) and abs(value) < 1e10 and
-              re.search("temp|volt|current|batt|power|uptime|rssi|solar", key, re.I)):
-            yield name, value
-
-
-def enrich(messages, parser):
-    if not messages or not parser or parser in ("ax25", "csp"):
-        return
-    try:
-        run = subprocess.run(["/usr/bin/python3", "-I", __file__, parser],
-                             input=json.dumps([m["payload_hex"] for m in messages[:128]]),
-                             timeout=20, capture_output=True, text=True, check=True)
-        for msg, values in zip(messages, json.loads(run.stdout)):
-            if values:
-                msg["metadata"]["satellite_measurements"] = values
-                msg["metadata"]["telemetry_parser"] = parser
-                msg["message_type"] = "satellite_measurements"
-    except (ValueError, OSError, subprocess.SubprocessError):
-        logging.warning("Telemetry parser unavailable for %s", parser)
-
-
-if __name__ == "__main__":
-    from satellites import telemetry
-    parser = getattr(telemetry, sys.argv[1])
-    output = []
-    for payload in json.load(sys.stdin):
+    worker=Path(__file__).with_name('telemetry_worker.py')
+    engines=[]
+    if parser and parser not in ('ax25','csp'):
+        engines.append(('/usr/bin/python3','gr',parser))
+    mapping=Path('/opt/ground-station-decoders/kaitai.json')
+    if norad and mapping.is_file():
         try:
-            values = dict(list(measurements(parser.parse(bytes.fromhex(payload))))[:32])
-        except Exception:
-            values = {}
-        output.append(values)
-    print(json.dumps(output, allow_nan=False))
+            name=json.loads(mapping.read_text()).get(str(norad))
+            if name:
+                engines.append((str(mapping.parent/'venv/bin/python'),'kaitai',name))
+        except (OSError,ValueError):
+            logging.warning('Cannot read Kaitai mapping')
+    for exe,engine,name in engines:
+        for i in range(0,len(frames),64):
+            batch=frames[i:i+64]
+            try:
+                run=subprocess.run([exe,'-I',str(worker),engine,name],
+                    input=json.dumps([m['payload_hex'] for m in batch]),
+                    timeout=20,capture_output=True,text=True,check=True)
+                for msg,values in zip(batch,json.loads(run.stdout),strict=True):
+                    if values:
+                        meta=msg.setdefault('metadata',{})
+                        fields=meta.setdefault('satellite_measurements',{})
+                        for k,v in values.items():
+                            if len(fields)<512:
+                                fields.setdefault(k,v)
+                        meta.setdefault('telemetry_sources',[]).append(engine+'.'+name)
+                        msg['message_type']='satellite_measurements'
+            except (ValueError,OSError,subprocess.SubprocessError):
+                logging.warning("Telemetry parser unavailable for %s/%s", engine,name)
+                break

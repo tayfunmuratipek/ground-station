@@ -59,6 +59,9 @@ def channel_profile(context):
         rate = float(symbol_rate) if symbol_rate is not None else None
     except (ValueError, TypeError, OverflowError):
         return None
+    if (str(protocol).startswith("SATYAML.") and rate and 100 <= rate <= 40000
+            and modulation in {"FSK","GFSK","GMSK","MSK","AFSK","BPSK","DBPSK","QPSK","OQPSK"}):
+        return max(25000,int(rate*4)), max(48000,int(rate*5)), 1000
     carrier = (context.get("norad_id"), context.get("frequency_hz"))
     if protocol == "AX100" and (carrier in {
         (56749, 435_450_000), (43804, 437_775_000), (43768, 436_600_000),
