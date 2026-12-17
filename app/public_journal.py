@@ -1,0 +1,197 @@
+"""Read-only, rolling operations journal. Never export logs, IQ or station config."""
+from collections import Counter, defaultdict
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+import json
+import math
+from pathlib import Path
+import sqlite3
+
+from app.public_export import public_message, public_telemetry
+
+
+def reason(error):
+    """Only publish categories, never exception strings or subprocess output."""
+    if not error:
+        return None
+    text = error.lower()
+    for fragment, label in (
+        ("tnc_nx", "Mobitex module missing"),
+        ("database is locked", "SQLite write contention"),
+        ("storage budget", "IQ storage limit reached"),
+        ("scratch budget", "Decoder workspace full"),
+        ("no messages", "No valid frame"),
+        ("after 0/", "No IQ samples from SDR"),
+        ("timed out", "Processing time limit reached"),
+        ("transfer status: 5", "SDR disconnected"),
+        ("rtl_sdr exited", "SDR process stopped"),
+        ("restart", "Service restarted"),
+        ("no remaining capture", "Parent capture ended"),
+        ("before all segments", "Incomplete capture"),
+        ("unambiguous", "No matching decoder profile"),
+        ("no listening task", "No overlapping pass"),
+        ("expired", "Recording window expired"),
+        ("cancel", "Capture cancelled"),
+        ("not found", "Required resource missing"),
+        ("interrupted", "Processing interrupted"),
+        ("checksum", "IQ integrity check failed"),
+        ("gr-satellites exited", "Decoder process failed"),
+    ):
+        if fragment in text:
+            return label
+    return "Processing error"
+
+
+def stamp(value):
+    if not value:
+        return None
+    dt = datetime.fromisoformat(value)
+    return int((dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp())
+
+
+def number(value):
+    try:
+        n = float(value)
+        return round(n, 2) if math.isfinite(n) else None
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def target(row):
+    return {"name": str(row.get("satellite_name") or "Unidentified")[:80],
+            "norad": int(row["norad_id"]), "hz": number(row.get("frequency_hz")),
+            "rise": stamp(row.get("rise_at")), "set": stamp(row.get("set_at"))}
+
+
+@lru_cache(maxsize=1)
+def live_planner():
+    from app.decoder_registry import DecoderRegistry
+    from app.gr_satellites_decoder import register_gr_satellites_decoder
+    from app.orbcomm_decoder import register_orbcomm_decoder
+    from app.runtime_planner import RuntimePlanner
+    registry = DecoderRegistry()
+    register_orbcomm_decoder(registry, doppler_at=None)
+    register_gr_satellites_decoder(registry)
+    return RuntimePlanner(decoder_registry=registry)
+
+
+def snapshot(path, now, receiver, planner=None):
+    """Take a consistent short SQLite snapshot, then classify outside the lock."""
+    now = now.astimezone(timezone.utc)
+    lo, hi = [(now + timedelta(days=d)).isoformat() for d in (-1, 1)]
+    with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True,
+                                 timeout=4)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN")
+        sessions = db.execute("""
+            SELECT id, session_key, status, planned_start_at, planned_end_at, started_at,
+                   ended_at, center_frequency_hz, error_message, attempts,
+                   json_extract(metadata,'$.tasks') AS tasks
+              FROM capture_sessions
+             WHERE (coalesce(ended_at,planned_end_at)>=? OR status='capturing')
+               AND planned_start_at<? AND json_extract(metadata,'$.capture_mode')='live'
+             ORDER BY planned_start_at DESC
+        """, (lo, hi)).fetchall()
+        segments = db.execute("""
+            SELECT s.id,c.id sid,s.status,s.started_at,s.ended_at,s.sample_rate_hz,
+                   s.file_size_bytes,s.error_message,s.segment_index,
+                   json_extract(s.metadata,'$.decode_dispatch_pending') pending,
+                   coalesce(json_extract(s.metadata,'$.decode_dispatch_error'),
+                            json_extract(s.metadata,'$.decode_dispatch_skipped_reason')) issue
+              FROM capture_sessions c JOIN capture_segments s ON s.capture_session_key=c.session_key
+             WHERE (coalesce(c.ended_at,c.planned_end_at)>=? OR c.status='capturing')
+               AND c.planned_start_at<? AND json_extract(c.metadata,'$.capture_mode')='live'
+             ORDER BY c.id,s.segment_index
+        """, (lo, hi)).fetchall()
+        jobs = db.execute("""
+            SELECT j.id,c.id sid,j.capture_segment_id,j.norad_id,j.decoder_name,j.status,
+                   j.attempt_count,j.last_error,j.next_retry_at,j.started_at,j.completed_at,
+                   j.created_at,json_extract(j.decode_context,'$.context') ctx
+              FROM decode_jobs j JOIN capture_sessions c ON c.session_key=j.capture_session_key
+             WHERE json_extract(c.metadata,'$.capture_mode')='live'
+               AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL
+                    OR coalesce(j.completed_at,j.created_at)>=?)
+             ORDER BY j.created_at,j.id
+        """, (lo,)).fetchall()
+        messages = db.execute("""
+            SELECT m.id,m.satellite_name,m.norad_id,m.captured_at,m.created_at,m.frequency_hz,
+                   m.modulation,m.protocol,m.decoder,m.decoder_version,m.metadata,
+                   m.capture_segment_id,c.id sid,q.message_id,b.confirmed_at,b.attempts
+              FROM messages m JOIN capture_sessions c ON c.session_key=m.capture_session_key
+              LEFT JOIN public_publish_queue q ON q.message_id=m.id
+              LEFT JOIN public_publish_batches b ON b.id=q.batch_id
+             WHERE m.created_at>=? AND m.decode_status='decoded'
+               AND json_extract(c.metadata,'$.capture_mode')='live'
+             ORDER BY m.created_at DESC
+        """, (lo,)).fetchall()
+        tasks = db.execute("""
+            SELECT norad_id,satellite_name,center_frequency_hz AS frequency_hz,rise_at,
+                   set_at,max_elevation_deg,transmitters
+              FROM listening_tasks
+             WHERE status='pending' AND rise_at<? AND set_at>?
+               AND (center_frequency_hz BETWEEN 130000000 AND 150000000
+                    OR center_frequency_hz BETWEEN 430000000 AND 440000000)
+             ORDER BY rise_at, max_elevation_deg DESC
+        """, (hi, now.isoformat())).fetchall()
+
+    by_session = defaultdict(list)
+    for row in segments:
+        by_session[row["sid"]].append(row)
+    events, reserved, upcoming = [], set(), []
+    for row in sessions:
+        targets = [target(t) for t in json.loads(row["tasks"] or "[]") if t.get("norad_id")]
+        parts = by_session[row["id"]]
+        issues = Counter(reason(p["error_message"] or p["issue"]) for p in parts)
+        issues.pop(None, None)
+        event = dict(id=row["id"], status=row["status"], targets=targets,
+                     start=stamp(row["planned_start_at"]), end=stamp(row["planned_end_at"]),
+                     actual=stamp(row["started_at"]), finished=stamp(row["ended_at"]),
+                     hz=number(row["center_frequency_hz"]), attempts=row["attempts"],
+                     error=reason(row["error_message"]), issues=issues,
+                     segments=Counter(p["status"] for p in parts),
+                     dispatch=sum(bool(p["pending"]) for p in parts),
+                     retained=sum(p["file_size_bytes"] or 0 for p in parts),
+                     rate=next((p["sample_rate_hz"] for p in reversed(parts) if p["sample_rate_hz"]), None),
+                     recording=[p["id"] for p in parts if p["status"] == "recording"])
+        events.append(event)
+        if row["status"] in ("waiting", "capturing"):
+            for t in targets:
+                reserved.add((t["norad"], t["hz"], t["set"]))
+    planner = planner or live_planner()
+    for row in tasks:
+        t = target(dict(row))
+        if (t["norad"], t["hz"], t["set"]) in reserved:
+            continue
+        data = dict(row)
+        data["transmitters"] = json.loads(row["transmitters"] or "[]")
+        if not planner._has_compatible_decoder(data):
+            continue
+        t["peak"] = number(row["max_elevation_deg"])
+        upcoming.append(t)
+    work = []
+    for row in jobs:
+        ctx = json.loads(row["ctx"] or "{}")
+        work.append(dict(id=row["id"], session=row["sid"], segment=row["capture_segment_id"],
+                         norad=row["norad_id"], name=str(ctx.get("satellite_name") or "Unidentified")[:80],
+                         hz=number(ctx.get("frequency_hz")), baud=number(ctx.get("symbol_rate")),
+                         protocol=str(ctx.get("protocol") or "")[:30],
+                         modulation=str(ctx.get("modulation") or "")[:24],
+                         decoder=row["decoder_name"] if row["decoder_name"] in ("orbcomm","gr-satellites") else "Other",
+                         status=row["status"], attempts=row["attempt_count"], error=reason(row["last_error"]),
+                         queued=stamp(row["created_at"]), started=stamp(row["started_at"]),
+                         done=stamp(row["completed_at"]), retry=stamp(row["next_retry_at"])))
+    results = []
+    for row in messages:
+        approved = public_telemetry(row)
+        state = ("confirmed" if row["confirmed_at"] else "retrying" if row["attempts"]
+                 else "queued" if row["message_id"] else "awaiting review" if approved else "not publishable")
+        result = dict(id=row["id"], session=row["sid"], segment=row["capture_segment_id"],
+                      name=row["satellite_name"], norad=row["norad_id"], hz=number(row["frequency_hz"]),
+                      time=stamp(row["captured_at"]), decoded=stamp(row["created_at"]),
+                      publication=state, confirmed=stamp(row["confirmed_at"]))
+        if approved and row["message_id"]:
+            result["summary"] = public_message(row, False)["decoded_message"]
+        results.append(result)
+    return dict(version=1, generated=int(now.timestamp()), receiver=receiver,
+                sessions=events, jobs=work, results=results, candidates=upcoming)

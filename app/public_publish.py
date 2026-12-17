@@ -278,10 +278,10 @@ class PublicationQueue:
             """, (datetime.now(timezone.utc).isoformat(), batch_id))
 
 
-def git(repository, *args):
+def git(repository, *args, stdin=None):
     return subprocess.run(
         ["git", "-C", str(repository), *args], check=True, capture_output=True,
-        text=True, timeout=120,
+        text=True, timeout=120, input=stdin,
         # The worker must return on missing credentials.
         env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
     ).stdout.strip()
@@ -462,6 +462,43 @@ def publish_once(queue, cache, read, *, auto_new=False):
         return f"Waiting for Pages confirmation of {batch['id']}: {reason}"
 
 
+JOURNAL_REF = "refs/heads/live-journal"
+
+
+def publish_journal(cache, data):
+    """Fast-forward an isolated data branch without redeploying Pages each minute."""
+    remote = git(cache, "ls-remote", "origin", JOURNAL_REF)
+    parent = []
+    if remote:
+        git(cache, "fetch", "--no-tags", "origin", JOURNAL_REF)
+        parent = ["-p", git(cache, "rev-parse", "FETCH_HEAD")]
+    payload = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    blob = git(cache, "hash-object", "-w", "--stdin", stdin=payload)
+    tree = git(cache, "mktree", stdin=f"100644 blob {blob}\tjournal.json\n")
+    revision = git(cache, "commit-tree", tree, *parent, "-m", "Update live station journal")
+    git(cache, "push", "origin", f"{revision}:{JOURNAL_REF}")
+    git(cache, "update-ref", "refs/journal/last-published", revision)
+    print(f"Journal published at {data['generated']} ({revision[:8]})", flush=True)
+
+
+def publish_cycle(queue, cache, read, args):
+    result = publish_once(queue, cache, read, auto_new=args.auto_new)
+    print(result, flush=True)
+    if not args.station_config:
+        return
+    status, detail = receiver_status(args.station_config)
+    now = datetime.now(timezone.utc)
+    if result == "idle or waiting for retry":
+        from app.public_journal import snapshot
+        try:
+            publish_journal(cache, snapshot(queue.path, now, status))
+        except (sqlite3.Error, OSError, ValueError, subprocess.SubprocessError) as error:
+            if not args.watch:
+                raise
+            print(f"Journal update deferred ({type(error).__name__})", flush=True)
+    return status, detail
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True)
@@ -492,25 +529,20 @@ def main():
     next_heartbeat = 0
     last_status = None
     while True:
-        if args.station_config:
-            try:
-                status = receiver_status(args.station_config)
-                if status != last_status or time.monotonic() >= next_heartbeat:
-                    publish_receiver_status(cache, *status, datetime.now(timezone.utc))
-                    last_status = status
-                    # Recheck halfway through the interval in case a remote update coalesced.
-                    next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS / 2
-            except (OSError, ValueError, subprocess.SubprocessError) as error:
-                print(f"Receiver status delivery deferred: {error}", flush=True)
+        started = time.monotonic()
         try:
-            print(publish_once(queue, cache, read, auto_new=args.auto_new), flush=True)
-        except sqlite3.OperationalError as error:
+            status = publish_cycle(queue, cache, read, args)
+            if status and (status != last_status or time.monotonic() >= next_heartbeat):
+                publish_receiver_status(cache, *status, datetime.now(timezone.utc))
+                last_status = status
+                next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS / 2
+        except (sqlite3.Error, OSError, ValueError, subprocess.SubprocessError) as error:
             if not args.watch:
                 raise
-            print(f"Publication queue temporarily unavailable: {error}", flush=True)
+            print(f"Publisher cycle deferred: {error}", flush=True)
         if not args.watch:
             break
-        time.sleep(POLL_SECONDS)
+        time.sleep(max(1, POLL_SECONDS - (time.monotonic() - started)))
 
 
 if __name__ == "__main__":

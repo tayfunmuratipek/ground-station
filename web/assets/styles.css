@@ -276,3 +276,8 @@ footer{display:flex;justify-content:space-between;padding:24px 2px 30px;color:#6
   font-size: .68rem;
   font-weight: 650;
 }
+
+.operations-link{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin:0 0 16px;padding:16px 20px;border:1px solid #28546a;border-radius:12px;color:var(--cyan);background:linear-gradient(100deg,#123348,#101d30);text-decoration:none}
+.operations-link:hover{border-color:var(--cyan)}
+.operations-link span{font-size:12px;color:#b7cde0}
+.operations-link b{margin-left:auto;font-size:13px}

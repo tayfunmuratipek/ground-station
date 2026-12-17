@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>Live operations · Ground Station</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/live.css">
+  <script defer src="assets/live.js"></script>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">GS</span><span><strong>GROUND STATION</strong><small>SDR · TELEMETRY · ARCHIVE</small></span></a>
+    <nav><a href="./">Dashboard</a><a href="live.html" aria-current="page">Live operations</a><a href="archive.html">Archive</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div><div class="eyebrow">LAS PALMAS · STATION JOURNAL</div><h1>Live <span>operations</span></h1>
+      <p id="sync" role="status">Connecting to the station journal…</p></div>
+      <div class="tools"><button id="zone">UTC</button><button id="refresh">↻ Refresh</button></div>
+    </section>
+    <div id="warning" role="alert" hidden></div>
+    <div id="content" hidden>
+      <section id="now" aria-label="Station activity"></section>
+      <section class="panel horizon">
+        <div class="panel-head"><div><div class="eyebrow">RECEIVER OUTLOOK</div><h2>Next two hours</h2></div><div id="legend"></div></div>
+        <div id="plot"></div>
+        <p class="note">One receiver. A reserved window can cover several nearby frequencies. Candidates compete for listening time and may change as the schedule updates.</p>
+      </section>
+      <section class="panel journal">
+        <div class="panel-head"><div><div class="eyebrow">OPERATIONS LOG</div><h2 id="heading">Activity</h2></div>
+          <div class="tools"><input type="search" id="search" aria-label="Search journal" placeholder="Satellite, NORAD, MHz, job…"><select id="filter" aria-label="Filter results"></select></div>
+        </div>
+        <div id="views" role="group" aria-label="Journal view"></div>
+        <div id="info"></div>
+        <div id="rows"></div>
+        <button id="more" hidden>Show more ↓</button>
+      </section>
+    </div>
+    <noscript>Enable JavaScript to load the live station journal.</noscript>
+  </main>
+  <footer><span>GROUND STATION / OPEN TELEMETRY PROJECT</span><a href="archive.html">Message archive →</a></footer>
+</div>
+</body></html>

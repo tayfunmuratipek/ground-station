@@ -1,0 +1,185 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const feed = 'https://raw.githubusercontent.com/tayfunmuratipek/ground-station/live-journal/journal.json';
+const esc = v => String(v ?? '—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mhz = hz => hz ? (hz / 1e6).toFixed(6) + ' MHz' : '—';
+const duration = s => s >= 3600 ? Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m' : s >= 60 ? Math.floor(s/60)+'m '+s%60+'s' : Math.max(0,s)+'s';
+const badge = (text,color='') => '<span class="badge '+color+'">'+esc(text)+'</span>';
+const color = s => ['completed','decoded','confirmed','online'].includes(s)?'ok':
+  ['failed','offline','retrying'].includes(s)?'bad':['processing','capturing','reserved'].includes(s)?'blue':
+  ['partial','degraded','retry','cancelled','expired'].includes(s)?'gold':'';
+const states = {partial:'No frame',completed:'Recorded',capturing:'Capturing',waiting:'Reserved',confirmed:'Published'};
+const label = s => states[s] || s;
+const tags = obj => Object.entries(obj).map(([k,v])=>v+' '+esc(k)).join(' · ');
+const unique = a => [...new Set(a)];
+const names = s => unique(s.targets.map(t=>t.name)).join(', ') || 'Receiver window';
+const queueJob = j => j.status==='pending'||j.status==='processing'||!!j.retry;
+const views = {history:'Last 24h', soon:'Next 2h', day:'Next 24h', queue:'Queue', jobs:'Decode jobs', results:'Results', errors:'Errors'};
+let data, lists, view='history', limit=20, local=false, loading=false, offline=false;
+let formatter, dayFormat;
+function setTime(){
+  const timeZone=local?undefined:'UTC';
+  formatter=new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  dayFormat=new Intl.DateTimeFormat('en-GB',{timeZone,day:'2-digit',month:'short'});
+  $('zone').textContent=local?'Local time':'UTC';
+  $('zone').title=local?'Switch to UTC':'Switch to local time';
+}
+const clock = t => t ? formatter.format(t*1000) : '—';
+const stamp = t => t ? dayFormat.format(t*1000)+' · '+clock(t) : '—';
+function sync(){
+  if(!data) return;
+  const age=Math.floor(Date.now()/1000)-data.generated;
+  const stale=age>180||age < -90||offline;
+  $('warning').hidden=!stale;
+  $('warning').textContent=stale?'Showing the last snapshot. Activity may have changed since '+stamp(data.generated)+'.':'';
+  $('sync').textContent='Snapshot '+stamp(data.generated)+' '+(local?formatter.resolvedOptions().timeZone:'UTC')+' · '+duration(age)+' ago · Checks every minute';
+}
+function cards(active,reserved,queue){
+  const job=queue.find(j=>j.status==='processing');
+  const next=reserved[0];
+  const published=data.results.filter(r=>r.publication==='confirmed').length;
+  function card(title,flag,heading,detail,meta){
+    return '<article class="panel"><div class="eyebrow">'+title+flag+'</div><h2>'+esc(heading)+'</h2><p>'+esc(detail)+'</p><div class="meta">'+esc(meta)+'</div></article>';
+  }
+  $('now').innerHTML=card('RECEIVER',badge(data.receiver,color(data.receiver)),
+    active?names(active):data.receiver==='online'?'Between recordings':'Receiver unavailable',
+    active?mhz(active.hz)+' · Ends '+clock(active.end):next?'Reserved · '+names(next):'No reserved window',
+    active?'Session #'+active.id+' · '+(active.recording.length?'Recording #'+active.recording.join(', #'):'Waiting for samples'):
+    next?stamp(next.start)+' – '+clock(next.end):'Monitoring the schedule')+
+    card('DECODER',badge(job?'Processing':'Idle',job?'blue':''),
+      job?job.name:queue.length?'Waiting for a job':'Queue clear',
+      job?'Job #'+job.id+' · '+job.decoder+' · '+duration(data.generated-job.started)+' elapsed':'No job in progress',
+      queue.filter(j=>j.status==='pending').length+' pending · '+queue.filter(j=>j.retry).length+' retries · '+data.sessions.reduce((n,s)=>n+s.dispatch,0)+' awaiting dispatch')+
+    card('PUBLICATION · 24H',badge(published+' confirmed',published?'ok':''),
+      data.results.length+' decoder outputs',
+      data.results.filter(r=>['queued','retrying'].includes(r.publication)).length+' awaiting Pages · '+data.results.filter(r=>!['queued','retrying','confirmed'].includes(r.publication)).length+' unapproved',
+      published?'Last confirmed '+stamp(Math.max(...data.results.map(r=>r.confirmed||0))):'No publication confirmed in this window');
+}
+function timeline(){
+  const rows=lists.soon;
+  $('legend').innerHTML=badge('Reserved / active','ok')+badge('Candidate','blue');
+  const start=data.generated;
+  $('plot').innerHTML=[['VHF',true],['UHF',false]].map(([band,vhf])=>{
+    const ends=[];
+    const bars=rows.map((r,i)=>{
+      if((r.hz<2e8)!==vhf) return '';
+      const x=Math.max(0,(r.start-start)/72), w=Math.min(100-x,Math.max(1,(r.end-start)/72-x));
+      let lane=ends.findIndex(e=>e<=x);
+      if(lane<0)lane=ends.length;
+      ends[lane]=x+w+.3;
+      const title=esc(r.name+' · '+mhz(r.hz)+' · '+clock(r.start)+' – '+clock(r.end));
+      return '<button class="pass '+(r.status!=='candidate'?'fixed':'')+'" data-index="'+i+'" title="'+title+'" aria-label="'+title+'" style="top:'+(lane*26+6)+'px;left:'+x+'%;width:'+w+'%">'+esc(r.name)+'</button>';
+    }).join('');
+    return '<div class="track"><div class="lane" style="height:'+(Math.max(1,ends.length)*26+12)+'px"><strong>'+band+'</strong>'+bars+'</div></div>';
+  }).join('')+'<div class="axis">'+[0,1,2,3,4].map(i=>'<span>'+clock(start+i*1800).slice(0,5)+'</span>').join('')+'</div>';
+}
+const jobLine=j=>'Job #'+j.id+' · IQ #'+j.segment+' · '+j.name+' · '+mhz(j.hz)+' · '+[j.decoder,j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' / ')+' · '+label(j.status)+(j.error?' · '+j.error:'');
+const outputLine=r=>'#'+r.id+' · '+label(r.publication)+' · '+(r.summary||'No approved public summary');
+function build(){
+  const active=data.sessions.find(s=>s.status==='capturing');
+  const reserved=data.sessions.filter(s=>s.status==='waiting'&&s.end>data.generated).sort((a,b)=>a.start-b.start);
+  const queue=data.jobs.filter(queueJob).sort((a,b)=>Number(b.status==='processing')-Number(a.status==='processing')||a.queued-b.queued);
+  cards(active,reserved,queue);
+  const sessions=data.sessions.map(s=>{
+    const jobs=data.jobs.filter(j=>j.session===s.id);
+    const results=data.results.filter(r=>r.session===s.id);
+    const completed=s.segments.completed||0;
+    const issues=Object.entries(s.issues).map(([k,v])=>v+' × '+k);
+    const lines=[
+      'Planned '+stamp(s.start)+' – '+stamp(s.end)+' · Actual '+stamp(s.actual)+' – '+stamp(s.finished),
+      'IQ segments · '+(tags(s.segments)||'None')+' · '+(s.rate?s.rate.toLocaleString('en-US')+' S/s · ':'')+(s.retained/1048576).toFixed(1)+' MiB retained · '+s.dispatch+' waiting for dispatch',
+      ...s.targets.map(t=>t.name+' · NORAD '+t.norad+' · '+mhz(t.hz)+' · '+clock(t.rise)+' – '+clock(t.set)),
+      ...issues,...jobs.map(jobLine),...results.map(outputLine)];
+    if(s.error)lines.unshift(s.error);
+    return {...s,key:'s'+s.id,name:names(s),sub:'Session #'+s.id+' · '+s.attempts+' attempts',
+      detail:s.error||((s.status==='waiting'?s.segments.planned||0:completed)+' IQ · '+jobs.length+' jobs'),
+      extra:results.length?results.length+' outputs':issues[0]|| (jobs.some(j=>j.status==='partial')?'No valid frame':''),
+      start:s.actual||s.start,end:s.finished||s.end,lines};
+  });
+  const upcoming=sessions.filter(s=>['capturing','waiting'].includes(s.status)&&s.end>data.generated);
+  data.candidates.forEach((t,i)=>upcoming.push({...t,key:'c'+i,start:t.rise,end:t.set,
+    status:'candidate',sub:'NORAD '+t.norad,detail:t.peak==null?'Predicted pass':'Peak '+t.peak.toFixed(1)+'°',
+    extra:duration(t.set-t.rise),lines:['Predicted pass · '+stamp(t.rise)+' – '+stamp(t.set),
+    'A compatible decoder is installed. Actual selection depends on timing, receiver availability and RF bandwidth.']}));
+  upcoming.sort((a,b)=>a.start-b.start);
+  const jobRow=j=>({...j,key:'j'+j.id,status:j.retry?'retry':j.status,sub:'Job #'+j.id+' · IQ #'+j.segment,
+    start:j.started||j.queued,end:j.done,detail:j.error||j.decoder,extra:[j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' · '),
+    lines:[jobLine(j),'NORAD '+j.norad+' · Session #'+j.session+' · Attempts '+j.attempts,
+    'Queued '+stamp(j.queued)+' · Started '+stamp(j.started)+' · Finished '+stamp(j.done)+(j.retry?' · Retry '+stamp(j.retry):''),
+    ...data.results.filter(r=>r.segment===j.segment&&r.norad===j.norad).map(outputLine)]});
+  const jobs=data.jobs.map(jobRow).sort((a,b)=>b.start-a.start);
+  const history=sessions.filter(s=>s.status!=='waiting').sort((a,b)=>b.start-a.start);
+  lists={history,soon:upcoming.filter(r=>r.start<data.generated+7200),day:upcoming,queue:queue.map(jobRow),jobs,
+    results:data.results.map(r=>({...r,key:'r'+r.id,start:r.decoded,end:null,status:r.publication,
+      sub:'Message #'+r.id+' · NORAD '+r.norad,detail:r.summary||'No approved summary',extra:'IQ #'+r.segment,
+      lines:[outputLine(r),'Received '+stamp(r.time)+' · Decoded '+stamp(r.decoded)+' · Pages confirmed '+stamp(r.confirmed),
+      'Session #'+r.session+' · IQ #'+r.segment]})),
+    errors:[...history.filter(s=>s.error||Object.keys(s.issues).length||['failed','expired','cancelled'].includes(s.status)),
+      ...jobs.filter(j=>['failed','retry','unsupported'].includes(j.status))].sort((a,b)=>b.start-a.start)};
+  timeline();
+  tabs();
+}
+function tabs(){
+  $('views').innerHTML=Object.entries(views).map(([key,title])=>'<button data-view="'+key+'" aria-pressed="'+(view===key)+'">'+title+' <b>'+lists[key].length+'</b></button>').join('');
+  const prior=$('filter').value;
+  $('filter').replaceChildren(new Option('All statuses',''),...unique(lists[view].map(r=>r.status)).sort().map(v=>new Option(label(v),v)));
+  if([...$('filter').options].some(o=>o.value===prior))$('filter').value=prior;
+  render();
+}
+function render(){
+  const q=$('search').value.toLowerCase().trim(), filter=$('filter').value;
+  const all=lists[view].filter(r=>(!filter||r.status===filter)&&(!q||[r.name,r.sub,mhz(r.hz),r.detail,r.extra,...r.lines].join(' ').toLowerCase().includes(q)));
+  const open=new Set([...$('rows').querySelectorAll('details[open]')].map(e=>e.id));
+  const history=lists.history;
+  const tip={history:history.filter(s=>s.segments.completed).length+' sessions with IQ · '+history.filter(s=>s.status==='failed').length+' failed sessions',
+    queue:'Processing first, then queued time. Retry times appear in details.',
+    jobs:'Started or queued time · No frame means the decoder returned no message.',
+    errors:'Session and job errors · Expand for causes',
+    results:'Decoded time · Only approved output is shown.'}[view]||'Predicted passes and reserved windows · Select a bar to inspect';
+  $('heading').textContent=({history:'Recording history',jobs:'Decoder activity',errors:'Errors & skipped segments',results:'Decoded output',queue:'Decoder queue'})[view]||'Listening schedule';
+  $('info').innerHTML='<span>'+esc(tip)+'</span><span>'+all.length+' entries · '+(local?'Local':'UTC')+'</span>';
+  $('rows').innerHTML=all.slice(0,limit).map(r=>'<details id="'+r.key+'" '+(open.has(r.key)?'open':'')+'><summary>'+
+     '<span>'+clock(r.start)+'<small>'+dayFormat.format(r.start*1000)+(r.end?' → '+clock(r.end):'')+'</small></span>'+
+     '<strong>'+esc(r.name)+'<small>'+esc(r.sub)+'</small></strong><span>'+mhz(r.hz)+'</span>'+
+     '<span>'+esc(r.detail)+'<small>'+esc(r.extra||'')+'</small></span>'+badge(label(r.status),color(r.status))+
+     '</summary><div class="expansion">'+r.lines.map(l=>'<p>'+esc(l)+'</p>').join('')+
+     (r.publication==='confirmed'?'<a href="message.html?id=msg-'+Number(r.id)+'">View archived message →</a>':'')+
+     '</div></details>').join('')||'<div class="empty">'+(q||filter?'No matching entries.':view==='queue'?'No pending or running decoder jobs.':'No entries in this window.')+'</div>';
+  $('more').hidden=all.length<=limit;
+}
+function change(v){
+  view=v;limit=20;$('filter').value='';$('search').value='';tabs();
+}
+$('plot').onclick=e=>{
+  const bar=e.target.closest('button');
+  if(!bar)return;
+  const i=Number(bar.dataset.index);
+  change('soon');limit=Math.max(20,i+1);render();
+  const row=$(lists.soon[i].key);
+  row.open=true;row.scrollIntoView({block:'center'});
+};
+$('views').onclick=e=>{const b=e.target.closest('button');if(b)change(b.dataset.view);};
+$('search').oninput=$('filter').onchange=()=>{limit=20;render();};
+$('more').onclick=()=>{limit+=30;render();};
+$('zone').onclick=()=>{local=!local;setTime();if(data){build();sync();}};
+async function refresh(){
+  if(loading)return;
+  loading=true;$('refresh').disabled=true;
+  try{
+    const res=await fetch(feed+'?minute='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(18000)});
+    if(!res.ok)throw Error('Feed unavailable');
+    const next=await res.json();
+    if(next.version!==1||!Number.isFinite(next.generated)||!['sessions','jobs','results','candidates'].every(k=>Array.isArray(next[k])))throw Error('Invalid snapshot');
+    if(!data||next.generated>=data.generated){data=next;build();}
+    $('content').hidden=false;offline=false;
+  }catch(err){
+    offline=true;
+    if(!data)$('sync').textContent='Journal unavailable. Retrying in one minute.';
+  }finally{
+    loading=false;$('refresh').disabled=false;sync();
+  }
+}
+setTime();$('refresh').onclick=refresh;refresh();
+setInterval(()=>{if(!document.hidden)refresh();},60000);
+setInterval(sync,10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
