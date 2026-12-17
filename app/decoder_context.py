@@ -1,3 +1,4 @@
+from app.signal_profiles import resolve_baud
 from app.mode_normalizer import normalize_modes
 from app.orbcomm_decoder import orbcomm_frequency
 from app.signal_identity import build_signal_key
@@ -135,6 +136,7 @@ def build_decoder_contexts(segment):
             "transmitter_name": transmitter.get("transmitter_name"),
         }
 
+        context["symbol_rate"] = resolve_baud(context)
         contexts.append(context)
 
     return _distinct_signals(contexts)

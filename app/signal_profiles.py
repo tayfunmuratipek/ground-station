@@ -19,11 +19,20 @@ def is_unisat_6_ax25_downlink(context):
     )
 
 
+def resolve_baud(context):
+    rate = context.get("symbol_rate")
+    if (rate is None and context.get("norad_id") == 52900
+            and context.get("frequency_hz") == 436_500_000
+            and context.get("protocol") == "AX100" and context.get("modulation") == "FSK"):
+        return 2400
+    return rate
+
+
 def channel_profile(context):
     """Return the input passband and minimum output sample rate for known signals."""
     protocol = context.get("protocol")
     modulation = context.get("modulation")
-    symbol_rate = context.get("symbol_rate")
+    symbol_rate = resolve_baud(context)
     if (
         context.get("norad_id") == NUSAT_1_NORAD_ID
         and context.get("frequency_hz") == NUSAT_1_DOWNLINK_HZ
