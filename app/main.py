@@ -247,7 +247,8 @@ def start_ground_station():
         batch_size=20,
         ready=(lambda: bool(tracker.satellites)) if source_factory else None,
         live_priority=source_factory is not None,
-        cleanup=partial(reclaim, iq_storage.base_dir) if source_factory else None,
+        cleanup=partial(reclaim, iq_storage.base_dir, review=True,
+                        min_free_bytes=iq_storage.min_free_bytes) if source_factory else None,
         recover_dispatches=capture_pipeline.recover_pending_decode_dispatches,
     )
 
