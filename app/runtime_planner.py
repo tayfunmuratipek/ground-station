@@ -26,6 +26,7 @@ class RuntimePlanner:
         decoder_registry=None,
         live_backlog=None,
         uhf_until=None,
+        visibility=None,
     ):
         self.bandwidth_hz = int(bandwidth_hz)
         self.lookahead_seconds = int(lookahead_seconds)
@@ -35,6 +36,7 @@ class RuntimePlanner:
         self.decoder_registry = decoder_registry
         self.live_backlog = live_backlog
         self.uhf_until = uhf_until
+        self.visibility = visibility
 
         # Override when the spacecraft operator changes its active downlink.
         self.lrpt = set(os.environ.get("GS_LRPT_CHANNELS", "59051:137100000").split(","))
@@ -116,6 +118,11 @@ class RuntimePlanner:
         ]
 
         available_candidate_count = len(tasks)
+
+        if self.visibility is not None and self.live_backlog is not None:
+            from app.visibility import visible_tasks
+            tasks = list(visible_tasks(tasks, self.frequency_tracker.satellite_tracker,
+                                       now, self.selector._parse_time, self.visibility))
 
         if self.estimate_doppler_bounds and self.frequency_tracker is not None:
             tasks = self.frequency_tracker.estimate_task_rf_bounds(tasks, at_time=now)
@@ -291,8 +298,10 @@ class RuntimePlanner:
                             }
                             for transmitter in task.get("transmitters", [])
                         ],
-                        "rise_at": task["rise_at"],
-                        "set_at": task["set_at"],
+                        "rise_at": task.get("original_rise", task["rise_at"]),
+                        "visible_start": task["rise_at"],
+                        "visible_end": task["set_at"],
+                        "set_at": task.get("original_set", task["set_at"]),
                         "modes": task["modes"],
                     }
                     for task in selected_tasks

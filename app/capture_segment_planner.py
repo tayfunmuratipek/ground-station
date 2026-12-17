@@ -69,11 +69,11 @@ class CaptureSegmentPlanner:
                 raise TypeError("Each task must be a dictionary")
 
             rise_at = self._parse_time(
-                task.get("rise_at"),
+                task.get("visible_start") or task.get("rise_at"),
                 "task rise_at",
             )
             set_at = self._parse_time(
-                task.get("set_at"),
+                task.get("visible_end") or task.get("set_at"),
                 "task set_at",
             )
 
