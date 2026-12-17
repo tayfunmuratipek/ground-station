@@ -437,10 +437,8 @@ async function renderPass(params) {
   $('message-subtitle').textContent = group.name+' · '+items.length+
     (items.length===1?' message':' messages')+' · '+date(items.at(-1).received_at);
   const back = document.querySelector('.page-heading .back-link');
-  if (!document.referrer || new URL(document.referrer).pathname !== new URL('archive.html',location.href).pathname) {
-    back.href = './#message-list';
-    back.textContent = '← Latest messages';
-  }
+  back.insertAdjacentHTML('afterend',
+    ' <a class="back-link" href="./#message-list">← Latest messages</a>');
   $('detail-content').innerHTML = items.map((item,i)=>{
     const query = new URLSearchParams({id:item.id,page:item.archive_page});
     return `<details class="pass-reading" name="readings" ${i===0?'open':''}>
