@@ -209,6 +209,7 @@ class DecoderPipeline:
             data_formats=data_formats,
             symbol_rate=symbol_rate,
             norad_id=normalized_context["norad_id"],
+            frequency_hz=normalized_context["frequency_hz"],
             available_only=True,
         )
 
@@ -475,6 +476,7 @@ class DecoderPipeline:
             data_formats=data_formats,
             symbol_rate=symbol_rate,
             norad_id=normalized_context["norad_id"],
+            frequency_hz=normalized_context["frequency_hz"],
             available_only=True,
         )
 

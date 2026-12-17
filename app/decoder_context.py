@@ -1,10 +1,39 @@
 from app.mode_normalizer import normalize_modes
 from app.orbcomm_decoder import orbcomm_frequency
+from app.signal_identity import build_signal_key
+
+
+def _distinct_signals(contexts):
+    """Deduplicate within this segment only, before dispatch or IQ validation."""
+    if len(contexts) < 2:
+        return contexts
+
+    seen = set()
+    known_rates = set()
+    candidates = []
+    for context in contexts:
+        try:
+            key = build_signal_key(context)
+        except (ValueError, TypeError, OverflowError):
+            # Leave invalid metadata to existing validation. It cannot
+            # suppress a usable catalog entry.
+            candidates.append((None, context))
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        if context["symbol_rate"] is not None:
+            # A missing baud rate is not another transmission. Preserve every
+            # explicit rate, including multiple modes on one carrier.
+            known_rates.add(build_signal_key(dict(context, symbol_rate=None)))
+        candidates.append((key, context))
+
+    return [context for key, context in candidates if key not in known_rates]
 
 
 def build_decoder_contexts(segment):
     """
-    Build one decoder context per transmitter with unambiguous
+    Build one decoder context per distinct signal with unambiguous
     satellite, frequency, modulation and protocol metadata.
     """
     if not isinstance(segment, dict):
@@ -97,4 +126,4 @@ def build_decoder_contexts(segment):
 
         contexts.append(context)
 
-    return contexts
+    return _distinct_signals(contexts)

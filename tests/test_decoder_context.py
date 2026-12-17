@@ -21,6 +21,42 @@ class TestDecoderContext(unittest.TestCase):
         transmitter.update(overrides)
         return transmitter
 
+    def test_netsat_catalog_overlap_dispatches_once_per_segment(self):
+        from unittest.mock import Mock, patch
+        from app.capture_pipeline import CapturePipeline
+        common = dict(norad_id=46507, satellite_name="NETSAT-2",
+                      low_hz=435600000, high_hz=435600000)
+        full = self.make_transmitter(**common, source="gr_satellites",
+            mode="FSK / 9600 baud / AX.25 G3RUH", modulation="FSK",
+            framing="AX.25 G3RUH", baudrate=9600, transmitter_name="9k6 FSK downlink")
+        partial = self.make_transmitter(**common, source="satnogs",
+            mode="FSK AX.25 G3RUH", modulation=None, framing=None,
+            baudrate=None, transmitter_name=None)
+        decoder = Mock()
+        decoder.process_recording.return_value = {"status": "pending"}
+        pipeline = CapturePipeline(iq_storage=Mock(), decoder_pipeline=decoder)
+        with patch("app.capture_pipeline.database.record_decode_dispatch_result"):
+            for sid, rows in enumerate(([partial, full], [full, partial]), 1):
+                pipeline._decode_recording({"iq_file_path": f"{sid}.iq"},
+                    {"transmitters": rows}, "session", sid, enqueue_only=True)
+        self.assertEqual([call.kwargs["symbol_rate"] for call in
+                          decoder.process_recording.call_args_list], [9600, 9600])
+
+    def test_distinct_rates_carriers_and_satellites_survive(self):
+        tx = self.make_transmitter()
+        rows = [tx, dict(tx, baudrate="9600"), dict(tx, baudrate=4800),
+                dict(tx, norad_id=12346, baudrate=None),
+                dict(tx, low_hz=145900000, high_hz=145900000, baudrate=None),
+                dict(tx, modulation="FSK", mode="FSK", baudrate=None)]
+        result = build_decoder_contexts({"transmitters": rows})
+        self.assertEqual([c["symbol_rate"] for c in result], [9600, 4800, None, None, None])
+
+    def test_unknown_rate_is_retained_once_without_a_valid_rate(self):
+        tx = self.make_transmitter(baudrate=None)
+        rows = [tx, dict(tx, transmitter_name="another label"), dict(tx, baudrate=-1)]
+        result = build_decoder_contexts({"transmitters": rows})
+        self.assertEqual([c["symbol_rate"] for c in result], [None, -1])
+
     def test_builds_context_from_valid_transmitter(self):
         segment = {
             "transmitters": [

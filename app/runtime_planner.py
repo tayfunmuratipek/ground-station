@@ -62,6 +62,7 @@ class RuntimePlanner:
                 data_formats=context["data_formats"],
                 symbol_rate=context["symbol_rate"],
                 norad_id=context["norad_id"],
+                frequency_hz=context["frequency_hz"],
                 available_only=True,
             ):
                 return True

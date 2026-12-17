@@ -18,6 +18,7 @@ class DecoderDefinition:
     decoder: Callable | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     fallback: bool = False
+    carriers: dict = field(default_factory=dict)
     supported_norad_ids: set[int] | None = None
 
 class DecoderRegistry:
@@ -78,6 +79,7 @@ class DecoderRegistry:
             available=bool(definition.available),
             decoder=definition.decoder,
             metadata=dict(definition.metadata),
+            carriers=dict(definition.carriers),
             fallback=bool(definition.fallback),
             supported_norad_ids=(
                 None
@@ -173,6 +175,7 @@ class DecoderRegistry:
         available_only=True,
         include_fallback=True,
         norad_id=None,
+        frequency_hz=None,
     ):
         normalized_norad_id = None
 
@@ -207,13 +210,15 @@ class DecoderRegistry:
             if available_only and not definition.available:
                 continue
 
-            if definition.fallback:
-                if definition.supported_norad_ids is not None:
-                    if normalized_norad_id is None:
-                        continue
-                    if normalized_norad_id not in definition.supported_norad_ids:
-                        continue
+            if (definition.supported_norad_ids is not None
+                    and normalized_norad_id not in definition.supported_norad_ids):
+                continue
+            carriers = definition.carriers
+            if carriers and frequency_hz is not None:
+                if frequency_hz not in carriers.get(normalized_norad_id, ()):
+                    continue
 
+            if definition.fallback:
                 if not include_fallback:
                     continue
 

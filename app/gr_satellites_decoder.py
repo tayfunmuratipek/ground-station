@@ -518,6 +518,26 @@ def load_supported_norad_ids(
 
     return supported_norad_ids
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=2)
+def installed_carriers(directory):
+    """Match against installed demodulators, not a potentially newer catalog."""
+    import yaml
+    channels = {}
+    for path in Path(directory).glob("*.y*ml"):
+        try:
+            profile = yaml.safe_load(path.read_text())
+            channels[int(profile["norad"])] = {
+                float(tx["frequency"]) for tx in profile["transmitters"].values()
+                if tx.get("frequency")
+            }
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, yaml.YAMLError):
+            continue
+    return channels
+
+
 def register_gr_satellites_decoder(
     registry,
     executable="/usr/bin/gr_satellites",
@@ -580,6 +600,7 @@ def register_gr_satellites_decoder(
             "profile_count": len(supported_norad_ids),
             "profile_error": profile_error,
         },
+        carriers=installed_carriers(profile_directory) if available else {},
         fallback=True,
         supported_norad_ids=supported_norad_ids,
     )
