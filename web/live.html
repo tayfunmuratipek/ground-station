@@ -30,6 +30,12 @@
         <div id="plot"></div>
         <p class="note">One receiver. A reserved window can cover several nearby frequencies. Candidates compete for listening time and may change as the schedule updates.</p>
       </section>
+      <section class="panel decoder-report" id="decoder-report" hidden aria-labelledby="decoder-heading">
+        <div class="eyebrow">LAST 24 HOURS</div>
+        <h2 id="decoder-heading">Decoder performance</h2>
+        <p class="note">Success counts jobs with decoded output, including frames that stay local. Queued and retrying jobs are excluded. Dire Wolf runs after an unsuccessful AX.25 attempt.</p>
+        <div id="decoder-list"></div>
+      </section>
       <section class="panel journal">
         <div class="panel-head"><div><div class="eyebrow">OPERATIONS LOG</div><h2 id="heading">Activity</h2></div>
           <div class="tools"><input type="search" id="search" aria-label="Search journal" placeholder="Satellite, NORAD, MHz, job…"><select id="filter" aria-label="Filter results"></select></div>

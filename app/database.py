@@ -307,6 +307,7 @@ def _migrate_decode_jobs_signal_key(connection):
                 capture_session_key TEXT NOT NULL,
                 norad_id INTEGER NOT NULL,
                 decoder_name TEXT NOT NULL,
+                fallback_engine TEXT,
                 decoder_version TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'pending'
                     CHECK (
@@ -841,6 +842,7 @@ def initialize_database():
                 capture_session_key TEXT NOT NULL,
                 norad_id INTEGER NOT NULL,
                 decoder_name TEXT NOT NULL,
+                fallback_engine TEXT,
                 decoder_version TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'pending'
                     CHECK (
@@ -889,6 +891,9 @@ def initialize_database():
                 "TEXT NOT NULL DEFAULT '{}'"
             )
         _migrate_decode_jobs_signal_key(connection)
+        if not any(row["name"] == "fallback_engine" for row in
+                   connection.execute("PRAGMA table_info(decode_jobs)")):
+            connection.execute("ALTER TABLE decode_jobs ADD COLUMN fallback_engine TEXT")
 
         connection.execute("""
             CREATE INDEX IF NOT EXISTS idx_decode_jobs_status_retry
@@ -3251,6 +3256,7 @@ def finish_decode_job(
     retryable=True,
     *,
     expected_attempt=None,
+    fallback_engine=None,
 ):
     allowed_statuses = {
         "decoded",
@@ -3307,6 +3313,7 @@ def finish_decode_job(
             SET
                 status = ?,
                 last_error = ?,
+                fallback_engine = ?,
                 next_retry_at = ?,
                 completed_at = ?,
                 updated_at = ?
@@ -3316,6 +3323,7 @@ def finish_decode_job(
             (
                 status,
                 str(error) if error is not None else None,
+                fallback_engine,
                 next_retry_at,
                 now,
                 now,

@@ -463,7 +463,7 @@ class GrSatellitesDecoder:
                         valid.append(message)
                     if not valid and profile and getattr(self, "enable_direwolf", False):
                         for frame in frame_tools.direwolf(converted_path, normalized_metadata["sample_rate_hz"],
-                                                           channel_context, self.timeout_seconds):
+                                                           context, self.timeout_seconds):
                             info = information(frame)
                             if info is None:
                                 continue

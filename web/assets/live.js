@@ -73,13 +73,14 @@ function timeline(){
     return '<div class="track"><div class="lane" style="height:'+(Math.max(1,ends.length)*26+12)+'px"><strong>'+band+'</strong>'+bars+'</div></div>';
   }).join('')+'<div class="axis">'+[0,1,2,3,4].map(i=>'<span>'+clock(start+i*1800).slice(0,5)+'</span>').join('')+'</div>';
 }
-const jobLine=j=>'Job #'+j.id+' · IQ #'+j.segment+' · '+j.name+' · '+mhz(j.hz)+' · '+[j.decoder,j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' / ')+' · '+label(j.status)+(j.error?' · '+j.error:'');
+const jobLine=j=>'Job #'+j.id+' · IQ #'+j.segment+' · '+j.name+' · '+mhz(j.hz)+' · '+[j.fallback ? j.decoder+" → Dire Wolf" : j.decoder,j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' / ')+' · '+label(j.status)+(j.error?' · '+j.error:'');
 const outputLine=r=>'#'+r.id+' · '+label(r.publication)+' · '+(r.summary||'No approved public summary');
 function build(){
   const active=data.sessions.find(s=>s.status==='capturing');
   const reserved=data.sessions.filter(s=>s.status==='waiting'&&s.end>data.generated).sort((a,b)=>a.start-b.start);
   const queue=data.jobs.filter(queueJob).sort((a,b)=>Number(b.status==='processing')-Number(a.status==='processing')||a.queued-b.queued);
   cards(active,reserved,queue);
+  decoderReport(data.decoders);
   const sessions=data.sessions.map(s=>{
     const jobs=data.jobs.filter(j=>j.session===s.id);
     const results=data.results.filter(r=>r.session===s.id);
@@ -183,3 +184,22 @@ setTime();$('refresh').onclick=refresh;refresh();
 setInterval(()=>{if(!document.hidden)refresh();},60000);
 setInterval(sync,10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+
+function decoderReport(metrics) {
+  $('decoder-report').hidden = !metrics;
+  if (!metrics) return;
+  const titles = {orbcomm:'ORBCOMM','gr-satellites':'gr-satellites',direwolf:'Dire Wolf',
+                  satdump:'SatDump',lora:'LoRa',cw:'CW',sstv:'SSTV'};
+  $('decoder-list').innerHTML = Object.entries(metrics)
+    .sort((a,b)=>b[1].finished-a[1].finished)
+    .map(([name,item])=>{
+      const pct = Number.isFinite(item.percent) ? Math.min(100,Math.max(0,item.percent)) : null;
+      const reasons = Object.entries(item.reasons||{}).sort((a,b)=>b[1]-a[1])
+        .map(([label,n])=>esc(n)+' × '+esc(label)).join(' · ');
+      return '<div class="decoder-row"><strong>'+esc(titles[name]||name)+'</strong>'+
+        '<div class="decoder-rate"><span>'+(pct===null?'—':pct+'%')+'</span>'+
+        '<progress aria-label="Success rate" max="100" value="'+(pct||0)+'"></progress></div>'+
+        '<div class="meta">'+(pct===null?'No finished jobs':esc(item.decoded)+' of '+esc(item.finished)+' decoded')+
+        ' · '+esc(item.open)+' open</div><div class="decoder-causes">'+(reasons||'—')+'</div></div>';
+    }).join('');
+}

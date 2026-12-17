@@ -774,6 +774,8 @@ class DecoderPipeline:
         decode_job_id=None,
         attempt_count=None,
     ):
+        decoder_context = {}
+
         def finish_job(status, error=None, *, retryable=True):
             if decode_job_id is not None:
                 finished = database.finish_decode_job(
@@ -782,6 +784,7 @@ class DecoderPipeline:
                     error=error,
                     retryable=retryable,
                     expected_attempt=attempt_count,
+                    fallback_engine=decoder_context.get("_fallback_engine"),
                 )
                 if not finished:
                     raise DecoderPipelineError(

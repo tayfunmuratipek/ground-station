@@ -47,6 +47,7 @@ def direwolf(path, rate, context, timeout):
         return []
     if not Path("/usr/bin/atest").is_file():
         return []
+    context["_fallback_engine"] = "direwolf"
     target = path.with_suffix(".wav")
     fm_audio(path, rate, target)
     run = subprocess.run(["/usr/bin/atest", "-F", "0", "-h", "-B", str(baud), str(target)],

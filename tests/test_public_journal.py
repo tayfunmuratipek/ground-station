@@ -41,6 +41,24 @@ class JournalTests(unittest.TestCase):
         self.assertNotIn("secret",reason("secret"))
         self.assertIn("Mobitex",reason("No module named 'tnc_nx'"))
 
+    def test_fallback_is_counted_once_and_context_is_preserved(self):
+        now = datetime.now(timezone.utc)
+        data = dict(start_at="2026-12-17T09:00:00+00:00", end_at="2026-12-17T09:05:00+00:00",
+                    center_frequency_hz=137800000, low_hz=137780000, high_hz=137820000,
+                    bandwidth_hz=40000, capture_mode="live")
+        database.create_capture_session(data, "session")
+        sid = database.create_capture_segment("session")
+        jid = database.create_decode_job(sid,"session",123,"gr-satellites",
+                                         decode_context={"context":{"protocol":"AX25"}})
+        database.claim_decode_job(jid)
+        self.assertTrue(database.finish_decode_job(jid, "decoded", fallback_engine="direwolf"))
+        metrics = snapshot(self.db,datetime.now(timezone.utc),"online",Mock())["decoders"]
+        self.assertEqual(metrics["direwolf"]["decoded"],1)
+        self.assertEqual(metrics["gr-satellites"]["partial"],1)
+        with self.queue.connect() as db:
+            ctx = db.execute("SELECT decode_context FROM decode_jobs").fetchone()[0]
+        self.assertEqual(json.loads(ctx),{"context":{"protocol":"AX25"}})
+
     def test_journal_isolated_fast_forward(self):
         cache, origin = self.root/"cache",self.root/"remote"
         for path in (cache,origin):
@@ -66,3 +84,17 @@ class JournalTests(unittest.TestCase):
         once.return_value = "idle or waiting for retry"
         publish_cycle(self.queue,self.root,None,Mock())
         send.assert_called_once()
+
+
+class MetricsTests(unittest.TestCase):
+    def test_denominator_and_fallback(self):
+        from app.public_journal import decoder_metrics
+        base = dict(decoder="gr-satellites", status="decoded", done=99999, retry=None, error=None)
+        metrics = decoder_metrics([base,dict(base, fallback="direwolf"),
+            dict(base, status="failed", retry=100100), dict(base,done=1),
+            dict(base,status="failed",error="Processing error")],100000)
+        gr = metrics["gr-satellites"]
+        self.assertEqual((gr["decoded"],gr["finished"],gr["open"],gr["percent"]),(1,3,1,33.3))
+        self.assertEqual(metrics["direwolf"]["percent"],100)
+        self.assertIsNone(metrics["sstv"]["percent"])
+        self.assertEqual(gr["reasons"],{"No valid frame":1,"Processing error":1})
