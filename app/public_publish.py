@@ -77,8 +77,8 @@ def pass_window(row):
     return [int(datetime.fromisoformat(row[k]).timestamp()) for k in ("planned_start_at", "planned_end_at")]
 
 
-def dashboard_passes(previous, added):
-    """Maintain ten passes independently of the 50-message rolling feed."""
+def dashboard_passes(previous, added, *, limit=10):
+    """Maintain satellite passes independently of the 50-message rolling feed."""
     groups = list(previous)
     seen = {item["id"] for group in groups for item in group["items"]}
     for m in added:
@@ -103,7 +103,7 @@ def dashboard_passes(previous, added):
         return datetime.fromisoformat(item["received_at"]), item["id"]
     for group in groups:
         group["items"].sort(key=order, reverse=True)
-    return sorted(groups, key=lambda g: order(g["items"][0]), reverse=True)[:10]
+    return sorted(groups, key=lambda g: order(g["items"][0]), reverse=True)[:limit]
 
 
 def merge_batch(public, batch_id, messages):
@@ -157,10 +157,16 @@ def merge_batch(public, batch_id, messages):
         if message["id"] in latest:
             raise ValueError(f"Existing feed ID on a different archive day: {message['id']}")
         latest[message["id"]] = message
-    prior = feed.get("latest_passes")
-    if prior is None:
-        prior = dashboard_passes([], feed["messages"])
-    feed["latest_passes"] = dashboard_passes(prior, added)
+    passes_path = public / "passes.json"
+    if passes_path.is_file():
+        prior = read_json(passes_path)["passes"]
+    else:
+        prior = feed.get("latest_passes")
+        if prior is None:
+            prior = dashboard_passes([], feed["messages"], limit=None)
+    passes = dashboard_passes(prior, added, limit=None)
+    write_json(passes_path, {"schema_version": 1, "passes": passes})
+    feed["latest_passes"] = passes[:10]
     feed["messages"] = sorted(
         latest.values(),
         key=lambda item: (datetime.fromisoformat(item["received_at"]), item["id"]),

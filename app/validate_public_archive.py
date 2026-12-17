@@ -85,6 +85,21 @@ def verify_public_archive(public):
         if page is None or message.get("archive_page") != page:
             raise ValueError(f"Invalid latest feed archive link for {message['id']}")
     verify_media(latest["messages"], "latest.json")
+    passes_path = public / "passes.json"
+    if passes_path.is_file():
+        groups = read_json(passes_path)["passes"]
+        if groups[:10] != latest.get("latest_passes"):
+            raise ValueError("Dashboard and archive passes differ")
+        grouped = {}
+        for group in groups:
+            if not group["items"]:
+                raise ValueError("Empty archive pass")
+            for item in group["items"]:
+                if item["id"] in grouped:
+                    raise ValueError("Repeated message in pass archive")
+                grouped[item["id"]] = item["archive_page"]
+        if grouped != indexed_messages:
+            raise ValueError("Pass archive does not cover indexed messages")
     preview_index = public / "media/previews.json"
     if preview_index.exists():
         if preview_index.resolve() != preview_index:

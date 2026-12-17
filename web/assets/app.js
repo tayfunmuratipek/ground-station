@@ -29,19 +29,31 @@ function mediaLabel(message) {
     .map(item => item?.kind).filter(kind => Object.hasOwn(labels, kind)));
   return [...kinds].map(kind => labels[kind]).join(' · ');
 }
-function renderLatest(data) {
-  const groups = data.latest_passes || [];
-  const events = groups.map(group => {
+function passEvents(groups, receptions) {
+  return groups.map(group => {
     const newest = group.items[0], oldest = group.items.at(-1);
     const query = new URLSearchParams({pass:group.identity, start:group.start, end:group.end,
       id:oldest.id, page:oldest.archive_page});
     const range = oldest.received_at.slice(0,10)+' · '+oldest.received_at.slice(11,19)+
       (newest===oldest?'':' – '+(newest.received_at.slice(0,10)===oldest.received_at.slice(0,10)?
         '':newest.received_at.slice(0,10)+' ')+newest.received_at.slice(11,19))+' UTC';
-    const reception = data.receptions?.find(r=>r.id===newest.id);
+    const reception = receptions?.find(r=>r.id===newest.id);
     return {...newest, name:group.name, range, url:'message.html?'+query,
       mode:reception?.modulation || newest.protocol, snr:reception?.snr_db};
   });
+}
+function passCards(events) {
+  return events.map(e=>`
+    <a class="message-card message-card-link pass-card" href="${esc(e.url)}">
+      <strong>${esc(e.name)}</strong><span class="pass-date">${esc(e.range)}</span>
+      <span class="message-title">${esc(e.protocol||e.decoder_name)} · ${esc(frequency(e.frequency_hz))}</span>
+      <span class="payload">${esc(e.decoded_message||mediaLabel(e)||'')}</span>
+      <span class="card-open">View message details <span>→</span></span>
+    </a>`).join('');
+}
+function renderLatest(data) {
+  const groups = data.latest_passes || [];
+  const events = passEvents(groups, data.receptions);
   $('message-count').textContent = groups.length;
   $('satellite-count').textContent = new Set(groups.map(g=>g.identity)).size;
   const last = events[0]?.received_at;
@@ -53,13 +65,7 @@ function renderLatest(data) {
     <td>${esc(e.name)}</td><td>${esc(frequency(e.frequency_hz))}</td>
     <td>${esc(e.mode)}</td><td><span class="tag good">Decoded</span></td></tr>`).join('') ||
     '<tr><td colspan="5" class="empty">No receptions recorded yet.</td></tr>';
-  $('message-list').innerHTML = events.map(e=>`
-    <a class="message-card message-card-link pass-card" href="${esc(e.url)}">
-      <strong>${esc(e.name)}</strong><span class="pass-date">${esc(e.range)}</span>
-      <span class="message-title">${esc(e.protocol||e.decoder_name)} · ${esc(frequency(e.frequency_hz))}</span>
-      <span class="payload">${esc(e.decoded_message||mediaLabel(e)||'')}</span>
-      <span class="card-open">View message details <span>→</span></span>
-    </a>`).join('') || '<div class="empty">No decoded messages yet.</div>';
+  $('message-list').innerHTML = passCards(events) || '<div class="empty">No decoded messages yet.</div>';
   $('signal-list').innerHTML = events.slice(0,7).map(e=>`<div class="signal-row">
     <span>${esc(e.name)} · ${esc(frequency(e.frequency_hz))}</span>
     <span>${esc(e.snr==null?'SNR —':'SNR '+e.snr+' dB')} / ${esc(fmtDate(e.received_at,{dateStyle:'short',timeStyle:'short'}))}</span>

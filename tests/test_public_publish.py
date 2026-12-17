@@ -165,3 +165,15 @@ class DashboardPassTests(unittest.TestCase):
                    for i,(ts,hz) in enumerate([("2026-12-16T23:59:59Z",145e6),
                                               ("2026-12-17T00:00:01Z",435e6)])]
         self.assertEqual(len(dashboard_passes([],entries)),1)
+
+    def test_archive_preserves_older_passes_and_late_messages(self):
+        from app.public_publish import dashboard_passes
+        entries = [dict(id=str(i), received_at=f"2026-12-17T10:{i:02d}:00Z",
+                        satellite={"norad_id":123}, pass_window=[i*20,i*20+10])
+                   for i in range(12)]
+        archive = dashboard_passes([], entries, limit=None)
+        self.assertEqual(len(archive),12)
+        self.assertEqual(archive[:10],dashboard_passes([],entries))
+        updated = dashboard_passes(archive,[dict(entries[0],id="extra")],limit=None)
+        self.assertEqual(len(updated),12)
+        self.assertEqual(len(updated[-1]["items"]),2)
