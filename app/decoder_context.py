@@ -109,6 +109,11 @@ def build_decoder_contexts(segment):
         modulations = classification["modulations"]
         protocols = classification["protocols"]
 
+        if not protocols and modulations in (["CW"], ["LORA"]):
+            protocols = modulations
+        elif (not protocols and classification["data_formats"] == ["SSTV"]
+              and set(modulations) <= {"NFM", "FM"}):
+            modulations, protocols = ["FM"], ["SSTV"]
         if len(modulations) != 1 or len(protocols) != 1:
             continue
 

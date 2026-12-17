@@ -50,7 +50,22 @@ class Meteor(ChannelDecoder):
         return []
 
 
+class RadioMode(ChannelDecoder):
+    def process(self, iq, rate, start, context):
+        from app.radio_modes import decode
+        return decode(context["protocol"], iq, rate, start, context["frequency_hz"])
+
+
 def register_special(registry, doppler_at=None):
+    from app.radio_modes import available
+    for protocol, modulation in (("LORA", "LORA"), ("CW", "CW"), ("SSTV", "FM")):
+        ready = available(protocol)
+        registry.register(DecoderDefinition(
+            protocol.lower(), protocols={protocol}, modulations={modulation},
+            data_formats={protocol}, available=ready,
+            decoder=RadioMode(doppler_at=doppler_at) if ready else None,
+            metadata={"version": "1"}))
+
     ready = Path("/usr/bin/satdump").is_file()
     registry.register(DecoderDefinition(
         "satdump", protocols={"LRPT"}, modulations={"OQPSK"}, data_formats={"LRPT"},
