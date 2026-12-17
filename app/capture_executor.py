@@ -510,6 +510,7 @@ class CaptureExecutor:
             return result
 
         # Resume or retry with the layout that was persisted at creation.
+        session["continuous_lrpt"] = database_session["metadata"].get("continuous_lrpt", False)
         session["balance_live_segments"] = database_session["metadata"].get(
             "balance_live_segments", False,
         )

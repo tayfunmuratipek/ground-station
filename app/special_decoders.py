@@ -1,6 +1,7 @@
 """Offline products from one frequency-corrected recording at a time."""
 from pathlib import Path
 import shutil
+import logging
 import subprocess
 import tempfile
 
@@ -21,9 +22,10 @@ class ChannelDecoder(GrSatellitesDecoder):
             if shutil.disk_usage(root).free < 1024**3:
                 raise RuntimeError("Decoder scratch budget would be exceeded")
             iq = root / "input.s8"
+            budget = (640 if context["protocol"] == "LRPT" else 128) * 1024**2
             with iq.open("wb") as stream:
                 for block in chunks:
-                    if stream.tell()+len(block) > 128*1024**2:
+                    if stream.tell()+len(block) > budget:
                         raise ValueError("Decoder scratch budget would be exceeded")
                     stream.write(block)
             return self.process(iq, meta["sample_rate_hz"], raw["started_at"], context)
@@ -32,21 +34,36 @@ class ChannelDecoder(GrSatellitesDecoder):
 class Meteor(ChannelDecoder):
     def process(self, iq, rate, start, context):
         out = iq.parent / "out"
+        errors = []
+        log = logging.getLogger(__name__)
         for suffix in ("", "_80k"):
             pipeline = "meteor_m2-x_lrpt" + suffix
-            subprocess.run(["/usr/bin/satdump", pipeline, "baseband", str(iq), str(out),
-                            "--samplerate", str(rate), "--baseband_format", "s8",
-                            "--rs_usecheck", "true", "--fill_missing", "false"],
-                           cwd=iq.parent, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
-                           check=True, timeout=90)
-            cadu = out / (pipeline + ".cadu")
-            if cadu.exists() and cadu.stat().st_size >= 1024:
-                images = collect(out / "MSU-MR", start)
+            try:
+                with tempfile.TemporaryFile(dir=iq.parent) as diagnostics:
+                    subprocess.run(["/usr/bin/satdump", pipeline, "baseband", str(iq), str(out),
+                                    "--samplerate", str(rate), "--baseband_format", "s8",
+                                    "--rs_usecheck", "true", "--fill_missing", "false"],
+                                   cwd=iq.parent, stdout=diagnostics, stderr=subprocess.STDOUT,
+                                   check=True, timeout=600)
+                    diagnostics.seek(max(0, diagnostics.tell()-1500))
+                    log.info("SatDump %s tail %r", pipeline, diagnostics.read())
+                frames = sum(f.stat().st_size // 1024 for f in out.rglob("*.cadu")
+                             if f.is_file() and not f.is_symlink())
+                images = collect(out / "MSU-MR", start, weather=True) if frames else []
+                log.info("SatDump %s CADU blocks=%d images=%d", pipeline, frames, len(images))
                 for image in images:
-                    image["metadata"]["pipeline"] = pipeline
+                    image["metadata"].update(pipeline=pipeline, cadu_blocks=frames)
                 if images:
                     return images
-            shutil.rmtree(out, ignore_errors=True)
+                context["_no_output"] = ("Meteor CADU without supported image" if frames else
+                                         context.get("_no_output", "Meteor no CADU"))
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                errors.append(str(exc))
+                log.warning("SatDump %s failed: %s", pipeline, exc)
+            finally:
+                shutil.rmtree(out, ignore_errors=True)
+        if errors:
+            raise RuntimeError("SatDump pipeline failed: " + "; ".join(errors))
         return []
 
 

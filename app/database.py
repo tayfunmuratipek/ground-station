@@ -1760,6 +1760,8 @@ def create_capture_session(session, session_key):
     }
     if session.get("capture_mode") is not None:
         metadata["capture_mode"] = session["capture_mode"]
+    if session.get("continuous_lrpt"):
+        metadata["continuous_lrpt"] = True
     if session.get("balance_live_segments"):
         metadata["balance_live_segments"] = True
 

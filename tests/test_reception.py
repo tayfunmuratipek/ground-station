@@ -51,3 +51,51 @@ class Reception(unittest.TestCase):
         raw[2700:2780,0]=60
         raw[800:880,0]=0
         self.assertEqual(cw_text(raw,8000),'TEST123')
+
+    def test_lrpt_whole_pass(self):
+        from app.capture_segment_planner import CaptureSegmentPlanner
+        session=dict(center_frequency_hz=137100000,low_hz=137000000,high_hz=137200000,
+                     bandwidth_hz=200000,start_at='2026-12-18T03:40:06Z',end_at='2026-12-18T03:50:25Z')
+        plan=CaptureSegmentPlanner().plan_segments
+        self.assertEqual(len(plan(session)['segments']),11)
+        segment, = plan(dict(session,continuous_lrpt=True))['segments']
+        self.assertEqual(segment['duration_seconds'],619)
+
+    def test_lrpt_fallback_and_nested_image(self):
+        import subprocess, tempfile, base64
+        from pathlib import Path
+        from unittest.mock import patch
+        from app.special_decoders import Meteor
+        def satdump(cmd,**kwargs):
+            if cmd[1].endswith('lrpt'):
+                raise subprocess.CalledProcessError(1,cmd)
+            out=Path(cmd[4])
+            folder=out/'MSU-MR'/'composites'
+            folder.mkdir(parents=True)
+            (out/'frames.cadu').write_bytes(bytes(1024))
+            (folder/'image.png').write_bytes(base64.b64decode(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='))
+        with tempfile.TemporaryDirectory() as root, patch('subprocess.run',side_effect=satdump):
+            result, = Meteor().process(Path(root)/'iq',240000,'now',{})
+            self.assertEqual(result['metadata']['cadu_blocks'],1)
+
+    def test_lrpt_reservation(self):
+        from datetime import datetime, timezone, timedelta
+        from unittest.mock import patch, Mock
+        from app.runtime_planner import RuntimePlanner
+        now=datetime(2026,12,17,tzinfo=timezone.utc)
+        def task(n,hz,rise):
+            return dict(norad_id=n,task_key=str(n),satellite_name='test',center_frequency_hz=hz,
+                        low_hz=hz,high_hz=hz,modes=[],max_elevation_deg=50,
+                        rise_at=(now+timedelta(seconds=rise)).isoformat(),
+                        set_at=(now+timedelta(seconds=620)).isoformat(),
+                        transmitters=[dict(frequency_type='exact',low_hz=hz,high_hz=hz,mode='CW')])
+        weather=task(59051,137100000,100)
+        planner=RuntimePlanner(live_backlog=lambda:0,decoder_registry=Mock())
+        planner.lrpt={'59051:137100000'}
+        self.assertFalse(planner._has_compatible_decoder(task(57166,137100000,0)))
+        self.assertFalse(planner._has_compatible_decoder(task(59051,137900000,0)))
+        with patch('app.runtime_planner.get_active_capture_task_keys',return_value=set()), patch(
+            'app.runtime_planner.get_listening_tasks_in_window',return_value=[task(1,435000000,0),weather]):
+            self.assertEqual(planner.build_plan(now)['session']['duration_seconds'],80)
+            self.assertTrue(planner.build_plan(now+timedelta(seconds=90))['session']['continuous_lrpt'])

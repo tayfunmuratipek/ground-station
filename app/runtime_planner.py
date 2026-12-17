@@ -1,5 +1,6 @@
 import logging
-from datetime import datetime, timezone
+import os
+from datetime import datetime, timezone, timedelta
 
 from app.database import (
     get_active_capture_task_keys,
@@ -35,6 +36,8 @@ class RuntimePlanner:
         self.live_backlog = live_backlog
         self.uhf_until = uhf_until
 
+        # Override when the spacecraft operator changes its active downlink.
+        self.lrpt = set(os.environ.get("GS_LRPT_CHANNELS", "59051:137100000").split(","))
         self.selector = RFWindowSelector(
             bandwidth_hz=self.bandwidth_hz,
             lookahead_seconds=self.lookahead_seconds,
@@ -42,6 +45,9 @@ class RuntimePlanner:
         )
 
     def _has_compatible_decoder(self, task):
+        if (task["norad_id"] in (57166, 59051)
+                and f"{task['norad_id']}:{int(task.get('center_frequency_hz') or task.get('frequency_hz') or 0)}" not in self.lrpt):
+            return False
         transmitters = [{
             "norad_id": task["norad_id"],
             "satellite_name": task["satellite_name"],
@@ -77,7 +83,8 @@ class RuntimePlanner:
 
         now = now.astimezone(timezone.utc)
 
-        horizon = now.timestamp() + self.lookahead_seconds
+        horizon = now.timestamp() + (max(1230, self.lookahead_seconds)
+                                     if self.live_backlog is not None else self.lookahead_seconds)
 
         end_at = datetime.fromtimestamp(
             horizon,
@@ -113,6 +120,7 @@ class RuntimePlanner:
         if self.estimate_doppler_bounds and self.frequency_tracker is not None:
             tasks = self.frequency_tracker.estimate_task_rf_bounds(tasks, at_time=now)
 
+        reserve = None
         selection = None
         compatible_count = None
         policy = "rf_score"
@@ -126,6 +134,12 @@ class RuntimePlanner:
                 compatible = [t for t in compatible if
                     0 < (parse(t["set_at"]) - max(now, parse(t["rise_at"]))).total_seconds() <= 1200]
                 compatible_count = len(compatible)
+                future_weather = [parse(t["rise_at"]) for t in compatible
+                                  if t["norad_id"] in (57166, 59051) and parse(t["rise_at"]) > now]
+                if future_weather:
+                    reserve = min(future_weather) - timedelta(seconds=20)
+                    if reserve <= now:
+                        compatible = [t for t in compatible if t["norad_id"] in (57166, 59051)]
                 active = [t for t in compatible if parse(t["rise_at"]) <= now]
                 orbital = [t for t in active if any(
                     ctx["protocol"] == "ORBCOMM" for ctx in build_decoder_contexts({
@@ -200,7 +214,10 @@ class RuntimePlanner:
                 tzinfo=timezone.utc
             )
 
-        if common_end <= now:
+        weather = all(t["norad_id"] in (57166, 59051) for t in selection["tasks"])
+        if reserve and not weather:
+            common_end = min(common_end, reserve)
+        if common_end <= now or common_end <= common_start:
             return {
                 "status": "no_candidate",
                 "generated_at": now.isoformat(),
@@ -227,6 +244,7 @@ class RuntimePlanner:
             "candidate_count": candidate_count,
             "session": {
                 "require_pending_tasks": True,
+                "continuous_lrpt": weather and self.live_backlog is not None,
                 "start_at": capture_start.isoformat(),
                 "window_start_at": common_start.isoformat(),
                 "end_at": common_end.isoformat(),
