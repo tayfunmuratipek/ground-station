@@ -52,6 +52,29 @@ class LiveIQTest(unittest.TestCase):
         self.assertFalse(self.iq.exists())
         self.assertEqual(reclaim(self.root),0)
 
+    def test_review_budget_expiry_and_low_space(self):
+        from app.live_iq import review_samples
+        from types import SimpleNamespace
+        jid=database.create_decode_job(self.sid,'session',123,'gr-satellites')
+        database.claim_decode_job(jid)
+        database.finish_decode_job(jid,'partial')
+        with database.get_connection() as db:
+            self.assertEqual(review_samples(db,1),set())
+            self.assertEqual(review_samples(db,2),{self.sid})
+        with patch("app.live_iq.shutil.disk_usage",return_value=SimpleNamespace(free=30*1024**3)):
+            self.assertEqual(reclaim(self.root,review=True),0)
+            self.assertTrue(self.iq.exists())
+        with database.get_connection() as db:
+            db.execute("UPDATE decode_jobs SET completed_at=datetime('now','-13 hours')")
+            self.assertEqual(review_samples(db),set())
+            db.execute("UPDATE decode_jobs SET completed_at=CURRENT_TIMESTAMP")
+        with patch("app.live_iq.shutil.disk_usage",return_value=SimpleNamespace(free=16*1024**3)):
+            self.assertEqual(reclaim(self.root,review=True),1)
+        with database.get_connection() as db:
+            metadata=json.loads(db.execute("SELECT metadata FROM capture_segments").fetchone()[0])
+            self.assertEqual(metadata["original_iq_bytes"],2)
+            self.assertTrue(metadata["iq_reclaimed_at"])
+
     def test_unlink_retry(self):
         with patch.object(Path,'unlink',side_effect=PermissionError), self.assertLogs('app.live_iq'):
             self.assertEqual(reclaim(self.root),0)

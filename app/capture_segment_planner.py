@@ -88,6 +88,8 @@ class CaptureSegmentPlanner:
 
         segment_span = timedelta(seconds=self.segment_duration_seconds)
         session_span = end_at - start_at
+        if session.get("continuous_lrpt") and session_span <= timedelta(minutes=20):
+            segment_span = session_span
         segment_count, tail = divmod(session_span, segment_span)
         if tail:
             segment_count += 1
@@ -147,7 +149,7 @@ class CaptureSegmentPlanner:
             "session_start_at": start_at.isoformat(),
             "session_end_at": end_at.isoformat(),
             "segment_duration_seconds": (
-                self.segment_duration_seconds
+                segment_span.total_seconds()
             ),
             "segment_count": len(segments),
             "segments": segments,

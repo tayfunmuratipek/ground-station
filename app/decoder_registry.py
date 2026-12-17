@@ -1,3 +1,4 @@
+from app.transmitter_match import match
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -18,6 +19,7 @@ class DecoderDefinition:
     decoder: Callable | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     fallback: bool = False
+    waveforms: dict | None = None
     carriers: dict = field(default_factory=dict)
     supported_norad_ids: set[int] | None = None
 
@@ -79,6 +81,7 @@ class DecoderRegistry:
             available=bool(definition.available),
             decoder=definition.decoder,
             metadata=dict(definition.metadata),
+            waveforms=definition.waveforms,
             carriers=dict(definition.carriers),
             fallback=bool(definition.fallback),
             supported_norad_ids=(
@@ -218,6 +221,10 @@ class DecoderRegistry:
                 if frequency_hz not in carriers.get(normalized_norad_id, ()):
                     continue
 
+            if definition.waveforms is not None and not match(
+                    definition.waveforms.get(normalized_norad_id), frequency_hz,
+                    requested_protocols, requested_modulations, symbol_rate):
+                continue
             if definition.fallback:
                 if not include_fallback:
                     continue

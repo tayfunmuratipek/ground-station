@@ -25,6 +25,9 @@ def cw_text(raw, rate):
     if hi <= max(4*lo, 1):
         return ""
     keyed = power > (hi+lo)/2
+    # A supported dot spans at least five bins. Suppress isolated 5–10 ms
+    # impulses and dropouts without changing clean dot or gap boundaries.
+    keyed = np.convolve(keyed.astype(int), np.ones(5, dtype=int), mode="same") >= 3
     edges = np.flatnonzero(np.diff(keyed.astype(int), prepend=0, append=0))
     lengths = edges[1::2]-edges[::2]
     if len(lengths) < 6:
@@ -33,17 +36,23 @@ def cw_text(raw, rate):
     if not 5 <= dot <= 40:
         return ""
     text = code = ""
+    invalid = False
+    fragments = []
     for i, duration in enumerate(lengths/dot):
         if not (0.55 <= duration <= 1.5 or 2.2 <= duration <= 3.8):
-            return ""
+            invalid = True
         code += "." if duration < 2 else "-"
         gap = (edges[2*i+2]-edges[2*i+1])/dot if i+1 < len(lengths) else 3
         if gap >= 2:
-            if code not in MORSE:
-                return ""
-            text += MORSE[code] + (" " if gap >= 5 else "")
+            if invalid or code not in MORSE:
+                fragments.append(text.strip())
+                text = ""
+            else:
+                text += MORSE[code] + (" " if gap >= 5 else "")
             code = ""
-    return text if 5 <= len(text) <= 256 else ""
+            invalid = False
+    fragments.append(text.strip())
+    return max((part for part in fragments if 5 <= len(part) <= 256), key=len, default="")
 
 
 def verified(data, crc):
@@ -91,7 +100,7 @@ def decode(mode, iq, rate, start, frequency):
         text = cw_text(raw, rate)
         if not text:
             return []
-        return [{"message_type":"morse_candidate", "decode_status":"partial", "captured_at":start,
+        return [{"message_type":"morse_candidate", "decode_status":"decoded", "captured_at":start,
                  "message_content":text, "metadata":{"verified":False}}]
     if mode == "LORA":
         return [{"message_type":"lora_frame", "captured_at":start, "payload_hex":payload.hex(),

@@ -8,7 +8,7 @@ const badge = (text,color='') => '<span class="badge '+color+'">'+esc(text)+'</s
 const color = s => ['completed','decoded','confirmed','online'].includes(s)?'ok':
   ['failed','offline','retrying'].includes(s)?'bad':['processing','capturing','reserved'].includes(s)?'blue':
   ['partial','degraded','retry','cancelled','expired'].includes(s)?'gold':'';
-const states = {partial:'No frame',completed:'Recorded',capturing:'Capturing',waiting:'Reserved',confirmed:'Published'};
+const states = {partial:'No accepted output',candidate:'Morse candidate',completed:'Recorded',capturing:'Capturing',waiting:'Reserved',confirmed:'Published'};
 const label = s => states[s] || s;
 const tags = obj => Object.entries(obj).map(([k,v])=>v+' '+esc(k)).join(' · ');
 const unique = a => [...new Set(a)];
@@ -103,9 +103,9 @@ function build(){
     extra:duration(t.set-t.rise),lines:['Predicted pass · '+stamp(t.rise)+' – '+stamp(t.set),
     'A compatible decoder is installed. Actual selection depends on timing, receiver availability and RF bandwidth.']}));
   upcoming.sort((a,b)=>a.start-b.start);
-  const jobRow=j=>({...j,key:'j'+j.id,status:j.retry?'retry':j.status,sub:'Job #'+j.id+' · IQ #'+j.segment,
+  const jobRow=j=>({...j,key:'j'+j.id,status:j.retry?'retry':j.decoder==='cw'&&(j.status==='decoded'||j.error==='Unverified Morse candidate')?'candidate':j.status,sub:'Job #'+j.id+' · IQ #'+j.segment,
     start:j.started||j.queued,end:j.done,detail:j.error||j.decoder,extra:[j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' · '),
-    lines:[jobLine(j),'NORAD '+j.norad+' · Session #'+j.session+' · Attempts '+j.attempts,
+    lines:[jobLine(j),...Object.entries(j.counts||{}).map(([k,v])=>k.replaceAll('_',' ')+' · '+v),'NORAD '+j.norad+' · Session #'+j.session+' · Attempts '+j.attempts,
     'Queued '+stamp(j.queued)+' · Started '+stamp(j.started)+' · Finished '+stamp(j.done)+(j.retry?' · Retry '+stamp(j.retry):''),
     ...data.results.filter(r=>r.segment===j.segment&&r.norad===j.norad).map(outputLine)]});
   const jobs=data.jobs.map(jobRow).sort((a,b)=>b.start-a.start);
@@ -134,7 +134,7 @@ function render(){
   const history=lists.history;
   const tip={history:history.filter(s=>s.segments.completed).length+' sessions with IQ · '+history.filter(s=>s.status==='failed').length+' failed sessions',
     queue:'Processing first, then queued time. Retry times appear in details.',
-    jobs:'Started or queued time · No frame means the decoder returned no message.',
+    jobs:'Started or queued time · Morse candidates are unverified and remain private.',
     errors:'Session and job errors · Expand for causes',
     results:'Decoded time · Satellite names identify recording targets. See the archived message for transmitter identity.'}[view]||'Predicted passes and reserved windows · Select a bar to inspect';
   $('heading').textContent=({history:'Recording history',jobs:'Decoder activity',errors:'Errors & skipped segments',results:'Decoded output',queue:'Decoder queue'})[view]||'Listening schedule';

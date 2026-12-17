@@ -3,6 +3,7 @@
 import argparse
 import base64
 from app.live_media import attachment
+from app.telemetry_fields import allowed, LIMIT
 from collections import defaultdict
 from contextlib import closing
 from datetime import datetime, timezone
@@ -102,13 +103,9 @@ def public_telemetry(row):
                 and type(sf) is int and 7 <= sf <= 12 and type(size) is int and 1 <= size <= 255):
             return {"type":"lora_frame", "sf":sf, "length":size, "bandwidth_hz":125000}
         return None
-    if decoder == "gr-satellites" and isinstance(meta.get("satellite_measurements"), dict):
-        values = meta["satellite_measurements"]
-        if 0 < len(values) <= 32 and all(
-                re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_.]{0,191}", name)
-                and re.search("temp|volt|current|batt|power|uptime|rssi|solar", name.split(".")[-1], re.I)
-                and type(value) in (float,int) and abs(value) < 1e10
-                for name, value in values.items()):
+    if decoder in ("gr-satellites","direwolf","lora") and isinstance(meta.get("satellite_measurements"), dict):
+        values = {k:v for k,v in meta["satellite_measurements"].items() if allowed(k,v)}
+        if 0 < len(values) <= LIMIT:
             return {"type":"satellite_measurements", **values}
     if (decoder == "gr-satellites" or (decoder, protocol) in
             {("satdump","LRPT"), ("sstv","SSTV")}):
@@ -164,7 +161,9 @@ def public_message(row, include_payload):
     elif telemetry and telemetry["type"] == "satellite_measurements":
         message["telemetry"] = telemetry
         message["decoded_message"] = " · ".join(
-            f"{k.replace('_', ' ')} {v:g}" for k,v in telemetry.items() if k != "type")
+            f"{k.replace('_', ' ')} {v:g}" for k,v in list(telemetry.items())[1:5])
+        if len(telemetry)>5:
+            message["decoded_message"] += f" · {len(telemetry)-5} more fields"
     elif telemetry and telemetry["type"] == "aprs_telemetry":
         message["telemetry"] = telemetry
         message["decoded_message"] = (

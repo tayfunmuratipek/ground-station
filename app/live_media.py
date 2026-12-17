@@ -51,15 +51,37 @@ def product_type(data):
     return None
 
 
-def collect(directory, start):
+def collect(directory, start, *, weather=False):
     if not directory.is_dir() or directory.is_symlink():
         return []
     products=[]
     budget=LIMIT
-    for p in directory.iterdir():
-        if p.is_symlink() or not p.is_file() or p.stat().st_size>budget:
+    paths = directory.rglob("*") if weather else directory.iterdir()
+    for p in paths:
+        if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(directory.resolve()):
             continue
-        data=p.read_bytes()
+        if weather and p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+            continue
+        if weather and (p.stat().st_size > budget or p.suffix.lower() in (".tif", ".tiff")):
+            if budget < 65536 or p.stat().st_size > 64*1024**2:
+                continue
+            from PIL import Image
+            try:
+                with Image.open(p) as source:
+                    if source.width * source.height > 32_000_000:
+                        continue
+                    source.thumbnail((3000, 3000))
+                    encoded = io.BytesIO()
+                    source.convert("RGB").save(encoded, "JPEG", quality=86)
+                    data = encoded.getvalue()
+            except (OSError, ValueError, Image.DecompressionBombError):
+                continue
+        elif p.stat().st_size <= budget:
+            data = p.read_bytes()
+        else:
+            continue
+        if len(data) > budget:
+            continue
         ext=product_type(data)
         if not ext:
             continue

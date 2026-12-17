@@ -308,6 +308,7 @@ def _migrate_decode_jobs_signal_key(connection):
                 norad_id INTEGER NOT NULL,
                 decoder_name TEXT NOT NULL,
                 fallback_engine TEXT,
+                frame_counts TEXT,
                 decoder_version TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'pending'
                     CHECK (
@@ -843,6 +844,7 @@ def initialize_database():
                 norad_id INTEGER NOT NULL,
                 decoder_name TEXT NOT NULL,
                 fallback_engine TEXT,
+                frame_counts TEXT,
                 decoder_version TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'pending'
                     CHECK (
@@ -891,6 +893,9 @@ def initialize_database():
                 "TEXT NOT NULL DEFAULT '{}'"
             )
         _migrate_decode_jobs_signal_key(connection)
+        if not any(row["name"] == "frame_counts" for row in
+                   connection.execute("PRAGMA table_info(decode_jobs)")):
+            connection.execute("ALTER TABLE decode_jobs ADD COLUMN frame_counts TEXT")
         if not any(row["name"] == "fallback_engine" for row in
                    connection.execute("PRAGMA table_info(decode_jobs)")):
             connection.execute("ALTER TABLE decode_jobs ADD COLUMN fallback_engine TEXT")
@@ -1760,6 +1765,8 @@ def create_capture_session(session, session_key):
     }
     if session.get("capture_mode") is not None:
         metadata["capture_mode"] = session["capture_mode"]
+    if session.get("continuous_lrpt"):
+        metadata["continuous_lrpt"] = True
     if session.get("balance_live_segments"):
         metadata["balance_live_segments"] = True
 
@@ -3257,6 +3264,7 @@ def finish_decode_job(
     *,
     expected_attempt=None,
     fallback_engine=None,
+    frame_counts=None,
 ):
     allowed_statuses = {
         "decoded",
@@ -3313,7 +3321,7 @@ def finish_decode_job(
             SET
                 status = ?,
                 last_error = ?,
-                fallback_engine = ?,
+                fallback_engine = ?, frame_counts = ?,
                 next_retry_at = ?,
                 completed_at = ?,
                 updated_at = ?
@@ -3323,7 +3331,7 @@ def finish_decode_job(
             (
                 status,
                 str(error) if error is not None else None,
-                fallback_engine,
+                fallback_engine, json.dumps(frame_counts) if frame_counts else None,
                 next_retry_at,
                 now,
                 now,

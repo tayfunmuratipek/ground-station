@@ -295,3 +295,9 @@ footer{display:flex;justify-content:space-between;padding:24px 2px 30px;color:#6
 .pass-reading summary:focus-visible{outline:2px solid var(--cyan);border-radius:12px}
 .reading-body{padding:0 17px 17px}
 .reading-body .primary-link{margin-top:12px}
+.instrument-panel { margin-block: 1.2rem; display:grid; gap:1rem; text-align:left }
+.instrument-panel section { padding:1rem; border:1px solid #8199ae40; border-radius:12px; min-width:0 }
+.instrument-panel h3 { margin:0 0 .75rem; font-size:1rem }
+.instrument-panel .telemetry-grid { margin:0; display:grid; gap:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)) }
+.instrument-panel dt { overflow-wrap:anywhere; text-transform:none }
+.instrument-panel dd { font-variant-numeric:tabular-nums; overflow-wrap:anywhere }

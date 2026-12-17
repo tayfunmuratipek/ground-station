@@ -1,3 +1,4 @@
+from app.transmitter_match import match
 from app import frame_tools
 import math
 import os
@@ -237,18 +238,21 @@ class GrSatellitesDecoder:
         ]
 
         if self.scratch_dir and self.executable == "/usr/bin/gr_satellites":
-            if norad_id not in self.media_options:
+            cache_key = norad_id
+            if isinstance(norad_id, str) and norad_id.endswith(".yml"):
+                cache_key = Path(norad_id).read_bytes()
+            if cache_key not in self.media_options:
                 try:
                     help_text = subprocess.run([self.executable, str(norad_id), "--help"],
                         capture_output=True, timeout=15, text=True, errors="replace").stdout
                 except (OSError, subprocess.TimeoutExpired):
                     help_text = ""
-                self.media_options[norad_id] = [opt for opt in ("--file_output_path","--image_output_path")
+                self.media_options[cache_key] = [opt for opt in ("--file_output_path","--image_output_path")
                     if opt in help_text.split() or opt+" " in help_text]
-            if self.media_options[norad_id]:
+            if self.media_options[cache_key]:
                 folder = input_path.parent / "products"
                 folder.mkdir()
-                for opt in self.media_options[norad_id]:
+                for opt in self.media_options[cache_key]:
                     command.extend([opt, str(folder)])
         environment = os.environ.copy()
 
@@ -302,8 +306,11 @@ class GrSatellitesDecoder:
         recording,
         metadata,
         normalized_metadata,
+        counts=None,
     ):
         messages = []
+        if counts is None:
+            counts = {}
 
         raw_file_path = recording.get("iq_file_path")
 
@@ -311,9 +318,11 @@ class GrSatellitesDecoder:
             # gr-satellites currently writes decoded data frames
             # with KISS command 0.
             if frame.command != 0:
+                counts["control"] = counts.get("control", 0) + 1
                 continue
 
             if not frame.payload:
+                counts["empty"] = counts.get("empty", 0) + 1
                 continue
 
             captured_at = (
@@ -400,6 +409,27 @@ class GrSatellitesDecoder:
 
         normalized_metadata = self._validate_metadata(metadata)
         channel_context = {**context, "norad_id": normalized_metadata["norad_id"]}
+        satellite = normalized_metadata["norad_id"]
+        selected = None
+        parser = getattr(self, "parsers", {}).get(satellite)
+        if getattr(self, "waveforms", None) is not None:
+            installed = self.waveforms.get(satellite)
+            choice = match(installed, context.get("frequency_hz"), [context.get("protocol")],
+                           [context.get("modulation")], context.get("symbol_rate"))
+            if not choice:
+                raise GrSatellitesDecoderError("Missing or ambiguous installed transmitter profile")
+            name, baud = choice
+            data = installed.get("data") or {}
+            names = {(data.get(k) or {}).get("telemetry")
+                     for k in installed["transmitters"][name].get("data", [])
+                     if isinstance(k,str) and isinstance(data.get(k),dict)}
+            names.discard(None)
+            if len(names)==1:
+                parser=names.pop()
+            channel_context["symbol_rate"] = baud
+            context["symbol_rate"] = baud
+            if len(installed["transmitters"]) > 1:
+                selected = dict(installed, transmitters={name: installed["transmitters"][name]})
         profile = channel_profile(channel_context)
         if profile is not None:
             iq_chunks = self._prepare_channel(
@@ -432,8 +462,13 @@ class GrSatellitesDecoder:
                 kiss_path = work_dir / "decoded.kiss"
                 input_bytes = self._write_converted_input(iq_chunks, converted_path, available)
 
+                if selected:
+                    import yaml
+                    path = work_dir / "selected.yml"
+                    path.write_text(yaml.safe_dump(selected, sort_keys=False))
+                    satellite = str(path.resolve())
                 self._run_gr_satellites(
-                    norad_id=normalized_metadata["norad_id"],
+                    norad_id=satellite,
                     sample_rate_hz=normalized_metadata["sample_rate_hz"],
                     started_at=normalized_metadata["started_at"],
                     input_path=converted_path,
@@ -449,7 +484,9 @@ class GrSatellitesDecoder:
                     )
                 if kiss_path.stat().st_size > available - input_bytes:
                     raise GrSatellitesDecoderError("Decoder output exceeded the scratch budget")
-                messages = self._parse_messages(kiss_path, recording, metadata, normalized_metadata)
+                counts = context["_frame_counts"] = {"samples": input_bytes // 4}
+                messages = self._parse_messages(kiss_path, recording, metadata, normalized_metadata, counts)
+                counts["kiss"] = len(messages)
                 if channel_context.get("protocol") == "AX25":
                     valid = []
                     for message in messages:
@@ -461,9 +498,11 @@ class GrSatellitesDecoder:
                             message["metadata"]["aprs_telemetry"] = fields
                             message["message_type"] = "aprs_telemetry"
                         valid.append(message)
+                    counts["ax25_rejected"] = len(messages) - len(valid)
                     if not valid and profile and getattr(self, "enable_direwolf", False):
                         for frame in frame_tools.direwolf(converted_path, normalized_metadata["sample_rate_hz"],
                                                            context, self.timeout_seconds):
+                            counts["direwolf"] = counts.get("direwolf",0) + 1
                             info = information(frame)
                             if info is None:
                                 continue
@@ -475,8 +514,19 @@ class GrSatellitesDecoder:
                                 "metadata": {"engine": "direwolf", "time_precision": "segment",
                                              "aprs_telemetry": fields},
                             })
+                    if context.get("_fallback_engine"):
+                        counts.setdefault("direwolf",0)
+                        counts["direwolf_rejected"] = counts["direwolf"] - len(valid)
                     messages = valid
-                frame_tools.enrich(messages, getattr(self, "parsers", {}).get(normalized_metadata["norad_id"]))
+                counts["accepted"] = len(messages)
+                if not messages and not products:
+                    if counts["kiss"] or counts.get("direwolf"):
+                        context["_no_output"] = "AX25 address or structure rejected"
+                    elif counts.get("empty") or counts.get("control"):
+                        context["_no_output"] = "KISS control or empty only"
+                    else:
+                        context["_no_output"] = "No KISS data frames"
+                frame_tools.enrich(messages, parser, normalized_metadata["norad_id"])
                 return messages + products
 
 
@@ -543,6 +593,7 @@ def installed_carriers(directory):
     """Match against installed demodulators, not a potentially newer catalog."""
     import yaml
     channels = {}
+    waveforms = {}
     parsers = {}
     for path in Path(directory).glob("*.y*ml"):
         try:
@@ -551,13 +602,14 @@ def installed_carriers(directory):
                      if isinstance(v, dict) and re.fullmatch("[a-z][a-z0-9_]*", str(v.get("telemetry")))}
             if len(names) == 1:
                 parsers[int(profile["norad"])] = names.pop()
+            waveforms[int(profile["norad"])] = profile
             channels[int(profile["norad"])] = {
                 float(tx["frequency"]) for tx in profile["transmitters"].values()
                 if tx.get("frequency")
             }
         except (ValueError, KeyError, TypeError, AttributeError, OSError, yaml.YAMLError):
             continue
-    return channels, parsers
+    return channels, parsers, waveforms
 
 
 def register_gr_satellites_decoder(
@@ -606,7 +658,8 @@ def register_gr_satellites_decoder(
         scratch_volume=scratch_volume,
     )
 
-    carriers, decoder.parsers = installed_carriers(profile_directory) if available else ({}, {})
+    carriers, decoder.parsers, decoder.waveforms = (installed_carriers(profile_directory)
+        if available else ({}, {}, {}))
     decoder.enable_direwolf = True
     definition = DecoderDefinition(
         name="gr-satellites",
@@ -624,6 +677,7 @@ def register_gr_satellites_decoder(
             "profile_count": len(supported_norad_ids),
             "profile_error": profile_error,
         },
+        waveforms=decoder.waveforms,
         carriers=carriers,
         fallback=True,
         supported_norad_ids=supported_norad_ids,

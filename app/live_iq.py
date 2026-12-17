@@ -1,6 +1,7 @@
 """Reclaim completed live IQ after decoder and publication acknowledgement."""
 import json
 import logging
+import shutil
 from pathlib import Path
 from app import database
 
@@ -51,12 +52,39 @@ def owned_pair(root, path):
     return iq, sidecar
 
 
-def reclaim(root, limit=32):
+def review_samples(db, budget=2 * 1024**3):
+    """Keep the latest unsuccessful sample per target, prioritizing weather passes."""
+    rows = db.execute("""
+        SELECT s.id,s.file_size_bytes,j.norad_id,j.decoder_name='satdump' weather
+        FROM decode_jobs j JOIN capture_segments s ON s.id=j.capture_segment_id
+        JOIN capture_sessions c ON c.session_key=s.capture_session_key
+        WHERE s.status='completed' AND s.iq_file_path IS NOT NULL AND s.file_size_bytes>0
+          AND json_extract(c.metadata,'$.capture_mode')='live'
+          AND j.status IN ('partial','failed') AND j.next_retry_at IS NULL
+          AND datetime(j.completed_at) >= datetime('now','-12 hours')
+        ORDER BY weather DESC,s.id DESC
+    """)
+    keep, seen = set(), set()
+    for sid, size, target, _ in rows:
+        if target in seen or size > budget:
+            continue
+        seen.add(target)
+        if sid not in keep:
+            keep.add(sid)
+            budget -= size
+    return keep
+
+
+def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
     root = Path(root).resolve(strict=True)
     with database.get_connection() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS iq_unlink_queue(
             segment_id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL)""")
-        candidates = db.execute(READY + ' ORDER BY s.id LIMIT ?', (limit,)).fetchall()
+        keep = set()
+        if review and shutil.disk_usage(root).free > min_free_bytes + 3*1024**3:
+            keep = review_samples(db)
+        candidates = [row for row in db.execute(READY + ' ORDER BY s.id LIMIT ?',
+                      (limit + len(keep),)) if row[0] not in keep][:limit]
     for sid, path, size, metadata in candidates:
         try:
             iq, sidecar = owned_pair(root, path)
@@ -75,7 +103,9 @@ def reclaim(root, limit=32):
                 continue
             db.execute("INSERT INTO iq_unlink_queue VALUES(?,?)", (sid,path))
             db.execute("""UPDATE capture_segments SET iq_file_path=NULL,file_size_bytes=NULL,
-                metadata=json_remove(metadata,'$.iq_metadata_file_path'),updated_at=CURRENT_TIMESTAMP
+                metadata=json_set(json_remove(metadata,'$.iq_metadata_file_path'),
+                '$.original_iq_bytes',file_size_bytes,'$.iq_reclaimed_at',CURRENT_TIMESTAMP),
+                updated_at=CURRENT_TIMESTAMP
                 WHERE id=?""", (sid,))
             db.execute("UPDATE capture_sessions SET iq_file_path=NULL,file_size_bytes=NULL WHERE iq_file_path=?", (path,))
             db.execute("UPDATE messages SET raw_file_path=NULL WHERE capture_segment_id=? AND raw_file_path=?", (sid,path))
