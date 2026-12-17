@@ -14,3 +14,32 @@ class Visibility(unittest.TestCase):
         self.assertEqual(window([10,20,50,45,20], [100,125,150,180,285]), (a+d,a+3*d))
         self.assertEqual(window([50]*5, [180,180,0,180,180]), (a,a+d))
         self.assertEqual(window([50]*5, [355]*5, (350,10,20)), (a,a+4*d))
+
+
+class LoRa(unittest.TestCase):
+    def test_preambles(self):
+        import numpy as np
+        from app.lora_scan import candidates
+        rng = np.random.default_rng(42)
+        for sf in range(7,13):
+            n = 2 << sf
+            t = np.arange(n)/2
+            chirp = np.exp(1j*np.pi*(t*t/(n/2)-t))
+            x = np.roll(np.tile(chirp, 10), n//3)
+            x *= np.exp(2j*np.pi*1750*np.arange(len(x))/250000)
+            noise = rng.normal(size=(2,len(x)))
+            noise = noise[0]+1j*noise[1]
+            self.assertFalse(candidates(noise,sf))
+            self.assertTrue(candidates(x+noise,sf))
+
+    def test_limit_no_retry(self):
+        from app.special_decoders import RadioMode
+        from app.lora_scan import ScanLimit
+        from unittest.mock import patch
+        from pathlib import Path
+        import subprocess
+        with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("test", 55)):
+            with self.assertRaises(ScanLimit) as cm:
+                RadioMode().process(Path("iq"), 240000, "start",
+                                    dict(protocol="LORA", frequency_hz=436100000))
+        self.assertFalse(cm.exception.retryable)

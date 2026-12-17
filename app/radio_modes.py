@@ -64,34 +64,49 @@ def lora_frames(raw, rate, frequency):
     from lora_phy import LoRaReceiver
     from lora_phy.errors import LoRaPHYError
     from scipy.signal import resample_poly
-    # Explicit headers, 125 kHz. Scan bounded overlapping slices, one receiver at a time.
-    deadline = time.monotonic()+80
+    from app.lora_scan import candidates, ScanLimit
+    # Rank candidate bursts across the whole recording, including boundaries.
+    deadline = time.monotonic()+45
     seen = set()
+    windows = {}
     for pos in range(0, len(raw), 4*rate):
         samples = complex_iq(raw[pos:pos+6*rate])
         if len(samples) < rate//50:
             continue
         signal = resample_poly(samples, 250000, rate)
         for sf in range(7, 13):
-            if time.monotonic() > deadline:
-                if seen:
-                    return
-                raise TimeoutError("LoRa processing timed out")
-            rx = LoRaReceiver(frequency, sf, 125000, 250000)
+            for offset, strength in candidates(signal, sf):
+                # Include preamble start and allow long SF12 payloads.
+                start = max(0, int(pos/rate+offset)-1)
+                key = sf, start
+                windows[key] = max(strength, windows.get(key, 0))
+    scanned = []
+    for sf, start in sorted(windows, key=windows.get, reverse=True):
+        if any(s == sf and a <= start and start-a <= 1 for s,a in scanned):
+            continue
+        if time.monotonic() > deadline:
+            if seen:
+                return
+            raise ScanLimit("LoRa candidate budget exhausted")
+        scanned.append((sf,start))
+        duration = 3 + (1 << sf)*400/125000
+        samples = complex_iq(raw[start*rate:int((start+duration)*rate)])
+        signal = resample_poly(samples, 250000, rate)
+        rx = LoRaReceiver(frequency, sf, 125000, 250000)
+        try:
+            packets = rx.demodulate(signal)[0]
+        except LoRaPHYError:
+            continue
+        for symbols in packets:
             try:
-                packets = rx.demodulate(signal)[0]
+                data, crc = rx.decode(symbols)
             except LoRaPHYError:
                 continue
-            for symbols in packets:
-                try:
-                    data, crc = rx.decode(symbols)
-                except LoRaPHYError:
-                    continue
-                if verified(data, crc):
-                    payload = bytes(data[:-2])
-                    if payload not in seen:
-                        seen.add(payload)
-                        yield payload, sf
+            if verified(data, crc):
+                payload = bytes(data[:-2])
+                if payload not in seen:
+                    seen.add(payload)
+                    yield payload, sf
 
 
 def decode(mode, iq, rate, start, frequency):

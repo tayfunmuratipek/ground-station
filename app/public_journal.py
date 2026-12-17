@@ -25,6 +25,8 @@ def reason(error):
         ("satdump pipeline", "SatDump pipeline failed"),
         ("transmitter profile", "No matching decoder profile"),
         ("morse candidate", "Unverified Morse candidate"),
+        ("lora candidate budget", "LoRa candidate scan incomplete"),
+        ("lora worker timed out", "LoRa worker time limit reached"),
         ("timed out", "Processing time limit reached"),
         ("returned non-zero", "Decoder process failed"),
         ("sample rate is too low", "Insufficient IQ sample rate"),

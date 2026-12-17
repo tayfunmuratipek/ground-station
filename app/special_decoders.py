@@ -70,6 +70,22 @@ class Meteor(ChannelDecoder):
 class RadioMode(ChannelDecoder):
     def process(self, iq, rate, start, context):
         from app.radio_modes import decode
+        if context["protocol"] == "LORA":
+            import json, sys
+            from app.lora_scan import ScanLimit
+            try:
+                result = subprocess.run(
+                    [sys.executable, "-m", "app.lora_scan", str(iq.resolve()), str(rate),
+                     str(start), str(context["frequency_hz"])],
+                    cwd=Path(__file__).resolve().parents[1], capture_output=True,
+                    timeout=55, check=True, text=True)
+            except subprocess.TimeoutExpired as exc:
+                raise ScanLimit("LoRa worker timed out") from exc
+            except subprocess.CalledProcessError as exc:
+                if exc.returncode == 42:
+                    raise ScanLimit("LoRa candidate budget exhausted") from exc
+                raise RuntimeError("LoRa worker failed: " + exc.stderr[-500:]) from exc
+            return json.loads(result.stdout)
         return decode(context["protocol"], iq, rate, start, context["frequency_hz"])
 
 
