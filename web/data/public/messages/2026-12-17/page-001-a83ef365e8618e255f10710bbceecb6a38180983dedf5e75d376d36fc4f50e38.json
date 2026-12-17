@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-17",
+  "messages": [
+    {
+      "id": "msg-1489",
+      "received_at": "2026-12-17T23:47:18.602503+00:00",
+      "satellite": {
+        "name": "KOWSAR 1.5",
+        "norad_id": 67264
+      },
+      "frequency_hz": 436100000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 8,
+        "length": 87,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 87,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF8 · 125 kHz · 87 bytes · CRC verified.",
+      "capture_mode": "live",
+      "pass_window": [
+        1797551076,
+        1797551449
+      ]
+    }
+  ]
+}
