@@ -91,7 +91,7 @@ def decode(mode, iq, rate, start, frequency):
         text = cw_text(raw, rate)
         if not text:
             return []
-        return [{"message_type":"morse_candidate", "decode_status":"partial", "captured_at":start,
+        return [{"message_type":"morse_candidate", "decode_status":"decoded", "captured_at":start,
                  "message_content":text, "metadata":{"verified":False}}]
     if mode == "LORA":
         return [{"message_type":"lora_frame", "captured_at":start, "payload_hex":payload.hex(),

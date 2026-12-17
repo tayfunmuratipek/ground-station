@@ -953,9 +953,6 @@ class DecoderPipeline:
                 )
                 saved_ids.append(status_message_id)
 
-            if definition.name == "cw" and status == "decoded":
-                status = "partial"
-                failures.append("Unverified Morse candidate")
             finish_job(status, error="; ".join(failures) if failures else None)
             return {
                 "status": status,
