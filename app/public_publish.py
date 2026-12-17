@@ -498,7 +498,8 @@ def publish_once(queue, cache, read, *, auto_new=False):
         messages = queue.messages(batch["id"])
         if auto_new and any(
             message.get("capture_mode") != "live" or
-            message.get("telemetry", {}).get("type") not in ("orbcomm_ephemeris", "aprs_telemetry", "satellite_media")
+            message.get("telemetry", {}).get("type") not in ("orbcomm_ephemeris", "aprs_telemetry", "satellite_media",
+                                                        "lora_frame", "satellite_measurements")
             for message in messages
         ):
             return "Automatic publication stopped: an older batch requires operator review"

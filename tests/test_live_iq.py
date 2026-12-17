@@ -129,3 +129,35 @@ class LiveIQTest(unittest.TestCase):
         planner=RuntimePlanner(uhf_until=now+timedelta(hours=1))
         with patch('app.runtime_planner.get_listening_tasks_in_window',return_value=[{'center_frequency_hz':137800000}]),patch('app.runtime_planner.get_active_capture_task_keys',return_value=set()):
             self.assertIsNone(planner.build_plan(now)['session'])
+
+    def test_new_products_stay_private_until_validated(self):
+        for decoder, protocol, kind, meta in (
+            ("cw","CW","morse_candidate",{"verified":False}),
+            ("lora","LORA","lora_frame",{"crc_valid":False,"sf":7,"length":5,"bandwidth_hz":125000}),
+            ("lora","LORA","lora_frame",{"crc_valid":True,"sf":7,"length":5,"bandwidth_hz":125000}),
+            ("gr-satellites","AX100","satellite_measurements",{"satellite_measurements":{"eps.voltage":3.75}}),
+        ):
+            database.save_message(dict(satellite_name="SAT",norad_id=123,decoder=decoder,
+                protocol=protocol, message_type=kind, capture_session_key="session",
+                capture_segment_id=self.sid,captured_at="2026-12-16T12:00:05Z",
+                decode_status="decoded",message_content="private",metadata=meta))
+        self.assertEqual(reclaim(self.root),0)
+        self.queue.enroll_new()
+        batch=self.queue.next_batch(0)["id"]
+        messages=self.queue.messages(batch)
+        self.assertEqual(len(messages),2)
+        self.assertIn("CRC verified",str(messages))
+        self.assertIn("3.75",str(messages))
+        self.assertNotIn("private",str(messages))
+        self.assertEqual(reclaim(self.root),0)
+        self.queue.confirm(batch)
+        self.assertEqual(reclaim(self.root),1)
+
+    def test_image_modes(self):
+        from app.public_export import public_telemetry
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        for decoder, protocol in [("satdump","LRPT"),("sstv","SSTV")]:
+            row = dict(decoder=decoder,protocol=protocol,metadata=json.dumps({"satellite_media":png}))
+            self.assertEqual(public_telemetry(row)["file"]["label"],"Image")
+            row["metadata"] = json.dumps({"satellite_media":png[:-4]})
+            self.assertIsNone(public_telemetry(row))
