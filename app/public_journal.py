@@ -18,6 +18,8 @@ def reason(error):
     text = error.lower()
     for fragment, label in (
         ("ax25 address", "Invalid AX.25 address or structure"),
+        ("constant iq", "Constant IQ samples"),
+        ("quiet ax25", "No AX.25 frames, low channel contrast"),
         ("no kiss", "No KISS data frames"),
         ("kiss control", "Only control or empty frames"),
         ("meteor no cadu", "No Meteor CADU"),

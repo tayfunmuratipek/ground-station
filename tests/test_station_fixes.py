@@ -43,3 +43,20 @@ class LoRa(unittest.TestCase):
                 RadioMode().process(Path("iq"), 240000, "start",
                                     dict(protocol="LORA", frequency_hz=436100000))
         self.assertFalse(cm.exception.retryable)
+
+
+class Quality(unittest.TestCase):
+    def test_constant_noise_burst(self):
+        import numpy as np
+        import tempfile
+        from app.rf_quality import screen
+        with tempfile.NamedTemporaryFile() as f:
+            data = np.zeros((48000,2),dtype="<i2")
+            data.tofile(f.name)
+            self.assertEqual(screen(f.name,48000,1200), "constant")
+            data[:] = np.random.default_rng(16).normal(0,20,data.shape)
+            data.tofile(f.name)
+            self.assertEqual(screen(f.name,48000,1200), "quiet")
+            data[32000:33000,0] += (200*np.sin(np.arange(1000)*0.1)).astype(int)
+            data.tofile(f.name)
+            self.assertEqual(screen(f.name,48000,1200), "activity")

@@ -478,6 +478,14 @@ class GrSatellitesDecoder:
                 kiss_path = work_dir / "decoded.kiss"
                 input_bytes = self._write_converted_input(iq_chunks, converted_path, available)
 
+                quality = "uncertain"
+                if profile and getattr(self, "enable_direwolf", False) and channel_context.get("protocol") == "AX25":
+                    from app.rf_quality import screen
+                    quality = screen(converted_path, normalized_metadata["sample_rate_hz"],
+                                     channel_context.get("symbol_rate"))
+                    if quality == "constant":
+                        context["_no_output"] = "Constant IQ channel"
+                        return []
                 if selected:
                     import yaml
                     path = work_dir / "selected.yml"
@@ -515,7 +523,7 @@ class GrSatellitesDecoder:
                             message["message_type"] = "aprs_telemetry"
                         valid.append(message)
                     counts["ax25_rejected"] = len(messages) - len(valid)
-                    if not valid and profile and getattr(self, "enable_direwolf", False):
+                    if not valid and profile and quality != "quiet" and getattr(self, "enable_direwolf", False):
                         for frame in frame_tools.direwolf(converted_path, normalized_metadata["sample_rate_hz"],
                                                            context, self.timeout_seconds):
                             counts["direwolf"] = counts.get("direwolf",0) + 1
@@ -541,7 +549,8 @@ class GrSatellitesDecoder:
                     elif counts.get("empty") or counts.get("control"):
                         context["_no_output"] = "KISS control or empty only"
                     else:
-                        context["_no_output"] = "No KISS data frames"
+                        context["_no_output"] = ("Quiet AX25 channel after primary decode"
+                                                 if quality == "quiet" else "No KISS data frames")
                 frame_tools.enrich(messages, parser, normalized_metadata["norad_id"])
                 return messages + products
 
