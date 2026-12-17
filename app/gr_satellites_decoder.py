@@ -1,3 +1,4 @@
+from app.transmitter_match import match
 from app import frame_tools
 import math
 import os
@@ -237,18 +238,21 @@ class GrSatellitesDecoder:
         ]
 
         if self.scratch_dir and self.executable == "/usr/bin/gr_satellites":
-            if norad_id not in self.media_options:
+            cache_key = norad_id
+            if isinstance(norad_id, str) and norad_id.endswith(".yml"):
+                cache_key = Path(norad_id).read_bytes()
+            if cache_key not in self.media_options:
                 try:
                     help_text = subprocess.run([self.executable, str(norad_id), "--help"],
                         capture_output=True, timeout=15, text=True, errors="replace").stdout
                 except (OSError, subprocess.TimeoutExpired):
                     help_text = ""
-                self.media_options[norad_id] = [opt for opt in ("--file_output_path","--image_output_path")
+                self.media_options[cache_key] = [opt for opt in ("--file_output_path","--image_output_path")
                     if opt in help_text.split() or opt+" " in help_text]
-            if self.media_options[norad_id]:
+            if self.media_options[cache_key]:
                 folder = input_path.parent / "products"
                 folder.mkdir()
-                for opt in self.media_options[norad_id]:
+                for opt in self.media_options[cache_key]:
                     command.extend([opt, str(folder)])
         environment = os.environ.copy()
 
@@ -400,6 +404,19 @@ class GrSatellitesDecoder:
 
         normalized_metadata = self._validate_metadata(metadata)
         channel_context = {**context, "norad_id": normalized_metadata["norad_id"]}
+        satellite = normalized_metadata["norad_id"]
+        selected = None
+        if getattr(self, "waveforms", None) is not None:
+            installed = self.waveforms.get(satellite)
+            choice = match(installed, context.get("frequency_hz"), [context.get("protocol")],
+                           [context.get("modulation")], context.get("symbol_rate"))
+            if not choice:
+                raise GrSatellitesDecoderError("Missing or ambiguous installed transmitter profile")
+            name, baud = choice
+            channel_context["symbol_rate"] = baud
+            context["symbol_rate"] = baud
+            if len(installed["transmitters"]) > 1:
+                selected = dict(installed, transmitters={name: installed["transmitters"][name]})
         profile = channel_profile(channel_context)
         if profile is not None:
             iq_chunks = self._prepare_channel(
@@ -432,8 +449,13 @@ class GrSatellitesDecoder:
                 kiss_path = work_dir / "decoded.kiss"
                 input_bytes = self._write_converted_input(iq_chunks, converted_path, available)
 
+                if selected:
+                    import yaml
+                    path = work_dir / "selected.yml"
+                    path.write_text(yaml.safe_dump(selected, sort_keys=False))
+                    satellite = str(path.resolve())
                 self._run_gr_satellites(
-                    norad_id=normalized_metadata["norad_id"],
+                    norad_id=satellite,
                     sample_rate_hz=normalized_metadata["sample_rate_hz"],
                     started_at=normalized_metadata["started_at"],
                     input_path=converted_path,
@@ -543,6 +565,7 @@ def installed_carriers(directory):
     """Match against installed demodulators, not a potentially newer catalog."""
     import yaml
     channels = {}
+    waveforms = {}
     parsers = {}
     for path in Path(directory).glob("*.y*ml"):
         try:
@@ -551,13 +574,14 @@ def installed_carriers(directory):
                      if isinstance(v, dict) and re.fullmatch("[a-z][a-z0-9_]*", str(v.get("telemetry")))}
             if len(names) == 1:
                 parsers[int(profile["norad"])] = names.pop()
+            waveforms[int(profile["norad"])] = profile
             channels[int(profile["norad"])] = {
                 float(tx["frequency"]) for tx in profile["transmitters"].values()
                 if tx.get("frequency")
             }
         except (ValueError, KeyError, TypeError, AttributeError, OSError, yaml.YAMLError):
             continue
-    return channels, parsers
+    return channels, parsers, waveforms
 
 
 def register_gr_satellites_decoder(
@@ -606,7 +630,8 @@ def register_gr_satellites_decoder(
         scratch_volume=scratch_volume,
     )
 
-    carriers, decoder.parsers = installed_carriers(profile_directory) if available else ({}, {})
+    carriers, decoder.parsers, decoder.waveforms = (installed_carriers(profile_directory)
+        if available else ({}, {}, {}))
     decoder.enable_direwolf = True
     definition = DecoderDefinition(
         name="gr-satellites",
@@ -624,6 +649,7 @@ def register_gr_satellites_decoder(
             "profile_count": len(supported_norad_ids),
             "profile_error": profile_error,
         },
+        waveforms=decoder.waveforms,
         carriers=carriers,
         fallback=True,
         supported_norad_ids=supported_norad_ids,
