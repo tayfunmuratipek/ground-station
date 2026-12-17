@@ -166,6 +166,8 @@ def merge_batch(public, batch_id, messages):
             prior = dashboard_passes([], feed["messages"], limit=None)
     passes = dashboard_passes(prior, added, limit=None)
     write_json(passes_path, {"schema_version": 1, "passes": passes})
+    feed["total_passes"] = len(passes)
+    feed["total_satellites"] = len({g["identity"] for g in passes})
     feed["latest_passes"] = passes[:10]
     feed["messages"] = sorted(
         latest.values(),

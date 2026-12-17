@@ -24,10 +24,7 @@
       const feed = await getJSON(LATEST_URL);
       const next = JSON.stringify([feed.updated_at,feed.total_messages]);
       if (revision !== next) {
-        const archive = await getJSON('data/public/passes.json');
-        if (archive.passes.reduce((n,g)=>n+g.items.length,0) !== feed.total_messages)
-          throw Error('Archive publication in progress');
-        groups = archive.passes;
+        groups = await archiveGroups(feed);
         render();
         revision = next;
       }
