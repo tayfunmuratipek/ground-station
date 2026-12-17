@@ -1,6 +1,8 @@
 """Publish approved reception metadata and acknowledge it after Pages readback."""
 
 import argparse
+import base64
+from app.live_media import attachment
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -18,7 +20,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from app.public_export import ARCHIVE_PAGE_SIZE, public_message, public_orbcomm_telemetry, read_messages, write_json
+from app.public_export import ARCHIVE_PAGE_SIZE, public_message, public_telemetry, read_messages, write_json
 
 
 PUBLIC_PATH = Path("web/data/public")
@@ -170,6 +172,8 @@ class PublicationQueue:
             message = public_message(row, False)
             if live:
                 message["capture_mode"] = "live"
+                if message.get("media"):
+                    message["_product"] = json.loads(row["metadata"])["satellite_media"]
             connection.execute("""
                 INSERT OR IGNORE INTO public_publish_queue(message_id, message) VALUES (?, ?)
             """, (row["id"], json.dumps(message, allow_nan=False)))
@@ -203,7 +207,7 @@ class PublicationQueue:
             self._enqueue(connection, (
                 row for row in rows
                 if row["capture_mode"] == "live" and row["decode_status"] == "decoded"
-                and public_orbcomm_telemetry(row) is not None
+                and public_telemetry(row) is not None
             ), live=True)
             if rows:
                 connection.execute(
@@ -331,6 +335,25 @@ def publish_receiver_status(cache, status, detail, now):
     print(f"Receiver status published: {status} ({checked_at})", flush=True)
 
 
+def prepare_products(public, messages):
+    clean = []
+    for entry in messages:
+        message = dict(entry)
+        if "_product" in message:
+            data = base64.b64decode(message.pop("_product"),validate=True)
+            item = attachment(data)
+            if [item] != message.get("media"):
+                raise ValueError("Media metadata mismatch")
+            if public is not None:
+                target = public / item["path"]
+                if target.is_symlink() or target.parent.is_symlink():
+                    raise ValueError("Unsafe media path")
+                target.parent.mkdir(exist_ok=True)
+                target.write_bytes(data)
+        clean.append(message)
+    return clean
+
+
 def push_or_read_receipt(cache, batch_id, messages):
     if not BATCH.fullmatch(batch_id):
         raise ValueError("Invalid publication batch ID")
@@ -342,7 +365,8 @@ def push_or_read_receipt(cache, batch_id, messages):
         try:
             receipt = checkout / receipt_path
             if not receipt.is_file():
-                merge_batch(checkout / PUBLIC_PATH, batch_id, messages)
+                clean = prepare_products(checkout / PUBLIC_PATH, messages)
+                merge_batch(checkout / PUBLIC_PATH, batch_id, clean)
                 git(checkout, "add", "--", PUBLIC_PATH.as_posix())
                 git(checkout, "commit", "-m", f"Publish ground station batch {batch_id}")
                 git(checkout, "push", "origin", "HEAD:refs/heads/main")
@@ -353,6 +377,12 @@ def push_or_read_receipt(cache, batch_id, messages):
 
 
 def verify_pages(read, batch_id, expected, messages):
+    messages = prepare_products(None, messages)
+    for entry in messages:
+        if entry.get("telemetry",{}).get("type") == "satellite_media":
+            for item in entry["media"]:
+                if attachment(read(item["path"])) != item:
+                    return False
     receipt = read(f"publications/{batch_id}.json")
     if receipt != expected:
         return False
@@ -412,7 +442,7 @@ def publish_once(queue, cache, read, *, auto_new=False):
         messages = queue.messages(batch["id"])
         if auto_new and any(
             message.get("capture_mode") != "live" or
-            message.get("telemetry", {}).get("type") != "orbcomm_ephemeris"
+            message.get("telemetry", {}).get("type") not in ("orbcomm_ephemeris", "aprs_telemetry", "satellite_media")
             for message in messages
         ):
             return "Automatic publication stopped: an older batch requires operator review"

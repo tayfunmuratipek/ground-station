@@ -52,6 +52,23 @@ class CaptureSegmentPlannerTests(unittest.TestCase):
             ],
         }
 
+    def test_balanced_live_plan_spreads_short_final_window(self):
+        session = {
+            **self.make_session(),
+            "start_at": "2026-12-15T17:06:10.862309+00:00",
+            "end_at": "2026-12-15T17:14:15.407257+00:00",
+            "balance_live_segments": True,
+        }
+        segments = self.planner.plan_segments(session)["segments"]
+
+        self.assertEqual(len(segments), 9)
+        self.assertEqual(segments[0]["start_at"], session["start_at"])
+        self.assertEqual(segments[-1]["end_at"], session["end_at"])
+        for previous, current in zip(segments, segments[1:]):
+            self.assertEqual(previous["end_at"], current["start_at"])
+        for segment in segments:
+            self.assertAlmostEqual(segment["duration_seconds"], 53.8383276, places=5)
+
     def test_splits_session_into_consecutive_segments(self):
         result = self.planner.plan_segments(
             self.make_session()

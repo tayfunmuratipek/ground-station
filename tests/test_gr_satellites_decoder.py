@@ -216,7 +216,9 @@ class TestGrSatellitesDecoder(unittest.TestCase):
                     reference = np.exp(2j * np.pi * 2_000 * np.arange(len(iq)) / output_rate)
                     residual = complex_iq[400:-400] - amplitude * reference[400:-400]
                     self.assertLess(float(np.sqrt(np.mean(np.abs(residual)**2))), 1.5)
-                    call["kiss_path"].write_bytes(self.make_kiss_frame(0, b"\x01"))
+                    address = bytes(x << 1 for x in b"DEST  ") + b"\x60"
+                    address += bytes(x << 1 for x in b"SOURCE") + b"\x61"
+                    call["kiss_path"].write_bytes(self.make_kiss_frame(0, address + b"\x03\xf0ok"))
 
                 with patch.object(decoder, "_run_gr_satellites", side_effect=inspect_input):
                     messages = decoder.decode(
@@ -225,6 +227,41 @@ class TestGrSatellitesDecoder(unittest.TestCase):
                          "modulation": modulation, "symbol_rate": baud, "frequency_hz": frequency},
                     )
                 self.assertEqual(messages[0]["frequency_hz"], frequency)
+
+    def test_unisat_6_channel_extraction_rejects_truncated_ax25(self):
+        rate = 384_000
+        center = 437_300_000
+        frequency = 437_421_000
+        seconds = np.arange(rate // 10) / rate
+        wave = 40 * np.exp(2j * np.pi * (frequency - center + 1_000) * seconds)
+        raw = np.rint(np.column_stack((wave.real, wave.imag))).astype(np.int8).tobytes()
+        context = {
+            **self.context, "norad_id": 40012, "satellite_name": "UNISAT-6",
+            "protocol": "AX25", "modulation": "FSK",
+            "symbol_rate": 9_600, "frequency_hz": frequency,
+        }
+        recording = context["iq_recording"]
+        recording["file_size_bytes"] = len(raw)
+        recording["metadata"].update(center_frequency_hz=center, sample_rate_hz=rate)
+        decoder = GrSatellitesDecoder(doppler_at=lambda *_: {"doppler_shift_hz": 1_000})
+        address = bytes(letter << 1 for letter in b"DEST  ") + b"\x60"
+        address += bytes(letter << 1 for letter in b"SOURCE") + b"\x61"
+        valid_frame = address + b"\x03\xf0payload"
+
+        def inspect_input(**call):
+            self.assertEqual(call["sample_rate_hz"], 96_000)
+            iq = np.fromfile(call["input_path"], dtype="<i2").reshape(-1, 2) / 256
+            np.testing.assert_allclose(iq[400:-400, 0], 40, atol=1)
+            np.testing.assert_allclose(iq[400:-400, 1], 0, atol=1)
+            call["kiss_path"].write_bytes(
+                self.make_kiss_frame(0, bytes.fromhex("649B3D31DBB0531C5D5F95"))
+                + self.make_kiss_frame(0, valid_frame)
+            )
+
+        with patch.object(decoder, "_run_gr_satellites", side_effect=inspect_input):
+            messages = decoder.decode(iter([raw]), context)
+        self.assertEqual([message["payload_hex"] for message in messages], [valid_frame.hex()])
+        self.assertEqual(messages[0]["frequency_hz"], frequency)
 
     def test_multiple_iq_chunks(self):
         chunks = [

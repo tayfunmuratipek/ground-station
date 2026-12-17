@@ -16,6 +16,14 @@ class TestServiceLoops(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "RTL-SDR Blog V4L"):
                 main.live_capture_source({"enabled": True, "capture_mode": "live"})
 
+    def test_live_capture_uses_configured_startup_grace(self):
+        with patch("app.main.shutil.which", return_value="/usr/local/bin/rtl_sdr"):
+            config = {"enabled": True, "capture_mode": "live", "startup_grace_seconds": 15}
+            source = main.live_capture_source(config)(center_frequency_hz=436_445_000)
+            self.assertEqual(source.startup_grace_seconds, 15)
+            with self.assertRaisesRegex(ValueError, "startup grace"):
+                main.live_capture_source({**config, "startup_grace_seconds": -1})
+
     def test_capture_runs_while_pass_prediction_is_blocked(self):
         pass_started = threading.Event()
         release_pass = threading.Event()

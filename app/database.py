@@ -1434,6 +1434,12 @@ def save_listening_tasks(tasks, database_path=None, *, reconcile_at=None):
                     sources = excluded.sources,
                     transmitters = excluded.transmitters,
                     updated_at = CURRENT_TIMESTAMP
+                WHERE listening_tasks.satellite_name IS NOT excluded.satellite_name
+                   OR listening_tasks.max_elevation_deg IS NOT excluded.max_elevation_deg
+                   OR listening_tasks.modes IS NOT excluded.modes
+                   OR listening_tasks.mode_classification IS NOT excluded.mode_classification
+                   OR listening_tasks.sources IS NOT excluded.sources
+                   OR listening_tasks.transmitters IS NOT excluded.transmitters
             """, (
                 task_key,
                 int(task["norad_id"]),
@@ -1749,6 +1755,8 @@ def create_capture_session(session, session_key):
     }
     if session.get("capture_mode") is not None:
         metadata["capture_mode"] = session["capture_mode"]
+    if session.get("balance_live_segments"):
+        metadata["balance_live_segments"] = True
 
     task_keys = {
         str(task["task_key"])
@@ -1879,6 +1887,16 @@ def expire_capture_sessions(now=None):
     now_iso = _normalize_timestamp(now)
 
     with get_connection() as connection:
+        expired_session = connection.execute("""
+            SELECT 1
+            FROM capture_sessions
+            WHERE status IN ('planned', 'waiting')
+              AND julianday(planned_end_at) <= julianday(?)
+            LIMIT 1
+        """, (now_iso,)).fetchone()
+        if expired_session is None:
+            return {"sessions_expired": 0, "segments_cancelled": 0}
+
         connection.execute("BEGIN IMMEDIATE")
 
         segment_cursor = connection.execute("""
@@ -2817,7 +2835,11 @@ def record_decode_dispatch_result(segment_id, error=None, *, skipped_reason=None
                 UPDATE capture_segments
                 SET metadata = json_set(
                     metadata, '$.decode_dispatch_retry_at', ?,
-                    '$.decode_dispatch_error', ?
+                    '$.decode_dispatch_error', ?,
+                    '$.decode_dispatch_attempts',coalesce(json_extract(metadata,'$.decode_dispatch_attempts'),0)+1,
+                    '$.decode_dispatch_pending',CASE
+                        WHEN coalesce(json_extract(metadata,'$.decode_dispatch_attempts'),0)>=2 THEN 0
+                        ELSE 1 END
                 )
                 WHERE id = ? AND status = 'completed'
                   AND json_extract(metadata, '$.decode_dispatch_pending') = 1
@@ -3438,7 +3460,7 @@ def recover_stale_decode_jobs(now=None, timeout_seconds=1200):
 
         return cursor.rowcount
 
-def get_retryable_decode_jobs(now=None, limit=20):
+def get_retryable_decode_jobs(now=None, limit=20, *, prefer_telemetry=False):
     if now is None:
         now = datetime.now(timezone.utc).isoformat()
 
@@ -3457,12 +3479,15 @@ def get_retryable_decode_jobs(now=None, limit=20):
                         AND next_retry_at <= ?
                     )
               )
-            ORDER BY created_at ASC, id ASC
+            ORDER BY CASE WHEN ? AND decoder_name = 'orbcomm'
+                                AND status = 'pending' THEN 0 ELSE 1 END,
+                     created_at ASC, id ASC
             LIMIT ?
             """,
             (
                 MAX_DECODE_ATTEMPTS,
                 str(now),
+                int(prefer_telemetry),
                 max(1, int(limit)),
             ),
         ).fetchall()

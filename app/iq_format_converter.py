@@ -1,4 +1,3 @@
-import struct
 from typing import Iterable, Iterator
 
 
@@ -48,16 +47,9 @@ class IQFormatConverter:
 
         output = bytearray(len(chunk) * 2)
 
-        for index, value in enumerate(chunk):
-            signed_value = value if value < 128 else value - 256
-            converted_value = signed_value * 256
-
-            struct.pack_into(
-                "<h",
-                output,
-                index * 2,
-                converted_value,
-            )
+        # int8 * 256 in little-endian order is a zero low byte
+        # followed by the unchanged two's-complement input byte.
+        output[1::2] = bytes(chunk)
 
         return bytes(output)
 

@@ -86,17 +86,23 @@ class CaptureSegmentPlanner:
                 (task, rise_at, set_at)
             )
 
+        segment_span = timedelta(seconds=self.segment_duration_seconds)
+        session_span = end_at - start_at
+        segment_count, tail = divmod(session_span, segment_span)
+        if tail:
+            segment_count += 1
+        balance = session.get("balance_live_segments", False)
+
         segments = []
         segment_start = start_at
         segment_index = 1
 
         while segment_start < end_at:
-            segment_end = min(
-                segment_start + timedelta(
-                    seconds=self.segment_duration_seconds
-                ),
-                end_at,
-            )
+            if balance:
+                # Spread the remainder without leaving a short last window.
+                segment_end = start_at + session_span * segment_index / segment_count
+            else:
+                segment_end = min(segment_start + segment_span, end_at)
 
             overlapping_tasks = [
                 task

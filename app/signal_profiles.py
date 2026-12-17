@@ -9,6 +9,16 @@ AX25_AFSK_CHANNEL_BANDWIDTH_HZ = 25_000
 AX25_AFSK_RF_TRANSITION_HZ = 1_000
 
 
+def is_unisat_6_ax25_downlink(context):
+    return (
+        context.get("norad_id") == 40012
+        and context.get("frequency_hz") == 437_421_000
+        and context.get("protocol") == "AX25"
+        and context.get("modulation") == "FSK"
+        and context.get("symbol_rate") in (9_600, "9600")
+    )
+
+
 def channel_profile(context):
     """Return the input passband and minimum output sample rate for known signals."""
     protocol = context.get("protocol")
@@ -23,9 +33,26 @@ def channel_profile(context):
     ):
         return NUSAT_1_CHANNEL_BANDWIDTH_HZ, 192_000, NUSAT_1_RF_TRANSITION_HZ
 
+    if protocol == "ORBCOMM":
+        return 16_000, 48_000, 1_000
+
+    # Installed SatYAML profiles with missing or conflicting catalog baud rates.
+    if protocol == "AX100" and (context.get("norad_id"), context.get("frequency_hz")) in {
+        (56749, 435_450_000), (43804, 437_775_000), (43768, 436_600_000),
+    }:
+        return 40_000, 96_000, 1_000
+    if protocol == "AX25" and context.get("norad_id") == 39440 and context.get("frequency_hz") == 437_445_000:
+        return 40_000, 96_000, 1_000
+
+    if protocol == "AX25" and modulation == "FSK" and symbol_rate in (1200,2400,4800,9600,"1200","2400","4800","9600"):
+        return 40_000, 96_000, 1_000
+
+    if is_unisat_6_ax25_downlink(context):
+        return 40_000, 96_000, 1_000
+
     if protocol == "AX25" and modulation == "AFSK":
         try:
-            if float(symbol_rate) == 1_200:
+            if float(symbol_rate) in (1_200, 1_240):
                 return AX25_AFSK_CHANNEL_BANDWIDTH_HZ, 48_000, AX25_AFSK_RF_TRANSITION_HZ
         except (OverflowError, TypeError, ValueError):
             pass

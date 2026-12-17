@@ -23,6 +23,8 @@ class RuntimePlanner:
         guard_hz=0,
         estimate_doppler_bounds=False,
         decoder_registry=None,
+        live_backlog=None,
+        uhf_until=None,
     ):
         self.bandwidth_hz = int(bandwidth_hz)
         self.lookahead_seconds = int(lookahead_seconds)
@@ -30,6 +32,8 @@ class RuntimePlanner:
         self.frequency_tracker = frequency_tracker
         self.estimate_doppler_bounds = estimate_doppler_bounds
         self.decoder_registry = decoder_registry
+        self.live_backlog = live_backlog
+        self.uhf_until = uhf_until
 
         self.selector = RFWindowSelector(
             bandwidth_hz=self.bandwidth_hz,
@@ -85,6 +89,14 @@ class RuntimePlanner:
             limit=self.task_limit,
         )
 
+        if self.live_backlog is not None:
+            # The legacy night deadline must never exclude the VHF decoder.
+            tasks = [t for t in tasks if (
+                130_000_000 <= t["center_frequency_hz"] <= 150_000_000 or
+                430_000_000 <= t["center_frequency_hz"] <= 440_000_000
+            )]
+        elif self.uhf_until and now < self.uhf_until:
+            tasks = [task for task in tasks if 430_000_000 <= task["center_frequency_hz"] <= 440_000_000]
         candidate_count = len(tasks)
 
         active_task_keys = get_active_capture_task_keys(now=now)
@@ -106,11 +118,39 @@ class RuntimePlanner:
         if self.decoder_registry is not None:
             compatible = [task for task in tasks if self._has_compatible_decoder(task)]
             compatible_count = len(compatible)
-            if compatible:
+            if self.live_backlog is not None:
+                # Prefer passes already visible. Only reserve a future slot
+                # when no current window fits. Never gate either band on IQ count.
+                parse = self.selector._parse_time
+                compatible = [t for t in compatible if
+                    0 < (parse(t["set_at"]) - max(now, parse(t["rise_at"]))).total_seconds() <= 1200]
+                compatible_count = len(compatible)
+                active = [t for t in compatible if parse(t["rise_at"]) <= now]
+                orbital = [t for t in active if any(
+                    ctx["protocol"] == "ORBCOMM" for ctx in build_decoder_contexts({
+                        "transmitters": [dict(tx, norad_id=t["norad_id"], satellite_name=t["satellite_name"])
+                                         for tx in t.get("transmitters", [])]
+                    })
+                )]
+                for group in (orbital, active):
+                    if group:
+                        selection = self.selector.select(group, now=now)
+                        if selection is not None:
+                            break
+                if selection is None:
+                    future = sorted((t for t in compatible if parse(t["rise_at"]) > now),
+                                    key=lambda t: parse(t["rise_at"]))
+                    for task in future:
+                        selection = self.selector.select([task], now=now)
+                        if selection is not None:
+                            break
+            elif compatible:
                 selection = self.selector.select(compatible, now=now)
             policy = "decoder_preferred" if selection is not None else "rf_fallback"
-        if selection is None:
+        if selection is None and self.live_backlog is None:
             selection = self.selector.select(tasks, now=now)
+        elif selection is None:
+            policy = "live_no_eligible_target"
 
         decoder_summary = {}
         if compatible_count is not None:

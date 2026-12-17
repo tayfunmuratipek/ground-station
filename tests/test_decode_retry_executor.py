@@ -107,6 +107,26 @@ class TestDecodeRetryExecutor(unittest.TestCase):
             },
         )
 
+    def test_dispatch_is_rechecked_between_jobs(self):
+        actions = Mock()
+        actions.decoder.return_value = {"status": "partial"}
+        self.pipeline.retry_decode_job = actions.decoder
+        self.get_jobs.return_value = [{"id": 101}, {"id": 102}]
+        executor = DecodeRetryExecutor(
+            self.pipeline, batch_size=2, recover_dispatches=actions.dispatch,
+        )
+
+        with patch("app.decode_retry_executor.database.recover_stale_decode_jobs"):
+            report = executor.execute_once()
+
+        self.assertEqual(actions.mock_calls, [
+            call.dispatch(stop_event=None, limit=2),
+            call.decoder(101),
+            call.dispatch(stop_event=None, limit=2),
+            call.decoder(102),
+        ])
+        self.assertEqual(report["processed"], 2)
+
     def test_already_processed_jobs_are_skipped(self):
         self.get_jobs.return_value = [
             {"id": 101},

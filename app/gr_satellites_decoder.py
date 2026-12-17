@@ -10,6 +10,8 @@ from pathlib import Path
 from app.decoder_registry import DecoderDefinition
 
 from app.iq_channelizer import IQChannelizer
+from app.live_media import collect
+from app.ax25_telemetry import information, numeric_telemetry
 from app.iq_format_converter import IQFormatConverter
 from app.kiss_parser import KISSParser
 from app.storage_volume import StorageVolume
@@ -18,6 +20,10 @@ from app.signal_profiles import channel_profile
 
 class GrSatellitesDecoderError(RuntimeError):
     """Raised when gr-satellites decoding fails."""
+
+
+class GrSatellitesTimeout(GrSatellitesDecoderError):
+    retryable = False
 
 
 class GrSatellitesDecoder:
@@ -50,6 +56,7 @@ class GrSatellitesDecoder:
         scratch_min_free_bytes=512 * 1024**2,
         scratch_volume=None,
     ):
+        self.media_options = {}
         self.executable = str(executable)
         self.timeout_seconds = int(timeout_seconds)
         self.doppler_at = doppler_at
@@ -227,6 +234,20 @@ class GrSatellitesDecoder:
             str(kiss_path),
         ]
 
+        if self.scratch_dir and self.executable == "/usr/bin/gr_satellites":
+            if norad_id not in self.media_options:
+                try:
+                    help_text = subprocess.run([self.executable, str(norad_id), "--help"],
+                        capture_output=True, timeout=15, text=True, errors="replace").stdout
+                except (OSError, subprocess.TimeoutExpired):
+                    help_text = ""
+                self.media_options[norad_id] = [opt for opt in ("--file_output_path","--image_output_path")
+                    if opt in help_text.split() or opt+" " in help_text]
+            if self.media_options[norad_id]:
+                folder = input_path.parent / "products"
+                folder.mkdir()
+                for opt in self.media_options[norad_id]:
+                    command.extend([opt, str(folder)])
         environment = os.environ.copy()
 
         # Prevent external telemetry submission.
@@ -245,7 +266,7 @@ class GrSatellitesDecoder:
             )
 
         except subprocess.TimeoutExpired as exc:
-            raise GrSatellitesDecoderError(
+            raise GrSatellitesTimeout(
                 "gr-satellites execution timed out"
             ) from exc
 
@@ -360,9 +381,9 @@ class GrSatellitesDecoder:
         )
         # Bound the FFT and complex work buffers even when storage yields large chunks.
         blocks = (
-            chunk[offset:offset + 65_536]
+            chunk[offset:offset + 61_440]
             for chunk in chunks
-            for offset in range(0, len(chunk), 65_536)
+            for offset in range(0, len(chunk), 61_440)
         )
         return channelizer.convert_chunks(blocks)
 
@@ -376,7 +397,8 @@ class GrSatellitesDecoder:
         recording, metadata = self._get_recording_metadata(context)
 
         normalized_metadata = self._validate_metadata(metadata)
-        profile = channel_profile({**context, "norad_id": normalized_metadata["norad_id"]})
+        channel_context = {**context, "norad_id": normalized_metadata["norad_id"]}
+        profile = channel_profile(channel_context)
         if profile is not None:
             iq_chunks = self._prepare_channel(
                 recording, normalized_metadata, iq_chunks, float(context["frequency_hz"]), profile,
@@ -416,13 +438,29 @@ class GrSatellitesDecoder:
                     kiss_path=kiss_path,
                 )
 
+                products = collect(work_dir / "products", metadata["started_at"])
+                if products and not kiss_path.exists():
+                    return products
                 if not kiss_path.exists():
                     raise GrSatellitesDecoderError(
                         "gr-satellites did not create its KISS output file"
                     )
                 if kiss_path.stat().st_size > available - input_bytes:
                     raise GrSatellitesDecoderError("Decoder output exceeded the scratch budget")
-                return self._parse_messages(kiss_path, recording, metadata, normalized_metadata)
+                messages = self._parse_messages(kiss_path, recording, metadata, normalized_metadata)
+                if channel_context.get("protocol") == "AX25":
+                    valid = []
+                    for message in messages:
+                        info = information(bytes.fromhex(message["payload_hex"]))
+                        if info is None:
+                            continue
+                        fields = numeric_telemetry(info)
+                        if fields:
+                            message["metadata"]["aprs_telemetry"] = fields
+                            message["message_type"] = "aprs_telemetry"
+                        valid.append(message)
+                    return valid + products
+                return messages + products
 
 
 def load_supported_norad_ids(

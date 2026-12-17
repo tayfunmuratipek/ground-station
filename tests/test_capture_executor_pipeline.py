@@ -100,6 +100,37 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
                 database.initialize_database()
                 test_function(temp_dir)
 
+    def test_live_session_skips_only_window_without_tasks(self):
+        def run_test(temp_dir):
+            baseline, manager, storage = self.make_executor(temp_dir)
+            session = self.make_session()
+            start = datetime.fromisoformat(session["start_at"])
+            session["end_at"] = (start + timedelta(minutes=3)).isoformat()
+            first_task = session["tasks"][0]
+            first_task["set_at"] = (start + timedelta(seconds=30)).isoformat()
+            session["tasks"].append({
+                **first_task, "norad_id": 10002,
+                "rise_at": (start + timedelta(minutes=2)).isoformat(),
+                "set_at": session["end_at"],
+            })
+            plan = {"status": "planned", "candidate_count": 2, "session": session}
+            executor = CaptureExecutor(
+                planner=Mock(build_plan=Mock(return_value=plan)),
+                segment_manager=manager, dry_run=False, pipeline=baseline.pipeline,
+            )
+            first = executor.execute_once(now=start)
+            segments = manager.get_segments(first["session_key"])
+            self.assertEqual([item["status"] for item in segments],
+                             ["completed", "cancelled", "planned"])
+            self.assertIn("No listening task", segments[1]["error_message"])
+            self.assertIsNone(segments[1]["iq_file_path"])
+
+            last = executor.execute_once(now=start + timedelta(minutes=2))
+            self.assertEqual(last["status"], "completed", last)
+            self.assertEqual(last["segments_completed"], 2)
+
+        self.run_with_database(run_test)
+
     def test_live_executor_reads_v4l_adapter_and_leaves_dry_run_sessions_alone(self):
         def run_test(temp_dir):
             baseline, manager, storage = self.make_executor(temp_dir)
@@ -148,6 +179,7 @@ class TestCaptureExecutorPipeline(unittest.TestCase):
 
             live_session = database.get_capture_session(result["session_key"])
             self.assertEqual(live_session["metadata"]["capture_mode"], "live")
+            self.assertTrue(live_session["metadata"]["balance_live_segments"])
             segment = manager.get_segments(result["session_key"])[0]
             recording = storage.read_recording(segment["iq_file_path"])
             self.assertEqual(segment["status"], "completed")

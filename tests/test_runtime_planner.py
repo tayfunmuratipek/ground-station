@@ -474,5 +474,64 @@ class TestRuntimePlanner(unittest.TestCase):
         self.assertEqual(result["candidate_count"], 0)
 
 
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_live_bands_during_backlog(self, get_tasks):
+        from app.orbcomm_decoder import register_orbcomm_decoder
+        registry = DecoderRegistry()
+        register_orbcomm_decoder(registry, doppler_at=Mock())
+        registry.register(DecoderDefinition(name="uhf", decoder=Mock(), available=True,
+            fallback=True, supported_norad_ids={40012}))
+        def task(n, f, rise):
+            t = self.make_task(n, f, rise, 250)
+            t["transmitters"] = [dict(frequency_type="exact", low_hz=f, high_hz=f,
+                                     modulation="FSK", framing="AX.25", baudrate=9600)]
+            return t
+        uhf = task(40012, 437421000, -10)
+        vhf = task(41189, 137800000, -10)
+        for count in (0, 12, 18, 24, 100):
+            for deadline in (-1, 3600):
+                p = RuntimePlanner(bandwidth_hz=240000, decoder_registry=registry,
+                    uhf_until=self.now+timedelta(seconds=deadline), live_backlog=lambda: count)
+                for tasks, target in (([uhf], 40012), ([vhf], 41189), ([uhf, vhf], 41189),
+                                      ([uhf, task(41189, 137800000, 30)], 40012)):
+                    get_tasks.return_value = tasks
+                    self.assertEqual(p.build_plan(self.now)["session"]["tasks"][0]["norad_id"], target)
+                get_tasks.return_value = [task(40012, 401000000, 0)]
+                self.assertIsNone(p.build_plan(self.now)["session"])
+
+    def test_decode_waits_for_orbits(self):
+        from app.decode_retry_executor import DecodeRetryExecutor
+        worker = DecodeRetryExecutor(Mock(), ready=lambda: False, live_priority=True)
+        with patch("app.database.get_retryable_decode_jobs") as fetch:
+            self.assertEqual(worker.execute_once()["selected"], 0)
+            fetch.assert_not_called()
+
+    def test_timeout_does_not_repeat_same_iq(self):
+        from app.gr_satellites_decoder import GrSatellitesTimeout
+        from app.decoder_pipeline import DecoderPipeline
+        pipeline = Mock()
+        definition = Mock()
+        definition.decoder.side_effect = GrSatellitesTimeout("timeout")
+        from threading import Lock
+        pipeline._decoder_lock = Lock()
+        with patch("app.database.finish_decode_job", return_value=True) as finish:
+            result = DecoderPipeline._decode_recording_with_definition(
+                pipeline, {"iq_file_path":"sample.iq"}, {}, definition,
+                decode_job_id=1, attempt_count=1)
+            self.assertEqual(result["status"], "failed")
+            self.assertFalse(finish.call_args.kwargs["retryable"])
+
+    def test_overnight_channel_profiles(self):
+        from app.signal_profiles import channel_profile
+        for n, f, protocol, modulation, baud in (
+            (22825,436795000,"AX25","AFSK",1240), (56749,435450000,"AX100","MSK",None),
+            (43804,437775000,"AX100","MSK",None), (43768,436600000,"AX100","FSK",None),
+        ):
+            profile = channel_profile(dict(norad_id=n, frequency_hz=f, protocol=protocol,
+                                           modulation=modulation, symbol_rate=baud))
+            self.assertLessEqual(profile[1], 96000)
+
+
 if __name__ == "__main__":
     unittest.main()

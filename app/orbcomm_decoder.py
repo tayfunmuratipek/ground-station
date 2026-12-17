@@ -6,13 +6,24 @@ import math
 from app.decoder_registry import DecoderDefinition
 
 
-# Restrict routing to the channel verified in a real station recording.
+# Only 137.800 MHz has a station ephemeris reference. Others are candidates.
 # FM112 and FM116 can share this channel, so publication uses the RF ID.
-TESTED_CHANNELS = {41189: (137_800_000,)}
+TESTED_CHANNELS = {
+    41189: (137_800_000, 137_662_500),
+    41182: (137_287_500,),
+    41179: (137_287_500, 137_740_000),
+}
+
+
+def orbcomm_frequency(norad, frequency):
+    for nominal in TESTED_CHANNELS.get(norad, ()):
+        if abs(frequency - nominal) <= 25 or frequency == nominal + 500 and nominal % 1000 == 500:
+            return nominal
+    return None
 
 
 def supports_orbcomm(norad, frequency):
-    return any(abs(frequency - nominal) <= 25 for nominal in TESTED_CHANNELS.get(norad, ()))
+    return orbcomm_frequency(norad, frequency) is not None
 
 
 BAUD = 4800

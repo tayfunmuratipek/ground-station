@@ -238,6 +238,18 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
 
         self.assertEqual(result["inserted"], 1)
 
+        # A repeat schedule must not dirty an unchanged row.
+        with database.get_connection(self.database_path) as connection:
+            connection.execute(
+                "UPDATE listening_tasks SET updated_at = '2000-01-01 00:00:00'"
+            )
+        database.save_listening_tasks([task], database_path=self.database_path)
+        with database.get_connection(self.database_path) as connection:
+            timestamp = connection.execute(
+                "SELECT updated_at FROM listening_tasks"
+            ).fetchone()["updated_at"]
+        self.assertEqual(timestamp, "2000-01-01 00:00:00")
+
         window_tasks = database.get_listening_tasks_in_window(
             "2030-01-01T10:15:00+00:00",
             "2030-01-01T10:45:00+00:00",
@@ -1891,6 +1903,20 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
         )
 
         return job_id, segment_id
+
+    def test_live_queue_alternates_telemetry_and_backlog(self):
+        from app.decode_retry_executor import DecodeRetryExecutor
+        from unittest.mock import Mock, call
+        first, segment = self._create_decode_job_fixture()
+        key = database.get_decode_job(first)["capture_session_key"]
+        fast = database.create_decode_job(segment, key, 41189, "orbcomm")
+        pipeline = Mock()
+        pipeline.retry_decode_job.return_value = {"status": "partial"}
+        executor = DecodeRetryExecutor(pipeline, live_priority=True)
+        for _ in range(3):
+            self.assertEqual(executor.execute_once()["selected"], 1)
+        self.assertEqual(pipeline.retry_decode_job.call_args_list,
+                         [call(fast), call(first), call(fast)])
 
     def test_create_decode_job_and_read_it(self):
         job_id, segment_id = self._create_decode_job_fixture()

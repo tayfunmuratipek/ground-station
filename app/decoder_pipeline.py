@@ -772,12 +772,13 @@ class DecoderPipeline:
         decode_job_id=None,
         attempt_count=None,
     ):
-        def finish_job(status, error=None):
+        def finish_job(status, error=None, *, retryable=True):
             if decode_job_id is not None:
                 finished = database.finish_decode_job(
                     decode_job_id,
                     status,
                     error=error,
+                    retryable=retryable,
                     expected_attempt=attempt_count,
                 )
                 if not finished:
@@ -820,7 +821,7 @@ class DecoderPipeline:
                     decoder_name=definition.name,
                     error=exc,
                 )
-                finish_job("failed", error=str(exc))
+                finish_job("failed", error=str(exc), retryable=getattr(exc, "retryable", True))
                 return {
                     "status": "failed",
                     "decoder": definition.name,

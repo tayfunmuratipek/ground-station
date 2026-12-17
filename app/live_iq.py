@@ -1,0 +1,96 @@
+"""Reclaim completed live IQ after decoder and publication acknowledgement."""
+import json
+import logging
+from pathlib import Path
+from app import database
+
+log = logging.getLogger(__name__)
+
+
+def outstanding():
+    with database.get_connection() as db:
+        return db.execute("""
+            SELECT count(*) FROM capture_segments s JOIN capture_sessions c
+            ON c.session_key=s.capture_session_key
+            WHERE s.status='completed' AND s.iq_file_path IS NOT NULL
+              AND json_extract(c.metadata,'$.capture_mode')='live'
+        """).fetchone()[0]
+
+
+# Messages and receipts are the archive. Keep the samples while any consumer
+# still needs them, including the interval before the publisher enrolls a row.
+READY = """
+    SELECT s.id,s.iq_file_path,s.file_size_bytes,s.metadata
+    FROM capture_segments s JOIN capture_sessions c ON c.session_key=s.capture_session_key
+    WHERE (s.status='completed' OR (s.status IN ('failed','cancelled')
+           AND c.status IN ('completed','failed','expired','cancelled') AND c.next_retry_at IS NULL))
+      AND s.iq_file_path IS NOT NULL
+      AND json_extract(c.metadata,'$.capture_mode')='live'
+      AND coalesce(json_extract(s.metadata,'$.decode_dispatch_pending'),0)=0
+      AND NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
+          AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL))
+      AND NOT EXISTS (SELECT 1 FROM messages m
+          LEFT JOIN public_publish_queue q ON q.message_id=m.id
+          LEFT JOIN public_publish_batches b ON b.id=q.batch_id
+          WHERE m.capture_segment_id=s.id AND b.confirmed_at IS NULL
+          AND (q.message_id IS NOT NULL OR (m.decode_status='decoded'
+              AND (m.decoder='orbcomm' OR m.message_type IN ('aprs_telemetry','satellite_media')))))
+      AND NOT EXISTS (SELECT 1 FROM capture_segments other
+          WHERE other.id<>s.id AND other.iq_file_path=s.iq_file_path)
+"""
+
+
+def owned_pair(root, path):
+    iq = Path(path)
+    sidecar = iq.with_suffix('.json')
+    if (not iq.is_absolute() or not iq.is_relative_to(root) or iq.resolve() != iq
+            or not iq.match('capture_*.iq') or sidecar.is_symlink() or iq.is_symlink()):
+        raise ValueError('Unsafe recording path')
+    return iq, sidecar
+
+
+def reclaim(root, limit=32):
+    root = Path(root).resolve(strict=True)
+    with database.get_connection() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS iq_unlink_queue(
+            segment_id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL)""")
+        candidates = db.execute(READY + ' ORDER BY s.id LIMIT ?', (limit,)).fetchall()
+    for sid, path, size, metadata in candidates:
+        try:
+            iq, sidecar = owned_pair(root, path)
+            info = json.loads(sidecar.read_text())
+            if (info.get('capture_segment_id') != sid or info.get('file_path') != path
+                    or info.get('sha256') != json.loads(metadata).get('iq_sha256')
+                    or not info.get('sha256') or iq.stat().st_size != size):
+                log.warning('IQ ownership mismatch for segment %s', sid)
+                continue
+        except (OSError, ValueError, AttributeError):
+            log.exception('Unable to verify IQ for segment %s', sid)
+            continue
+        with database.get_connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute(READY + ' AND s.id=? AND s.iq_file_path=?', (sid,path)).fetchone():
+                continue
+            db.execute("INSERT INTO iq_unlink_queue VALUES(?,?)", (sid,path))
+            db.execute("""UPDATE capture_segments SET iq_file_path=NULL,file_size_bytes=NULL,
+                metadata=json_remove(metadata,'$.iq_metadata_file_path'),updated_at=CURRENT_TIMESTAMP
+                WHERE id=?""", (sid,))
+            db.execute("UPDATE capture_sessions SET iq_file_path=NULL,file_size_bytes=NULL WHERE iq_file_path=?", (path,))
+            db.execute("UPDATE messages SET raw_file_path=NULL WHERE capture_segment_id=? AND raw_file_path=?", (sid,path))
+    # Crash safe: paths are durable before unlink and never reused by the writer.
+    with database.get_connection() as db:
+        pending = db.execute('SELECT segment_id,path FROM iq_unlink_queue').fetchall()
+    removed = 0
+    for sid,path in pending:
+        try:
+            for file in owned_pair(root,path):
+                file.unlink(missing_ok=True)
+        except (OSError,ValueError):
+            log.exception('IQ unlink deferred for segment %s',sid)
+            continue
+        with database.get_connection() as db:
+            db.execute('DELETE FROM iq_unlink_queue WHERE segment_id=? AND path=?',(sid,path))
+        removed += 1
+    if removed:
+        log.info("Reclaimed %s finished live IQ segments", removed)
+    return removed

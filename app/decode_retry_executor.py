@@ -16,7 +16,7 @@ class DecodeRetryExecutor:
     Job ownership is acquired atomically by DecoderPipeline.
     """
 
-    def __init__(self, decoder_pipeline, batch_size=20, *, recover_dispatches=None):
+    def __init__(self, decoder_pipeline, batch_size=20, *, recover_dispatches=None, live_priority=False, cleanup=None, ready=None):
         if decoder_pipeline is None:
             raise ValueError("Decoder pipeline is required")
 
@@ -27,6 +27,10 @@ class DecodeRetryExecutor:
 
         self.decoder_pipeline = decoder_pipeline
         self.batch_size = batch_size
+        self.live_priority = live_priority
+        self.cleanup = cleanup
+        self.ready = ready
+        self._prefer_telemetry = True
         self.recover_dispatches = recover_dispatches
 
     def execute_once(self, stop_event=None):
@@ -34,9 +38,27 @@ class DecodeRetryExecutor:
             database.recover_stale_decode_jobs()
             self.recover_dispatches(stop_event=stop_event, limit=self.batch_size)
 
-        jobs = database.get_retryable_decode_jobs(
-            limit=self.batch_size,
-        )
+        if self.cleanup is not None:
+            try:
+                self.cleanup()
+            except Exception:
+                logger.exception("Live IQ cleanup deferred")
+
+        if self.ready is not None and not self.ready():
+            # Doppler needs a loaded orbit catalog. Do not spend a retry on startup.
+            jobs = []
+        elif self.live_priority:
+            # Reconsider fresh telemetry after each job. Reserve alternate
+            # turns for the oldest eligible job, including due retries.
+            jobs = database.get_retryable_decode_jobs(
+                limit=1, prefer_telemetry=self._prefer_telemetry,
+            )
+            if jobs:
+                self._prefer_telemetry = not self._prefer_telemetry
+            else:
+                self._prefer_telemetry = True
+        else:
+            jobs = database.get_retryable_decode_jobs(limit=self.batch_size)
 
         report = {
             "selected": len(jobs),
@@ -54,6 +76,10 @@ class DecodeRetryExecutor:
             if stop_event is not None and stop_event.is_set():
                 report["deferred"] = len(jobs) - index
                 break
+
+            # Newly completed IQ must reach the queue even during a long retry batch.
+            if index > 0 and self.recover_dispatches is not None:
+                self.recover_dispatches(stop_event=stop_event, limit=self.batch_size)
 
             job_id = job["id"]
 

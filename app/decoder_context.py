@@ -1,5 +1,5 @@
 from app.mode_normalizer import normalize_modes
-from app.orbcomm_decoder import supports_orbcomm
+from app.orbcomm_decoder import orbcomm_frequency
 
 
 def build_decoder_contexts(segment):
@@ -42,7 +42,15 @@ def build_decoder_contexts(segment):
         ):
             continue
 
-        if supports_orbcomm(norad_id, low_hz):
+        # Installed MTCUBE-2 YAML points to the catalog's GREENCUBE ID.
+        if norad_id == 53109 and "GREENCUBE" in str(satellite_name).upper():
+            continue
+        # AISTECHSAT-2 SatYAML only defines 436.600 MHz.
+        if norad_id == 43768 and low_hz != 436_600_000:
+            continue
+        nominal = orbcomm_frequency(norad_id, low_hz)
+        if nominal is not None:
+            low_hz = nominal
             signal = (norad_id, low_hz)
             if signal not in orbcomm_channels:
                 orbcomm_channels.add(signal)

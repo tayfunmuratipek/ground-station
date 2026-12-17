@@ -40,7 +40,7 @@ class TestCaptureExecutor(unittest.TestCase):
             self.assertEqual(
                 calls.mock_calls,
                 [
-                    call.execution(now=now),
+                    call.execution(now=now, use_wall_clock=False),
                     call.reconcile(now=now),
                 ],
             )

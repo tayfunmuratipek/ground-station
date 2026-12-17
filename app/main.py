@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import signal
 import shutil
 import threading
@@ -22,6 +23,7 @@ from app.listening_scheduler import ListeningScheduler
 from app.capture_executor import CaptureExecutor
 from app.capture_pipeline import CapturePipeline
 from app.retention import run_retention_report
+from app.live_iq import outstanding, reclaim
 from app.orbcomm_decoder import register_orbcomm_decoder
 from app.iq_storage import IQStorage
 from app.storage_volume import StorageVolume
@@ -117,11 +119,16 @@ def live_capture_source(sdr):
     sample_rate = int(sdr.get("sample_rate_hz", 2_000_000))
     if not 0 < sample_rate < 2**32:
         raise ValueError("Invalid live SDR sample rate")
+    startup_grace = float(sdr.get("startup_grace_seconds", 5))
+    if not math.isfinite(startup_grace) or startup_grace < 0:
+        raise ValueError("SDR startup grace must be finite and nonnegative")
     gain = sdr.get("gain_db")
     return partial(
         RtlSdrIQSource,
         executable=executable,
         sample_rate_hz=sample_rate,
+        startup_grace_seconds=startup_grace,
+        usb_power_recovery=sdr.get("usb_power_recovery") is True,
         device_index=sdr.get("device_index", 0),
         gain_db=None if gain == "auto" else gain,
         ppm=sdr.get("ppm", 0),
@@ -137,7 +144,11 @@ def start_ground_station():
     signal.signal(signal.SIGINT, handle_shutdown)
 
     config = load_config()
-    source_factory = live_capture_source(config["sdr"])
+    sdr = dict(config["sdr"])
+    # Narrow live windows keep capture, RF planning and recorded metadata in sync.
+    if sdr.get("capture_mode") == "live":
+        sdr["sample_rate_hz"] = sdr.get("live_channel_sample_rate_hz", min(240_000, int(sdr.get("sample_rate_hz", 2_000_000))))
+    source_factory = live_capture_source(sdr)
     setup_logging(config)
 
     station = config["station"]
@@ -196,6 +207,7 @@ def start_ground_station():
     register_gr_satellites_decoder(
         decoder_registry,
         doppler_at=tracker.get_doppler,
+        timeout_seconds=120,
         scratch_dir=config["storage"].get(
             "decoder_scratch_dir", Path(config["storage"]["raw_dir"]).parent / "decoder-work",
         ),
@@ -205,12 +217,15 @@ def start_ground_station():
     )
 
     frequency_tracker = FrequencyTracker(tracker)
+    if source_factory:
+        logging.info("Live selection 130-150 and 430-440 MHz, %d S/s", source_factory.keywords["sample_rate_hz"])
     planner = RuntimePlanner(
         bandwidth_hz=source_factory.keywords["sample_rate_hz"] if source_factory else 2_000_000,
         frequency_tracker=frequency_tracker,
         guard_hz=config["sdr"].get("rf_guard_hz", 0),
         estimate_doppler_bounds=True,
         decoder_registry=decoder_registry if source_factory is not None else None,
+        live_backlog=outstanding if source_factory else None,
     )
 
     decoder_pipeline = DecoderPipeline(
@@ -228,12 +243,15 @@ def start_ground_station():
     decode_retry_executor = DecodeRetryExecutor(
         decoder_pipeline=decoder_pipeline,
         batch_size=20,
+        ready=(lambda: bool(tracker.satellites)) if source_factory else None,
+        live_priority=source_factory is not None,
+        cleanup=partial(reclaim, iq_storage.base_dir) if source_factory else None,
         recover_dispatches=capture_pipeline.recover_pending_decode_dispatches,
     )
 
     decode_retry_worker = DecodeRetryWorker(
         executor=decode_retry_executor,
-        interval_seconds=10,
+        interval_seconds=1 if source_factory is not None else 10,
     )
 
     recovered_recordings = capture_pipeline.recover_interrupted_recordings()

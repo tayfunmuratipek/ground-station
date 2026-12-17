@@ -1,0 +1,131 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from app import database
+from app.live_iq import reclaim
+from app.decoder_context import build_decoder_contexts
+from app.ax25_telemetry import information, numeric_telemetry
+from app.public_publish import PublicationQueue
+from app.public_export import public_telemetry
+
+
+class LiveIQTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        db = patch.object(database, 'DATABASE_PATH', self.root/'test.db')
+        db.start()
+        self.addCleanup(db.stop)
+        database.initialize_database()
+        self.queue = PublicationQueue(database.DATABASE_PATH)
+        self.queue.enroll_new()
+        database.create_capture_session({
+            'start_at':'2026-12-16T12:00:00Z','end_at':'2026-12-16T12:01:00Z',
+            'center_frequency_hz':137800000,'low_hz':137780000,'high_hz':137820000,
+            'bandwidth_hz':40000,'capture_mode':'live'}, 'session')
+        self.sid = database.create_capture_segment('session')
+        self.iq = self.root/'capture_demo.iq'
+        self.iq.write_bytes(b'12')
+        self.iq.with_suffix('.json').write_text(json.dumps({
+            'capture_segment_id':self.sid,'file_path':str(self.iq),'sha256':'test'}))
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_segments SET status='completed',iq_file_path=?,file_size_bytes=2,metadata=?",
+                       (str(self.iq),json.dumps({'iq_sha256':'test'})))
+
+    def test_incomplete_dispatch_and_retries_block_cleanup(self):
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_segments SET metadata=json_set(metadata,'$.decode_dispatch_pending',1)")
+        self.assertEqual(reclaim(self.root),0)
+        database.record_decode_dispatch_result(self.sid)
+        jid=database.create_decode_job(self.sid,'session',41189,'orbcomm')
+        self.assertEqual(reclaim(self.root),0)
+        database.claim_decode_job(jid)
+        self.assertEqual(reclaim(self.root),0)
+        database.finish_decode_job(jid,'failed',error='temporary')
+        self.assertEqual(reclaim(self.root),0)
+        with database.get_connection() as db:
+            db.execute("UPDATE decode_jobs SET status='partial',next_retry_at=NULL")
+        self.assertEqual(reclaim(self.root),1)
+        self.assertFalse(self.iq.exists())
+        self.assertEqual(reclaim(self.root),0)
+
+    def test_unlink_retry(self):
+        with patch.object(Path,'unlink',side_effect=PermissionError), self.assertLogs('app.live_iq'):
+            self.assertEqual(reclaim(self.root),0)
+        self.assertTrue(self.iq.exists())
+        self.assertEqual(reclaim(self.root),1)
+
+    def test_wrong_root(self):
+        folder=self.root/'other'
+        folder.mkdir()
+        with self.assertLogs('app.live_iq'):
+            self.assertEqual(reclaim(folder),0)
+        self.assertTrue(self.iq.exists())
+
+    def test_fm110(self):
+        tx={'norad_id':41182,'satellite_name':'ORBCOMM FM110','frequency_type':'exact',
+            'low_hz':137288000,'high_hz':137288000}
+        ctx=build_decoder_contexts({'transmitters':[tx,tx]})
+        self.assertEqual([x['frequency_hz'] for x in ctx],[137287500])
+        self.assertEqual(build_decoder_contexts({'transmitters':[
+            dict(tx,norad_id=53109,satellite_name='GREENCUBE (IO-117)',mode='AFSK',framing='AX.25')]}),[])
+
+    def test_aprs_no_free_text_and_ack_required(self):
+        self.assertIsNone(information(b'12'))
+        addr=bytes(c<<1 for c in b'DEST  ')+b'\x60'+bytes(c<<1 for c in b'SOURCE')+b'\x61'
+        frame=addr+b'\x03\xf0T#025,011,022,033,044,055,01010101private'
+        data=numeric_telemetry(information(frame))
+        self.assertEqual(data['channels'],[11,22,33,44,55])
+        self.assertIsNone(numeric_telemetry(information(frame.replace(b'055',b'999'))))
+        database.save_message({'satellite_name':'SAT','norad_id':123,'decoder':'gr-satellites',
+            'protocol':'AX25','message_type':'aprs_telemetry','capture_session_key':'session',
+            'capture_segment_id':self.sid,'captured_at':'2026-12-16T12:00:05Z',
+            'decode_status':'decoded','payload_hex':frame.hex(),'metadata':{'aprs_telemetry':data}})
+        self.assertEqual(reclaim(self.root),0)
+        self.queue.enroll_new()
+        batch=self.queue.next_batch(0)
+        msg=self.queue.messages(batch['id'])[0]
+        self.assertIn('APRS telemetry',msg['decoded_message'])
+        self.assertNotIn('private',str(msg))
+        self.assertEqual(reclaim(self.root),0)
+        self.queue.confirm(batch['id'])
+        self.assertEqual(reclaim(self.root),1)
+
+    def test_audio_publication_and_readback(self):
+        import wave
+        from app.live_media import collect
+        from app.public_publish import merge_batch, prepare_products, verify_pages
+        from app.public_export import write_json
+        with wave.open(str(self.root/'sample.wav'),'wb') as f:
+            f.setparams((1,2,8000,0,'NONE',''))
+            f.writeframes(bytes(16000))
+        products=collect(self.root,'2026-12-16T12:00:05Z')
+        self.assertEqual(len(products),1)
+        database.save_message(dict(products[0],satellite_name='SAT',norad_id=123,decoder='gr-satellites',
+            protocol='AX25',capture_session_key='session',capture_segment_id=self.sid))
+        self.queue.enroll_new()
+        batch=self.queue.next_batch(0)['id']
+        messages=self.queue.messages(batch)
+        public=self.root/'public'
+        (public/'messages').mkdir(parents=True)
+        write_json(public/'messages/index.json',{'schema_version':2,'pages':[]})
+        write_json(public/'latest.json',{'schema_version':1,'messages':[]})
+        clean=prepare_products(public,messages)
+        self.assertNotIn('_product',clean[0])
+        merge_batch(public,batch,clean)
+        read=lambda name:(public/name).read_bytes()
+        self.assertTrue(verify_pages(read,batch,read('publications/'+batch+'.json'),messages))
+        self.assertEqual(reclaim(self.root),0)
+        self.queue.confirm(batch)
+        self.assertEqual(reclaim(self.root),1)
+
+    def test_uhf_window(self):
+        from app.runtime_planner import RuntimePlanner
+        from datetime import datetime,timezone,timedelta
+        now=datetime.now(timezone.utc)
+        planner=RuntimePlanner(uhf_until=now+timedelta(hours=1))
+        with patch('app.runtime_planner.get_listening_tasks_in_window',return_value=[{'center_frequency_hz':137800000}]),patch('app.runtime_planner.get_active_capture_task_keys',return_value=set()):
+            self.assertIsNone(planner.build_plan(now)['session'])

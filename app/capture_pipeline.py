@@ -1,5 +1,6 @@
 import json
 import logging
+from itertools import chain
 from uuid import uuid4
 from datetime import datetime, timezone
 from app import database
@@ -205,7 +206,20 @@ class CapturePipeline:
     def _write_source_recording(self, source, duration_seconds, **recording_options):
         chunks = source.read_chunks(duration_seconds=duration_seconds)
         try:
-            return self.iq_storage.write_recording(iq_data=chunks, **recording_options)
+            if getattr(source, "usb_power_recovery", False) is True:
+                # The first chunk can arrive on the second attempt. File and
+                # Doppler timestamps must refer to the attempt that delivered IQ.
+                first = next(chunks)
+                if source.retry_started_at is not None:
+                    recording_options["started_at"] = source.retry_started_at
+                    recording_options["metadata"] = {
+                        **recording_options["metadata"],
+                        "usb_power_recovered": True,
+                    }
+                iq_data = chain((first,), chunks)
+            else:
+                iq_data = chunks
+            return self.iq_storage.write_recording(iq_data=iq_data, **recording_options)
         finally:
             close = getattr(chunks, "close", None)
             if close is not None:
@@ -556,14 +570,15 @@ class CapturePipeline:
         Process only planned segments whose scheduled time window
         contains the supplied current time.
 
-        Future and expired segments are left untouched.
-        This method never creates segments.
+        Future segments are left untouched and expired segments are cancelled.
+        In real-time operation, capture at most one due segment per check.
         """
 
         if not session_key:
             raise ValueError("Capture session key is required")
 
-        if now is None:
+        use_wall_clock = now is None
+        if use_wall_clock:
             now = datetime.now(timezone.utc)
 
         if now.tzinfo is None:
@@ -623,6 +638,10 @@ class CapturePipeline:
 
         results = []
 
+        # In real-time operation return after one hardware read so the
+        # executor can reconcile failures and plan against a fresh clock.
+        if use_wall_clock:
+            due_segments = due_segments[:1]
         for segment in due_segments:
             results.append(
                 self._capture_existing_segment(

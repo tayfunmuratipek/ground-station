@@ -7,17 +7,19 @@ import tempfile
 from app import database
 from app.capture_pipeline import CapturePipeline
 from app.capture_segment_manager import CaptureSegmentManager
+from app.decode_retry_executor import DecodeRetryExecutor
 from app.decoder_pipeline import DecoderPipeline
 from app.decoder_registry import DecoderRegistry
 from app.iq_storage import IQStorage
+from app.live_iq import reclaim
 from app.orbcomm_decoder import register_orbcomm_decoder
 from app.public_export import write_json
-from app.public_publish import PublicationQueue, merge_batch
+from app.public_publish import PublicationQueue, merge_batch, verify_pages
 from app.validate_public_archive import verify_public_archive
 
 
 class ReplaySource:
-    def __init__(self, path):
+    def __init__(self, path, **options):
         self.path = path
 
     def get_metadata(self):
@@ -62,16 +64,29 @@ def main():
             # Exercise the live-only filter inside a disposable database.
             "capture_mode": "live",
         }, "orbcomm-replay")
-        replay = pipeline.capture_segment(
-            "orbcomm-replay", duration_seconds=48, source_options={"path": args.iq},
-            session_metadata={"transmitters": [{
+        database.create_capture_segment(
+            "orbcomm-replay", sample_rate_hz=50000, center_frequency_hz=137800000,
+            metadata={"duration_seconds": 48, "planned_start_at": now.isoformat(),
+                      "planned_end_at": (now + timedelta(seconds=48)).isoformat(),
+                      "transmitters": [{
                 "norad_id": 41189, "satellite_name": "ORBCOMM FM116", "frequency_type": "exact",
                 "low_hz": 137800000, "high_hz": 137800000, "mode": "FM",
             }]},
         )
-        print("Decode results:", replay["decoding"])
-        if len(replay["decoding"]) != 1 or replay["decoding"][0]["status"] != "decoded":
-            raise SystemExit("ORBCOMM dispatch or decode failed.")
+        pipeline.process_due_segments(
+            "orbcomm-replay", now=now, source_options={"path": args.iq}, defer_decode=True,
+        )
+        if len(database.get_pending_decode_dispatches()) != 1:
+            raise SystemExit("Expected one deferred segment.")
+        executor = DecodeRetryExecutor(
+            pipeline.decoder_pipeline, live_priority=True, recover_dispatches=pipeline.recover_pending_decode_dispatches,
+        )
+        report = executor.execute_once()
+        print("Automatic queue:", report)
+        if report["decoded"] != 1 or database.get_pending_decode_dispatches():
+            raise SystemExit("Deferred ORBCOMM dispatch or decode failed.")
+        if reclaim(storage.base_dir):
+            raise SystemExit("IQ deleted before enrollment")
         queue.enroll_new()
         batch = queue.next_batch(0)
         messages = queue.messages(batch["id"]) if batch else []
@@ -93,6 +108,16 @@ def main():
         merge_batch(public, batch["id"], messages)
         if verify_public_archive(public) != (1, 2, 0):
             raise SystemExit("Public archive verification failed.")
+        if reclaim(storage.base_dir):
+            raise SystemExit("IQ deleted before confirmation")
+        receipt = (public / "publications" / (batch["id"]+".json")).read_bytes()
+        if not verify_pages(lambda key: (public/key).read_bytes(), batch["id"], receipt, messages):
+            raise SystemExit("Local Pages readback failed")
+        queue.confirm(batch["id"])
+        if reclaim(storage.base_dir) != 1 or list(storage.base_dir.rglob("*.iq")):
+            raise SystemExit("Confirmed IQ was not reclaimed")
+        if verify_public_archive(public) != (1, 2, 0) or reclaim(storage.base_dir):
+            raise SystemExit("Cleanup changed the archive or repeated work")
         print("OK: 2 readable telemetry messages, 2 public queue entries, valid archive")
 
 

@@ -1,0 +1,79 @@
+"""Handle bounded, complete products emitted by a satellite file decoder."""
+import base64
+import hashlib
+import io
+import re
+import struct
+import wave
+import zlib
+
+LIMIT = 4 * 1024**2
+TYPES = {'png':'Image','jpg':'Image','wav':'Audio','mp4':'Video'}
+
+
+def product_type(data):
+    if not 16 <= len(data) <= LIMIT:
+        return None
+    if data.startswith(b'RIFF') and data[8:12]==b'WAVE' and int.from_bytes(data[4:8],'little')+8 == len(data):
+        try:
+            with wave.open(io.BytesIO(data)) as w:
+                count = w.getnframes()
+                if count and len(w.readframes(count)) == count*w.getsampwidth()*w.getnchannels():
+                    return 'wav'
+        except (ValueError,wave.Error,EOFError,struct.error):
+            return None
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        i=8
+        chunks=[]
+        while i+12<=len(data):
+            size=int.from_bytes(data[i:i+4],'big')
+            end=i+8+size
+            if end+4>len(data) or zlib.crc32(data[i+4:end])!=int.from_bytes(data[end:end+4],'big'):
+                return None
+            chunks.append(data[i+4:i+8])
+            i=end+4
+        if i==len(data) and chunks[:1]==[b'IHDR'] and b'IDAT' in chunks and chunks[-1:]==[b'IEND']:
+            return 'png'
+    if (data.startswith(b'\xff\xd8\xff') and data.endswith(b'\xff\xd9') and b'\xff\xda' in data
+            and any(marker in data for marker in (b'\xff\xc0',b'\xff\xc2'))):
+        return 'jpg'
+    if data[4:8]==b'ftyp':
+        pos=0
+        boxes=set()
+        while pos+8<=len(data):
+            size=int.from_bytes(data[pos:pos+4],'big')
+            if size<8 or pos+size>len(data):
+                return None
+            boxes.add(data[pos+4:pos+8])
+            pos+=size
+        if pos==len(data) and {b'mdat',b'moov'}<=boxes and b'vide' in data:
+            return 'mp4'
+    return None
+
+
+def collect(directory, start):
+    if not directory.is_dir() or directory.is_symlink():
+        return []
+    products=[]
+    budget=LIMIT
+    for p in directory.iterdir():
+        if p.is_symlink() or not p.is_file() or p.stat().st_size>budget:
+            continue
+        data=p.read_bytes()
+        ext=product_type(data)
+        if not ext:
+            continue
+        budget-=len(data)
+        key=hashlib.sha256(data).hexdigest()
+        products.append({'captured_at':start,'message_type':'satellite_media',
+            'decode_status':'decoded','message_content':f'{TYPES[ext]} {key}',
+            'metadata':{'satellite_media':base64.b64encode(data).decode('ascii')}})
+    return products
+
+
+def attachment(data):
+    ext=product_type(data)
+    if not ext:
+        raise ValueError('Unrecognized satellite product')
+    return {'path':f'media/{hashlib.sha256(data).hexdigest()}.{ext}',
+            'label':TYPES[ext],'size_bytes':len(data)}

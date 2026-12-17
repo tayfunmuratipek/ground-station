@@ -1,6 +1,8 @@
 """Build a reviewable GitHub Pages snapshot from explicitly selected SQLite messages."""
 
 import argparse
+import base64
+from app.live_media import attachment
 from collections import defaultdict
 from contextlib import closing
 from datetime import datetime, timezone
@@ -86,6 +88,28 @@ def public_orbcomm_telemetry(row):
         return None
 
 
+def public_telemetry(row):
+    if row["decoder"] == "gr-satellites":
+        try:
+            blob = json.loads(row["metadata"])["satellite_media"]
+            item = attachment(base64.b64decode(blob,validate=True))
+            return {"type":"satellite_media","file":item}
+        except (ValueError,KeyError,TypeError):
+            pass
+    if row["protocol"] != "AX25" or row["decoder"] != "gr-satellites":
+        return public_orbcomm_telemetry(row)
+    try:
+        fields = json.loads(row["metadata"])["aprs_telemetry"]
+        seq, channels, digital = fields["sequence"], fields["channels"], fields["digital"]
+        if (type(seq) is int and 0 <= seq <= 999 and isinstance(channels, list)
+                and len(channels) == 5 and all(type(x) is int and 0 <= x <= 255 for x in channels)
+                and isinstance(digital, str) and re.fullmatch("[01]{8}", digital)):
+            return {"type":"aprs_telemetry","sequence":seq,"channels":channels,"digital":digital}
+    except (ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
 def public_message(row, include_payload):
     timestamp = datetime.fromisoformat(row["captured_at"])
     if timestamp.tzinfo is None:
@@ -101,8 +125,19 @@ def public_message(row, include_payload):
         "decoder_name": row["decoder"],
         "decoder_version": row["decoder_version"],
     }
-    telemetry = public_orbcomm_telemetry(row)
-    if telemetry:
+    telemetry = public_telemetry(row)
+    if telemetry and telemetry["type"] == "satellite_media":
+        item = telemetry["file"]
+        message["telemetry"] = {"type":"satellite_media"}
+        message["media"] = [item]
+        message["decoded_message"] = f"{item['label']} received from satellite ({item['size_bytes']} bytes)."
+    elif telemetry and telemetry["type"] == "aprs_telemetry":
+        message["telemetry"] = telemetry
+        message["decoded_message"] = (
+            f"APRS telemetry #{telemetry['sequence']}. Analog channels 1–5 (raw counts): "
+            + ", ".join(map(str, telemetry["channels"])) + f". Digital bits: {telemetry['digital']}."
+        )
+    elif telemetry:
         message["satellite"] = {"name": f"ORBCOMM (RF ID {telemetry['satellite_id']})", "norad_id": None}
         message["satellite"].update({
             "type": "Communications satellite", "operator": "ORBCOMM", "orbit_type": "LEO",

@@ -23,6 +23,8 @@ from app.capture_segment_planner import CaptureSegmentPlanner
 from app.capture_segment_manager import CaptureSegmentManager
 
 
+NO_LISTENING_TASK = "No listening task overlaps this capture segment."
+
 class CaptureExecutor:
     """
     Coordinates listening sessions.
@@ -260,13 +262,14 @@ class CaptureExecutor:
         }
 
     def execute_once(self, now=None):
-        if now is None:
+        use_wall_clock = now is None
+        if use_wall_clock:
             now = datetime.now(timezone.utc)
 
         if now.tzinfo is None:
             now = now.replace(tzinfo=timezone.utc)
 
-        result = self._execute_once(now=now)
+        result = self._execute_once(now=now, use_wall_clock=use_wall_clock)
 
         result["reconciliation"] = reconcile_capture_segments(
             now=now,
@@ -274,7 +277,7 @@ class CaptureExecutor:
 
         return result
 
-    def _execute_once(self, now):
+    def _execute_once(self, now, *, use_wall_clock=False):
         expiration = expire_capture_sessions(now=now)
 
         result = {
@@ -359,7 +362,11 @@ class CaptureExecutor:
             result["candidate_count"] = plan["candidate_count"]
             session = plan.get("session")
             if session is not None and not self.dry_run:
-                session = {**session, "capture_mode": self.capture_mode}
+                session = {
+                    **session,
+                    "capture_mode": self.capture_mode,
+                    "balance_live_segments": True,
+                }
 
         if session is None:
             result["status"] = "idle"
@@ -502,6 +509,10 @@ class CaptureExecutor:
             result["message"] = final_error
             return result
 
+        # Resume or retry with the layout that was persisted at creation.
+        session["balance_live_segments"] = database_session["metadata"].get(
+            "balance_live_segments", False,
+        )
         segment_result = self._ensure_segment_plan(
             session_key,
             session,
@@ -549,9 +560,20 @@ class CaptureExecutor:
                     now,
                 )
             else:
+                # RF windows may group sequential passes with idle intervals.
+                if session.get("tasks"):
+                    for segment in segment_result["segments"]:
+                        metadata = segment.get("metadata") or {}
+                        if segment["status"] == "planned" and not (
+                            metadata.get("tasks") or metadata.get("transmitters")
+                        ):
+                            self.segment_manager.cancel_segment(
+                                segment["id"], error=NO_LISTENING_TASK,
+                                ended_at=now.isoformat(),
+                            )
                 pipeline_result = self.pipeline.process_due_segments(
                     session_key=session_key,
-                    now=now,
+                    now=None if use_wall_clock else now,
                     defer_decode=True,
                 )
         except Exception as exc:
@@ -578,6 +600,12 @@ class CaptureExecutor:
         segments = self.segment_manager.get_segments(
             session_key
         )
+
+        segments = [
+            segment for segment in segments
+            if (segment["status"], segment.get("error_message"))
+            != ("cancelled", NO_LISTENING_TASK)
+        ]
 
         failed_segments = [
             segment
@@ -615,10 +643,6 @@ class CaptureExecutor:
                         error="Capture session time window ended.",
                         ended_at=now.isoformat(),
                     )
-
-            segments = self.segment_manager.get_segments(
-                session_key
-            )
 
             completed_count = sum(
                 1
