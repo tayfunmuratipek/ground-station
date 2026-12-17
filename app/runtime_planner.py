@@ -133,7 +133,9 @@ class RuntimePlanner:
                                          for tx in t.get("transmitters", [])]
                     })
                 )]
-                for group in (orbital, active):
+                meteor = [t for t in active if t["norad_id"] in (59051, 57166)]
+                primary = [t for t in meteor if t["center_frequency_hz"] == 137100000]
+                for group in (primary, meteor, orbital, active):
                     if group:
                         selection = self.selector.select(group, now=now)
                         if selection is not None:

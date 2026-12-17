@@ -1,0 +1,59 @@
+"""Offline products from one frequency-corrected recording at a time."""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from app.decoder_registry import DecoderDefinition
+from app.gr_satellites_decoder import GrSatellitesDecoder
+from app.live_media import collect
+from app.signal_profiles import channel_profile
+
+
+class ChannelDecoder(GrSatellitesDecoder):
+    def decode(self, iq_chunks, context):
+        recording, raw = self._get_recording_metadata(context)
+        meta = self._validate_metadata(raw)
+        chunks = self._prepare_channel(recording, meta, iq_chunks, context["frequency_hz"],
+                                       channel_profile(context))
+        with tempfile.TemporaryDirectory(prefix="gs-channel-", dir="/var/tmp") as tmp:
+            root = Path(tmp)
+            if shutil.disk_usage(root).free < 1024**3:
+                raise RuntimeError("Decoder scratch budget would be exceeded")
+            iq = root / "input.s8"
+            with iq.open("wb") as stream:
+                for block in chunks:
+                    if stream.tell()+len(block) > 128*1024**2:
+                        raise ValueError("Decoder scratch budget would be exceeded")
+                    stream.write(block)
+            return self.process(iq, meta["sample_rate_hz"], raw["started_at"], context)
+
+
+class Meteor(ChannelDecoder):
+    def process(self, iq, rate, start, context):
+        out = iq.parent / "out"
+        for suffix in ("", "_80k"):
+            pipeline = "meteor_m2-x_lrpt" + suffix
+            subprocess.run(["/usr/bin/satdump", pipeline, "baseband", str(iq), str(out),
+                            "--samplerate", str(rate), "--baseband_format", "s8",
+                            "--rs_usecheck", "true", "--fill_missing", "false"],
+                           cwd=iq.parent, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+                           check=True, timeout=90)
+            cadu = out / (pipeline + ".cadu")
+            if cadu.exists() and cadu.stat().st_size >= 1024:
+                images = collect(out / "MSU-MR", start)
+                for image in images:
+                    image["metadata"]["pipeline"] = pipeline
+                if images:
+                    return images
+            shutil.rmtree(out, ignore_errors=True)
+        return []
+
+
+def register_special(registry, doppler_at=None):
+    ready = Path("/usr/bin/satdump").is_file()
+    registry.register(DecoderDefinition(
+        "satdump", protocols={"LRPT"}, modulations={"OQPSK"}, data_formats={"LRPT"},
+        supported_norad_ids={57166, 59051}, available=ready,
+        decoder=Meteor(doppler_at=doppler_at) if ready else None,
+        metadata={"version": "1"}))

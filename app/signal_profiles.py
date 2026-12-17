@@ -33,6 +33,8 @@ def channel_profile(context):
     ):
         return NUSAT_1_CHANNEL_BANDWIDTH_HZ, 192_000, NUSAT_1_RF_TRANSITION_HZ
 
+    if protocol == "LRPT":
+        return 150_000, 192_000, 2_000
     if protocol == "ORBCOMM":
         return 16_000, 48_000, 1_000
 

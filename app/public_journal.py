@@ -71,6 +71,8 @@ def live_planner():
     from app.orbcomm_decoder import register_orbcomm_decoder
     from app.runtime_planner import RuntimePlanner
     registry = DecoderRegistry()
+    from app.special_decoders import register_special
+    register_special(registry)
     register_orbcomm_decoder(registry, doppler_at=None)
     register_gr_satellites_decoder(registry)
     return RuntimePlanner(decoder_registry=registry)

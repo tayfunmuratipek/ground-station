@@ -77,6 +77,12 @@ def build_decoder_contexts(segment):
         # AISTECHSAT-2 SatYAML only defines 436.600 MHz.
         if norad_id == 43768 and low_hz != 436_600_000:
             continue
+        if norad_id in (57166, 59051) and low_hz in (137100000, 137900000, 137912500):
+            contexts.append(dict(norad_id=norad_id, satellite_name=str(satellite_name),
+                                 frequency_hz=low_hz, modulation="OQPSK", protocol="LRPT",
+                                 data_formats=["LRPT"], symbol_rate=None,
+                                 transmitter_name=transmitter.get("transmitter_name")))
+            continue
         nominal = orbcomm_frequency(norad_id, low_hz)
         if nominal is not None:
             low_hz = nominal
