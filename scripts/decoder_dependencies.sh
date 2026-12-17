@@ -17,8 +17,21 @@ if [[ ! -x /usr/bin/satdump ]]; then sudo apt-get install -y satdump; fi
 sudo mkdir -p "$root"
 sudo install -d -m 700 -o "$(id -un)" -g "$(id -gn)" /var/lib/ground-station/{ssdv,audio-review}
 if ! command -v ssdv >/dev/null; then
-  git clone --depth=1 https://github.com/fsphil/ssdv.git
-  make -C ssdv -j2
+  # The former GitHub repository now contains only a relocation notice.
+  git clone --depth=1 https://codeberg.org/fsphil/ssdv.git ssdv
+  echo "SSDV $(git -C ssdv rev-parse HEAD)"
+  if [[ -s ssdv/Makefile || -s ssdv/makefile || -s ssdv/GNUmakefile ]]; then
+    make -C ssdv -j2
+  elif [[ -s ssdv/CMakeLists.txt ]]; then
+    cmake -S ssdv -B ssdv-build -DCMAKE_BUILD_TYPE=Release
+    cmake --build ssdv-build --parallel 2 --target ssdv
+    cp ssdv-build/ssdv ssdv/ssdv
+  else
+    echo "SSDV derleme dosyası bulunamadı. Kaynak dizini $stage/ssdv" >&2
+    ls -la ssdv >&2
+    exit 1
+  fi
+  [[ -x ssdv/ssdv ]] || { echo "SSDV programı üretilemedi" >&2; exit 1; }
   sudo install -m755 ssdv/ssdv /usr/local/bin/ssdv
 fi
 if ! /usr/bin/python3 -I "$here/../app/gr_lora_worker.py" --check; then
