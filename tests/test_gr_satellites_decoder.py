@@ -603,3 +603,30 @@ class TestGrSatellitesDecoderRegistration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class LiveChannelTests(unittest.TestCase):
+    def test_live_profiles_remove_chirp_and_tuning_offset(self):
+        from app.signal_profiles import channel_profile
+        for protocol, mode, rate, norad, hz in [
+            ("AX25","BPSK",1200,43786,145860000),
+            ("AX25","FSK",None,46504,435600000),
+            ("AX25","FSK",19200,43758,437250000),
+            ("AX100","MSK",None,56745,436000000),
+            ("AX100","FSK",4800,56744,437800000),
+            ("MOBITEX","FSK",4800,46493,437000000),
+        ]:
+            with self.subTest(protocol=protocol, mode=mode, rate=rate):
+                profile = channel_profile(dict(protocol=protocol, modulation=mode,
+                    symbol_rate=rate, norad_id=norad, frequency_hz=hz))
+                t = np.arange(24000) / 240000
+                wave = 60*np.exp(2j*np.pi*((4672+8000)*t-50*t*t))
+                iq = np.rint(np.column_stack((wave.real,wave.imag))).astype('i1').tobytes()
+                meta = dict(sample_rate_hz=240000,center_frequency_hz=hz-4672,norad_id=norad)
+                rec = dict(file_size_bytes=len(iq),metadata=dict(started_at="2026-12-17T10:00:00+00:00"))
+                decoder = GrSatellitesDecoder(doppler_at=lambda n,f,dt:
+                    {"doppler_shift_hz":8000-100*dt.microsecond/1e6})
+                out = decoder._prepare_channel(rec,meta,[iq[:2432],iq[2432:]],hz,profile)
+                samples = np.frombuffer(b"".join(out),dtype="i1").reshape(-1,2)
+                self.assertEqual(len(samples),meta['sample_rate_hz']//10)
+                np.testing.assert_allclose(samples[400:-400,0],60,atol=2)
+                np.testing.assert_allclose(samples[400:-400,1],0,atol=2)
