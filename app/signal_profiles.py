@@ -33,20 +33,41 @@ def channel_profile(context):
     ):
         return NUSAT_1_CHANNEL_BANDWIDTH_HZ, 192_000, NUSAT_1_RF_TRANSITION_HZ
 
+    if protocol == "CW":
+        return 2_500, 8_000, 500
+    if protocol == "SSTV":
+        return 25_000, 48_000, 1_000
+    if protocol == "LORA":
+        return 140_000, 192_000, 2_000
+    if protocol == "LRPT":
+        return 150_000, 192_000, 2_000
     if protocol == "ORBCOMM":
         return 16_000, 48_000, 1_000
 
-    # Installed SatYAML profiles with missing or conflicting catalog baud rates.
-    if protocol == "AX100" and (context.get("norad_id"), context.get("frequency_hz")) in {
+    # Use the same passband for RF planning and offline Doppler extraction.
+    # A missing catalog baud is allowed only on these known SatYAML carriers.
+    try:
+        rate = float(symbol_rate) if symbol_rate is not None else None
+    except (ValueError, TypeError, OverflowError):
+        return None
+    carrier = (context.get("norad_id"), context.get("frequency_hz"))
+    if protocol == "AX100" and (carrier in {
         (56749, 435_450_000), (43804, 437_775_000), (43768, 436_600_000),
-    }:
+        (56745, 436_000_000), (56744, 437_800_000), (56746, 436_950_000),
+    } or (modulation in {"MSK", "GMSK", "FSK", "GFSK"} and rate in (1200,2400,4800,9600))):
         return 40_000, 96_000, 1_000
-    if protocol == "AX25" and context.get("norad_id") == 39440 and context.get("frequency_hz") == 437_445_000:
+    if protocol == "MOBITEX" and modulation == "FSK" and rate == 4800:
         return 40_000, 96_000, 1_000
-
-    if protocol == "AX25" and modulation == "FSK" and symbol_rate in (1200,2400,4800,9600,"1200","2400","4800","9600"):
-        return 40_000, 96_000, 1_000
-
+    if protocol == "AX25":
+        if modulation in {"BPSK", "DBPSK"} and rate in (1200,2400,4800,9600):
+            return 25_000, 48_000, 1_000
+        if modulation in {"FSK", "GFSK", "GMSK", "MSK"}:
+            if rate == 19200:
+                return 80_000, 120_000, 1_000
+            if rate in (1200,2400,4800,9600) or (rate is None and
+                    (carrier == (39440, 437_445_000) or
+                     (carrier[0] in {46504,46505,46506,46507} and carrier[1] == 435_600_000))):
+                return 40_000, 96_000, 1_000
     if is_unisat_6_ax25_downlink(context):
         return 40_000, 96_000, 1_000
 

@@ -209,6 +209,7 @@ class DecoderPipeline:
             data_formats=data_formats,
             symbol_rate=symbol_rate,
             norad_id=normalized_context["norad_id"],
+            frequency_hz=normalized_context["frequency_hz"],
             available_only=True,
         )
 
@@ -475,6 +476,7 @@ class DecoderPipeline:
             data_formats=data_formats,
             symbol_rate=symbol_rate,
             norad_id=normalized_context["norad_id"],
+            frequency_hz=normalized_context["frequency_hz"],
             available_only=True,
         )
 
@@ -772,6 +774,8 @@ class DecoderPipeline:
         decode_job_id=None,
         attempt_count=None,
     ):
+        decoder_context = {}
+
         def finish_job(status, error=None, *, retryable=True):
             if decode_job_id is not None:
                 finished = database.finish_decode_job(
@@ -780,6 +784,7 @@ class DecoderPipeline:
                     error=error,
                     retryable=retryable,
                     expected_attempt=attempt_count,
+                    fallback_engine=decoder_context.get("_fallback_engine"),
                 )
                 if not finished:
                     raise DecoderPipelineError(
@@ -948,6 +953,9 @@ class DecoderPipeline:
                 )
                 saved_ids.append(status_message_id)
 
+            if definition.name == "cw" and status == "decoded":
+                status = "partial"
+                failures.append("Unverified Morse candidate")
             finish_job(status, error="; ".join(failures) if failures else None)
             return {
                 "status": status,

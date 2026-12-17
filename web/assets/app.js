@@ -51,11 +51,22 @@ function passCards(events) {
       <span class="card-open">View message details <span>→</span></span>
     </a>`).join('');
 }
+async function archiveGroups(feed) {
+  const {passes} = await getJSON('data/public/passes.json');
+  if (passes.reduce((n,g)=>n+g.items.length,0) !== feed.total_messages)
+    throw Error('Archive publication in progress');
+  return passes;
+}
+async function archiveTotals(feed) {
+  if (Number.isInteger(feed.total_passes) && Number.isInteger(feed.total_satellites)) return feed;
+  const passes = await archiveGroups(feed);
+  return {...feed,total_passes:passes.length,total_satellites:new Set(passes.map(g=>g.identity)).size};
+}
 function renderLatest(data) {
   const groups = (data.latest_passes || []).slice(0, 3);
   const events = passEvents(groups, data.receptions);
-  $('message-count').textContent = groups.length;
-  $('satellite-count').textContent = new Set(groups.map(g=>g.identity)).size;
+  $('message-count').textContent = data.total_passes ?? '—';
+  $('satellite-count').textContent = data.total_satellites ?? '—';
   const last = events[0]?.received_at;
   $('last-contact').textContent = last ? fmtDate(last,{dateStyle:'short',timeStyle:'short'}) : '—';
   $('last-contact-relative').textContent = last?'Most recent recorded reception':'No reception recorded';
@@ -87,7 +98,7 @@ async function refresh() {
     const [station, latest] = await Promise.all([getJSON(STATION_URL), getJSON(LATEST_URL)]);
     lastStation = station;
     renderStation(station);
-    renderLatest(latest);
+    renderLatest(await archiveTotals(latest));
     hasFeed = true;
     label.textContent = latest.demo ? 'Demo feed · simulated receptions' : 'JSON feed connected';
   } catch (error) {

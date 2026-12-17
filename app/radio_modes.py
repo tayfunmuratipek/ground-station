@@ -1,0 +1,122 @@
+"""Segment-local satellite modes. Only complete images and CRC-checked LoRa frames."""
+import importlib.util
+import time
+
+import numpy as np
+
+MORSE = dict(zip((".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- "
+                  ".--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. "
+                  "----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----.").split(),
+                 "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
+
+
+def complex_iq(raw):
+    return raw[:, 0].astype(np.float32) + 1j * raw[:, 1].astype(np.float32)
+
+
+def cw_text(raw, rate):
+    # 5 ms envelope. Require clear on/off separation and plausible key timing.
+    width = rate // 200
+    n = len(raw) // width
+    if n < 200:
+        return ""
+    power = (raw[:n*width].astype(np.float32)**2).reshape(n, -1).mean(axis=1)
+    lo, hi = np.percentile(power, [15, 85])
+    if hi <= max(4*lo, 1):
+        return ""
+    keyed = power > (hi+lo)/2
+    edges = np.flatnonzero(np.diff(keyed.astype(int), prepend=0, append=0))
+    lengths = edges[1::2]-edges[::2]
+    if len(lengths) < 6:
+        return ""
+    dot = np.percentile(lengths, 25)
+    if not 5 <= dot <= 40:
+        return ""
+    text = code = ""
+    for i, duration in enumerate(lengths/dot):
+        if not (0.55 <= duration <= 1.5 or 2.2 <= duration <= 3.8):
+            return ""
+        code += "." if duration < 2 else "-"
+        gap = (edges[2*i+2]-edges[2*i+1])/dot if i+1 < len(lengths) else 3
+        if gap >= 2:
+            if code not in MORSE:
+                return ""
+            text += MORSE[code] + (" " if gap >= 5 else "")
+            code = ""
+    return text if 5 <= len(text) <= 256 else ""
+
+
+def verified(data, crc):
+    return (crc is not None and len(crc) == 2 and 3 <= len(data) <= 257
+            and tuple(data[-2:]) == tuple(crc))
+
+
+def lora_frames(raw, rate, frequency):
+    from lora_phy import LoRaReceiver
+    from lora_phy.errors import LoRaPHYError
+    from scipy.signal import resample_poly
+    # Explicit headers, 125 kHz. Scan bounded overlapping slices, one receiver at a time.
+    deadline = time.monotonic()+80
+    seen = set()
+    for pos in range(0, len(raw), 4*rate):
+        samples = complex_iq(raw[pos:pos+6*rate])
+        if len(samples) < rate//50:
+            continue
+        signal = resample_poly(samples, 250000, rate)
+        for sf in range(7, 13):
+            if time.monotonic() > deadline:
+                if seen:
+                    return
+                raise TimeoutError("LoRa processing timed out")
+            rx = LoRaReceiver(frequency, sf, 125000, 250000)
+            try:
+                packets = rx.demodulate(signal)[0]
+            except LoRaPHYError:
+                continue
+            for symbols in packets:
+                try:
+                    data, crc = rx.decode(symbols)
+                except LoRaPHYError:
+                    continue
+                if verified(data, crc):
+                    payload = bytes(data[:-2])
+                    if payload not in seen:
+                        seen.add(payload)
+                        yield payload, sf
+
+
+def decode(mode, iq, rate, start, frequency):
+    raw = np.memmap(iq, dtype=np.int8, mode="r").reshape(-1, 2)
+    if mode == "CW":
+        text = cw_text(raw, rate)
+        if not text:
+            return []
+        return [{"message_type":"morse_candidate", "decode_status":"partial", "captured_at":start,
+                 "message_content":text, "metadata":{"verified":False}}]
+    if mode == "LORA":
+        return [{"message_type":"lora_frame", "captured_at":start, "payload_hex":payload.hex(),
+                 "message_content":f"LoRa SF{sf}, {len(payload)} bytes",
+                 "metadata":{"crc_valid":True, "sf":sf, "bandwidth_hz":125000,
+                             "length":len(payload)}} for payload,sf in lora_frames(raw,rate,frequency)]
+    if mode != "SSTV":
+        raise ValueError("Unsupported mode")
+    import sstv
+    from app.frame_tools import fm_audio
+    from app.live_media import collect
+    wav = iq.with_suffix(".wav")
+    pcm = iq.with_suffix(".i16")
+    (raw.astype("<i2") * 256).tofile(pcm)
+    fm_audio(pcm, rate, wav)
+    out = iq.parent / "images"
+    out.mkdir()
+    for i, image in enumerate(sstv.decode_from_wav(str(wav))):
+        selected = image.info.get("sstv_mode")
+        if selected and image.size == (selected.image_width, selected.image_height):
+            image.save(out / f"{i}.png")
+    return collect(out, start)
+
+
+def available(protocol):
+    return all(importlib.util.find_spec(name) is not None for name in {
+        "LORA": ("lora_phy", "scipy"), "CW": (), "SSTV": ("sstv", "PIL", "scipy"),
+    }[protocol])

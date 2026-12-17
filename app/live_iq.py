@@ -34,7 +34,9 @@ READY = """
           LEFT JOIN public_publish_batches b ON b.id=q.batch_id
           WHERE m.capture_segment_id=s.id AND b.confirmed_at IS NULL
           AND (q.message_id IS NOT NULL OR (m.decode_status='decoded'
-              AND (m.decoder='orbcomm' OR m.message_type IN ('aprs_telemetry','satellite_media')))))
+              AND m.id > coalesce((SELECT message_cursor FROM public_publish_auto WHERE singleton=1),0)
+              AND (m.decoder='orbcomm' OR m.message_type IN ('aprs_telemetry','satellite_media',
+                  'lora_frame','satellite_measurements')))))
       AND NOT EXISTS (SELECT 1 FROM capture_segments other
           WHERE other.id<>s.id AND other.iq_file_path=s.iq_file_path)
 """

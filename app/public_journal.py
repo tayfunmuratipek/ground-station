@@ -17,13 +17,17 @@ def reason(error):
         return None
     text = error.lower()
     for fragment, label in (
+        ("morse candidate", "Unverified Morse candidate"),
+        ("timed out", "Processing time limit reached"),
+        ("returned non-zero", "Decoder process failed"),
+        ("sample rate is too low", "Insufficient IQ sample rate"),
+        ("doppler provider", "Doppler estimate unavailable"),
         ("tnc_nx", "Mobitex module missing"),
         ("database is locked", "SQLite write contention"),
         ("storage budget", "IQ storage limit reached"),
         ("scratch budget", "Decoder workspace full"),
         ("no messages", "No valid frame"),
         ("after 0/", "No IQ samples from SDR"),
-        ("timed out", "Processing time limit reached"),
         ("transfer status: 5", "SDR disconnected"),
         ("rtl_sdr exited", "SDR process stopped"),
         ("restart", "Service restarted"),
@@ -71,9 +75,47 @@ def live_planner():
     from app.orbcomm_decoder import register_orbcomm_decoder
     from app.runtime_planner import RuntimePlanner
     registry = DecoderRegistry()
+    from app.special_decoders import register_special
+    register_special(registry)
     register_orbcomm_decoder(registry, doppler_at=None)
     register_gr_satellites_decoder(registry)
     return RuntimePlanner(decoder_registry=registry)
+
+
+ENGINES = ("orbcomm", "gr-satellites", "direwolf", "satdump", "lora", "cw", "sstv")
+
+
+def decoder_metrics(work, generated):
+    """Count final outcomes per engine. A retry is still open, not another failure."""
+    stats = {name: dict(decoded=0, partial=0, failed=0, unsupported=0,
+                        open=0, reasons=Counter()) for name in ENGINES}
+    for job in work:
+        name = job["decoder"]
+        if name not in stats:
+            stats.setdefault("Other",dict(decoded=0, partial=0, failed=0, unsupported=0,
+                                          open=0, reasons=Counter()))
+            name = "Other"
+        state = job["status"]
+        if state in ("processing","pending") or job["retry"]:
+            stats[name]["open"] += 1
+            continue
+        if not job["done"] or not generated-86400 <= job["done"] <= generated:
+            continue
+        if name == "gr-satellites" and job.get("fallback") == "direwolf":
+            stats[name]["partial"] += 1
+            stats[name]["reasons"]["No valid frame"] += 1
+            name = "direwolf"
+        if state in ("decoded", "partial", "failed", "unsupported"):
+            stats[name][state] += 1
+            if state != "decoded":
+                stats[name]["reasons"][job["error"] or {
+                    "partial":"No valid frame", "failed":"Processing error",
+                    "unsupported":"Unsupported signal"}[state]] += 1
+    for item in stats.values():
+        total = sum(item[key] for key in ("decoded","partial","failed","unsupported"))
+        item["finished"] = total
+        item["percent"] = round(100*item["decoded"]/total, 1) if total else None
+    return stats
 
 
 def snapshot(path, now, receiver, planner=None):
@@ -107,7 +149,8 @@ def snapshot(path, now, receiver, planner=None):
         jobs = db.execute("""
             SELECT j.id,c.id sid,j.capture_segment_id,j.norad_id,j.decoder_name,j.status,
                    j.attempt_count,j.last_error,j.next_retry_at,j.started_at,j.completed_at,
-                   j.created_at,json_extract(j.decode_context,'$.context') ctx
+                   j.created_at,json_extract(j.decode_context,'$.context') ctx,
+                   j.fallback_engine fallback
               FROM decode_jobs j JOIN capture_sessions c ON c.session_key=j.capture_session_key
              WHERE json_extract(c.metadata,'$.capture_mode')='live'
                AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL
@@ -177,7 +220,8 @@ def snapshot(path, now, receiver, planner=None):
                          hz=number(ctx.get("frequency_hz")), baud=number(ctx.get("symbol_rate")),
                          protocol=str(ctx.get("protocol") or "")[:30],
                          modulation=str(ctx.get("modulation") or "")[:24],
-                         decoder=row["decoder_name"] if row["decoder_name"] in ("orbcomm","gr-satellites") else "Other",
+                         decoder=row["decoder_name"] if row["decoder_name"] in ENGINES else "Other",
+                         fallback="direwolf" if row["fallback"] == "direwolf" else None,
                          status=row["status"], attempts=row["attempt_count"], error=reason(row["last_error"]),
                          queued=stamp(row["created_at"]), started=stamp(row["started_at"]),
                          done=stamp(row["completed_at"]), retry=stamp(row["next_retry_at"])))
@@ -194,4 +238,5 @@ def snapshot(path, now, receiver, planner=None):
             result["summary"] = public_message(row, False)["decoded_message"]
         results.append(result)
     return dict(version=1, generated=int(now.timestamp()), receiver=receiver,
+                decoders=decoder_metrics(work,int(now.timestamp())),
                 sessions=events, jobs=work, results=results, candidates=upcoming)

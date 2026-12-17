@@ -1,3 +1,4 @@
+from app import frame_tools
 import math
 import os
 import re
@@ -57,6 +58,7 @@ class GrSatellitesDecoder:
         scratch_volume=None,
     ):
         self.media_options = {}
+        self.parsers = {}
         self.executable = str(executable)
         self.timeout_seconds = int(timeout_seconds)
         self.doppler_at = doppler_at
@@ -459,7 +461,22 @@ class GrSatellitesDecoder:
                             message["metadata"]["aprs_telemetry"] = fields
                             message["message_type"] = "aprs_telemetry"
                         valid.append(message)
-                    return valid + products
+                    if not valid and profile and getattr(self, "enable_direwolf", False):
+                        for frame in frame_tools.direwolf(converted_path, normalized_metadata["sample_rate_hz"],
+                                                           context, self.timeout_seconds):
+                            info = information(frame)
+                            if info is None:
+                                continue
+                            fields = numeric_telemetry(info)
+                            valid.append({
+                                "message_type": "aprs_telemetry" if fields else "kiss_frame",
+                                "message_content": frame.hex(), "payload_hex": frame.hex(),
+                                "captured_at": normalized_metadata["started_at"],
+                                "metadata": {"engine": "direwolf", "time_precision": "segment",
+                                             "aprs_telemetry": fields},
+                            })
+                    messages = valid
+                frame_tools.enrich(messages, getattr(self, "parsers", {}).get(normalized_metadata["norad_id"]))
                 return messages + products
 
 
@@ -518,6 +535,31 @@ def load_supported_norad_ids(
 
     return supported_norad_ids
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=2)
+def installed_carriers(directory):
+    """Match against installed demodulators, not a potentially newer catalog."""
+    import yaml
+    channels = {}
+    parsers = {}
+    for path in Path(directory).glob("*.y*ml"):
+        try:
+            profile = yaml.safe_load(path.read_text())
+            names = {v["telemetry"] for v in (profile.get("data") or {}).values()
+                     if isinstance(v, dict) and re.fullmatch("[a-z][a-z0-9_]*", str(v.get("telemetry")))}
+            if len(names) == 1:
+                parsers[int(profile["norad"])] = names.pop()
+            channels[int(profile["norad"])] = {
+                float(tx["frequency"]) for tx in profile["transmitters"].values()
+                if tx.get("frequency")
+            }
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, yaml.YAMLError):
+            continue
+    return channels, parsers
+
+
 def register_gr_satellites_decoder(
     registry,
     executable="/usr/bin/gr_satellites",
@@ -564,6 +606,8 @@ def register_gr_satellites_decoder(
         scratch_volume=scratch_volume,
     )
 
+    carriers, decoder.parsers = installed_carriers(profile_directory) if available else ({}, {})
+    decoder.enable_direwolf = True
     definition = DecoderDefinition(
         name="gr-satellites",
         description=(
@@ -580,6 +624,7 @@ def register_gr_satellites_decoder(
             "profile_count": len(supported_norad_ids),
             "profile_error": profile_error,
         },
+        carriers=carriers,
         fallback=True,
         supported_norad_ids=supported_norad_ids,
     )

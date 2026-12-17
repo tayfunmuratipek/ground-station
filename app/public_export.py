@@ -89,10 +89,34 @@ def public_orbcomm_telemetry(row):
 
 
 def public_telemetry(row):
-    if row["decoder"] == "gr-satellites":
+    decoder, protocol = row["decoder"], row["protocol"]
+    try:
+        meta = json.loads(row["metadata"] or "{}")
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(meta, dict):
+        return None
+    if (decoder, protocol) == ("lora", "LORA"):
+        sf, size = meta.get("sf"), meta.get("length")
+        if (meta.get("crc_valid") is True and meta.get("bandwidth_hz") == 125000
+                and type(sf) is int and 7 <= sf <= 12 and type(size) is int and 1 <= size <= 255):
+            return {"type":"lora_frame", "sf":sf, "length":size, "bandwidth_hz":125000}
+        return None
+    if decoder == "gr-satellites" and isinstance(meta.get("satellite_measurements"), dict):
+        values = meta["satellite_measurements"]
+        if 0 < len(values) <= 32 and all(
+                re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_.]{0,191}", name)
+                and re.search("temp|volt|current|batt|power|uptime|rssi|solar", name.split(".")[-1], re.I)
+                and type(value) in (float,int) and abs(value) < 1e10
+                for name, value in values.items()):
+            return {"type":"satellite_measurements", **values}
+    if (decoder == "gr-satellites" or (decoder, protocol) in
+            {("satdump","LRPT"), ("sstv","SSTV")}):
         try:
             blob = json.loads(row["metadata"])["satellite_media"]
             item = attachment(base64.b64decode(blob,validate=True))
+            if decoder != "gr-satellites" and item["label"] != "Image":
+                return None
             return {"type":"satellite_media","file":item}
         except (ValueError,KeyError,TypeError):
             pass
@@ -131,6 +155,16 @@ def public_message(row, include_payload):
         message["telemetry"] = {"type":"satellite_media"}
         message["media"] = [item]
         message["decoded_message"] = f"{item['label']} received from satellite ({item['size_bytes']} bytes)."
+    elif telemetry and telemetry["type"] == "lora_frame":
+        message.update(telemetry=telemetry, packet_length_bytes=telemetry["length"],
+                       crc_valid=True, rf={"bandwidth_hz":telemetry["bandwidth_hz"]})
+        message["decoded_message"] = (
+            f"LoRa SF{telemetry['sf']} · 125 kHz · {telemetry['length']} bytes · CRC verified."
+        )
+    elif telemetry and telemetry["type"] == "satellite_measurements":
+        message["telemetry"] = telemetry
+        message["decoded_message"] = " · ".join(
+            f"{k.replace('_', ' ')} {v:g}" for k,v in telemetry.items() if k != "type")
     elif telemetry and telemetry["type"] == "aprs_telemetry":
         message["telemetry"] = telemetry
         message["decoded_message"] = (

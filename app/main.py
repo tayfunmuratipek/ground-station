@@ -203,6 +203,8 @@ def start_ground_station():
     segment_manager = CaptureSegmentManager()
 
     decoder_registry = DecoderRegistry()
+    from app.special_decoders import register_special
+    register_special(decoder_registry, tracker.get_doppler)
     register_orbcomm_decoder(decoder_registry, doppler_at=tracker.get_doppler)
     register_gr_satellites_decoder(
         decoder_registry,

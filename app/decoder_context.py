@@ -1,10 +1,39 @@
 from app.mode_normalizer import normalize_modes
 from app.orbcomm_decoder import orbcomm_frequency
+from app.signal_identity import build_signal_key
+
+
+def _distinct_signals(contexts):
+    """Deduplicate within this segment only, before dispatch or IQ validation."""
+    if len(contexts) < 2:
+        return contexts
+
+    seen = set()
+    known_rates = set()
+    candidates = []
+    for context in contexts:
+        try:
+            key = build_signal_key(context)
+        except (ValueError, TypeError, OverflowError):
+            # Leave invalid metadata to existing validation. It cannot
+            # suppress a usable catalog entry.
+            candidates.append((None, context))
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        if context["symbol_rate"] is not None:
+            # A missing baud rate is not another transmission. Preserve every
+            # explicit rate, including multiple modes on one carrier.
+            known_rates.add(build_signal_key(dict(context, symbol_rate=None)))
+        candidates.append((key, context))
+
+    return [context for key, context in candidates if key not in known_rates]
 
 
 def build_decoder_contexts(segment):
     """
-    Build one decoder context per transmitter with unambiguous
+    Build one decoder context per distinct signal with unambiguous
     satellite, frequency, modulation and protocol metadata.
     """
     if not isinstance(segment, dict):
@@ -48,6 +77,12 @@ def build_decoder_contexts(segment):
         # AISTECHSAT-2 SatYAML only defines 436.600 MHz.
         if norad_id == 43768 and low_hz != 436_600_000:
             continue
+        if norad_id in (57166, 59051) and low_hz in (137100000, 137900000, 137912500):
+            contexts.append(dict(norad_id=norad_id, satellite_name=str(satellite_name),
+                                 frequency_hz=low_hz, modulation="OQPSK", protocol="LRPT",
+                                 data_formats=["LRPT"], symbol_rate=None,
+                                 transmitter_name=transmitter.get("transmitter_name")))
+            continue
         nominal = orbcomm_frequency(norad_id, low_hz)
         if nominal is not None:
             low_hz = nominal
@@ -74,6 +109,11 @@ def build_decoder_contexts(segment):
         modulations = classification["modulations"]
         protocols = classification["protocols"]
 
+        if not protocols and modulations in (["CW"], ["LORA"]):
+            protocols = modulations
+        elif (not protocols and classification["data_formats"] == ["SSTV"]
+              and set(modulations) <= {"NFM", "FM"}):
+            modulations, protocols = ["FM"], ["SSTV"]
         if len(modulations) != 1 or len(protocols) != 1:
             continue
 
@@ -97,4 +137,4 @@ def build_decoder_contexts(segment):
 
         contexts.append(context)
 
-    return contexts
+    return _distinct_signals(contexts)

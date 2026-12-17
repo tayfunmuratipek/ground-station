@@ -181,6 +181,7 @@ class TestDecoderPipeline(unittest.TestCase):
 
         context = dict(self.context)
         context["norad_id"] = 22825
+        context["frequency_hz"] = 436795000
         context["satellite_name"] = "Test Satellite"
 
         result = DecoderPipeline(
