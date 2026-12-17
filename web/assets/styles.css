@@ -281,3 +281,21 @@ footer{display:flex;justify-content:space-between;padding:24px 2px 30px;color:#6
 .operations-link:hover{border-color:var(--cyan)}
 .operations-link span{font-size:12px;color:#b7cde0}
 .operations-link b{margin-left:auto;font-size:13px}
+
+/* Latest messages — one expandable card per satellite pass. */
+#message-list{align-items:start}
+.pass-card summary{display:block;cursor:pointer;list-style:none}
+.pass-card summary::-webkit-details-marker{display:none}
+.pass-card:hover,.pass-card[open]{border-color:#387386}
+.pass-card summary:focus-visible,.pass-item:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.pass-name{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:650}
+.pass-count{flex:none;border-radius:20px;padding:4px 10px;background:#113442;color:#84e4f2;font-size:11px}
+.pass-date{display:block;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);margin:5px 0}
+.pass-card .message-title,.pass-card .payload,.pass-card[open] .collapse-label{display:block}
+.pass-card .collapse-label,.pass-card[open] .expand-label{display:none}
+.pass-card[open] .card-open>span:last-child{transform:rotate(180deg)}
+.pass-items{max-height:380px;overflow:auto;overscroll-behavior:contain;margin-top:8px}
+.pass-item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:12px 6px;border-top:1px solid var(--line);color:#c2d0e2;font-size:12px;text-decoration:none;overflow-wrap:anywhere}
+.pass-item:hover{background:#14263a;color:white}
+.pass-item time,.pass-item>span:last-child{color:var(--cyan);font-variant-numeric:tabular-nums}
+@media(max-width:540px){.pass-name{flex-wrap:wrap}.pass-item{gap:7px}.pass-date{font-size:10px}}

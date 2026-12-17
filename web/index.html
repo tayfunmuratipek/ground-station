@@ -7,7 +7,7 @@
   <meta name="description" content="Multi-satellite SDR ground station telemetry and reception dashboard.">
   <title>Ground Station · Telemetry</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/styles.css?v=20261217-passes">
 </head>
 <body>
   <div class="shell">
@@ -64,7 +64,7 @@
       </section>
 
       <section class="panel messages-panel">
-        <div class="panel-head"><div><div class="eyebrow">DECODED PAYLOADS</div><h2>Latest messages</h2></div><span class="subtle">Public archive</span></div>
+        <div class="panel-head"><div><div class="eyebrow">DECODED PAYLOADS</div><h2>Latest messages</h2></div><span class="subtle">Grouped by satellite pass</span></div>
         <div id="message-list" class="message-list"><div class="empty">Loading messages…</div></div>
         <div class="archive-actions"><a class="primary-link" href="archive.html">View all messages →</a></div>
       </section>
@@ -87,6 +87,6 @@
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=20261216-reception" defer></script>
+  <script src="assets/app.js?v=20261217-passes" defer></script>
 </body>
 </html>

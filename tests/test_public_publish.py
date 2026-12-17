@@ -142,3 +142,26 @@ class TestPublicPublish(unittest.TestCase):
         self.assertIsNone(restarted.next_batch(221))
         self.assertEqual(git(remote, "rev-parse", "main"), pushed)
         self.assertEqual(git(source, "status", "--short"), "")
+
+
+class DashboardPassTests(unittest.TestCase):
+    def test_group_before_truncating_and_keep_transmitters_separate(self):
+        from app.public_publish import dashboard_passes
+        def entry(i, window, rf="0x28"):
+            return dict(id=str(i), received_at=f"2026-12-17T10:{i:02d}:00+00:00",
+                        satellite={"name":"ORBCOMM"}, telemetry={"satellite_id":rf},
+                        pass_window=window, archive_page="original.json")
+        groups = dashboard_passes([], [entry(i,[100,200]) for i in range(52)])
+        groups = dashboard_passes(groups, [entry(51,[100,200]), entry(52,[101,201]),
+                                           entry(53,[100,200],"0x2E"), entry(54,[300,400])])
+        self.assertEqual([len(g["items"]) for g in groups], [1,1,53])
+        self.assertEqual(groups[-1]["items"][0]["id"], "52")
+        self.assertEqual(groups[-1]["items"][-1]["archive_page"], "original.json")
+
+    def test_across_midnight_and_different_bands(self):
+        from app.public_publish import dashboard_passes
+        entries = [dict(id=str(i), received_at=ts, frequency_hz=hz,
+                        satellite={"norad_id":123}, pass_window=[100,200])
+                   for i,(ts,hz) in enumerate([("2026-12-16T23:59:59Z",145e6),
+                                              ("2026-12-17T00:00:01Z",435e6)])]
+        self.assertEqual(len(dashboard_passes([],entries)),1)

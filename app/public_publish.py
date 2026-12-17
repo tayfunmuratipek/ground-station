@@ -62,6 +62,50 @@ def page_messages(path, data):
     return page["messages"]
 
 
+def pass_window(row):
+    """Use the target's pass even when the receiver splits it into sessions."""
+    when = datetime.fromisoformat(row["captured_at"]).timestamp()
+    for task in json.loads(row["tasks"] or "[]"):
+        if str(task.get("norad_id")) != str(row["norad_id"]):
+            continue
+        try:
+            rise, end = [datetime.fromisoformat(task[k]).timestamp() for k in ("rise_at", "set_at")]
+        except (KeyError, ValueError, TypeError):
+            continue
+        if rise <= when <= end:
+            return [int(rise), int(end)]
+    return [int(datetime.fromisoformat(row[k]).timestamp()) for k in ("planned_start_at", "planned_end_at")]
+
+
+def dashboard_passes(previous, added):
+    """Maintain ten passes independently of the 50-message rolling feed."""
+    groups = list(previous)
+    seen = {item["id"] for group in groups for item in group["items"]}
+    for m in added:
+        if m["id"] in seen:
+            continue
+        seen.add(m["id"])
+        sat = m.get("satellite") or {}
+        rf = (m.get("telemetry") or {}).get("satellite_id")
+        identity = ("rf:" + str(rf).upper() if rf else "norad:" + str(sat["norad_id"])
+                    if sat.get("norad_id") else "message:" + m["id"])
+        start, end = m.get("pass_window", [0, 0])
+        group = next((g for g in groups if g["identity"] == identity
+                      and max(start, g["start"]) < min(end, g["end"])), None)
+        if group is None:
+            group = {"identity": identity, "start": start, "end": end,
+                     "name": sat.get("name"), "items": []}
+            groups.append(group)
+        group["items"].append({k: m[k] for k in (
+            "id", "received_at", "archive_page", "frequency_hz", "protocol",
+            "decoded_message", "media", "decoder_name") if k in m})
+    def order(item):
+        return datetime.fromisoformat(item["received_at"]), item["id"]
+    for group in groups:
+        group["items"].sort(key=order, reverse=True)
+    return sorted(groups, key=lambda g: order(g["items"][0]), reverse=True)[:10]
+
+
 def merge_batch(public, batch_id, messages):
     """Add sealed pages and keep existing page URLs valid."""
     archive = public / "messages"
@@ -113,6 +157,10 @@ def merge_batch(public, batch_id, messages):
         if message["id"] in latest:
             raise ValueError(f"Existing feed ID on a different archive day: {message['id']}")
         latest[message["id"]] = message
+    prior = feed.get("latest_passes")
+    if prior is None:
+        prior = dashboard_passes([], feed["messages"])
+    feed["latest_passes"] = dashboard_passes(prior, added)
     feed["messages"] = sorted(
         latest.values(),
         key=lambda item: (datetime.fromisoformat(item["received_at"]), item["id"]),
@@ -172,6 +220,7 @@ class PublicationQueue:
             message = public_message(row, False)
             if live:
                 message["capture_mode"] = "live"
+                message["pass_window"] = pass_window(row)
                 if message.get("media"):
                     message["_product"] = json.loads(row["metadata"])["satellite_media"]
             connection.execute("""
@@ -199,7 +248,8 @@ class PublicationQueue:
             rows = connection.execute("""
                 SELECT m.id, m.satellite_name, m.norad_id, m.captured_at, m.frequency_hz,
                        m.modulation, m.protocol, m.decoder, m.decoder_version, m.decode_status,
-                       m.metadata, json_extract(c.metadata, '$.capture_mode') AS capture_mode
+                       m.metadata, c.planned_start_at, c.planned_end_at, json_extract(c.metadata, '$.tasks') AS tasks,
+                       json_extract(c.metadata, '$.capture_mode') AS capture_mode
                 FROM messages m
                 LEFT JOIN capture_sessions c ON c.session_key = m.capture_session_key
                 WHERE m.id > ? ORDER BY m.id LIMIT 500
