@@ -60,3 +60,25 @@ class Quality(unittest.TestCase):
             data[32000:33000,0] += (200*np.sin(np.arange(1000)*0.1)).astype(int)
             data.tofile(f.name)
             self.assertEqual(screen(f.name,48000,1200), "activity")
+
+
+class MeteorPriority(unittest.TestCase):
+    def test_weather_guard(self):
+        from app.runtime_planner import RuntimePlanner
+        from unittest.mock import Mock, patch
+        import os
+        now = datetime.now(timezone.utc)
+        def task(n,hz,delay):
+            return dict(norad_id=n,task_key=str(n),satellite_name='test',center_frequency_hz=hz,
+                        low_hz=hz,high_hz=hz,modes=[],max_elevation_deg=50,
+                        rise_at=(now+timedelta(seconds=delay)).isoformat(),
+                        set_at=(now+timedelta(seconds=620)).isoformat(),
+                        transmitters=[dict(frequency_type='exact',low_hz=hz,high_hz=hz,mode='CW')])
+        tasks = [task(7,435000000,90),task(57166,137900000,100)]
+        with patch.dict(os.environ,{},clear=True), patch(
+            'app.runtime_planner.get_active_capture_task_keys',return_value=set()), patch(
+            'app.runtime_planner.get_listening_tasks_in_window',return_value=tasks):
+            planner=RuntimePlanner(live_backlog=lambda:0,decoder_registry=Mock())
+            session=planner.build_plan(now)['session']
+            self.assertTrue(session['continuous_lrpt'])
+            self.assertEqual(session['tasks'][0]['norad_id'],57166)

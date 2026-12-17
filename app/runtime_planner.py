@@ -39,7 +39,8 @@ class RuntimePlanner:
         self.visibility = visibility
 
         # Override when the spacecraft operator changes its active downlink.
-        self.lrpt = set(os.environ.get("GS_LRPT_CHANNELS", "59051:137100000").split(","))
+        self.lrpt = {entry.strip() for entry in os.environ.get(
+            "GS_LRPT_CHANNELS", "59051:137100000,57166:137900000").split(",")}
         self.selector = RFWindowSelector(
             bandwidth_hz=self.bandwidth_hz,
             lookahead_seconds=self.lookahead_seconds,
@@ -164,6 +165,10 @@ class RuntimePlanner:
                 if selection is None:
                     future = sorted((t for t in compatible if parse(t["rise_at"]) > now),
                                     key=lambda t: parse(t["rise_at"]))
+                    # A waiting reservation must not straddle the weather guard.
+                    if reserve:
+                        future = [t for t in future if t["norad_id"] in (57166,59051)
+                                  or parse(t["rise_at"]) < reserve]
                     for task in future:
                         selection = self.selector.select([task], now=now)
                         if selection is not None:
