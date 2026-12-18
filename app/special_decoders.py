@@ -33,37 +33,62 @@ class ChannelDecoder(GrSatellitesDecoder):
 
 class Meteor(ChannelDecoder):
     def process(self, iq, rate, start, context):
-        out = iq.parent / "out"
-        errors = []
+        from app.lrpt_strips import recover, narrow
         log = logging.getLogger(__name__)
-        for suffix in ("", "_80k"):
+        errors, best, counts = [], None, {}
+        context["_frame_counts"] = counts
+        for suffix, trial in (("", "standard"), ("_80k", "80k"), ("", "narrow")):
+            if trial == "narrow" and (not iq.is_file() or rate < 192000 or
+                    iq.stat().st_size > 256*1024**2 or
+                    shutil.disk_usage(iq.parent).free < iq.stat().st_size+512*1024**2):
+                continue
             pipeline = "meteor_m2-x_lrpt" + suffix
             try:
-                with tempfile.TemporaryFile(dir=iq.parent) as diagnostics:
-                    subprocess.run(["/usr/bin/satdump", pipeline, "baseband", str(iq), str(out),
-                                    "--samplerate", str(rate), "--baseband_format", "s8",
-                                    "--rs_usecheck", "true", "--fill_missing", "false"],
-                                   cwd=iq.parent, stdout=diagnostics, stderr=subprocess.STDOUT,
-                                   check=True, timeout=600)
-                    diagnostics.seek(max(0, diagnostics.tell()-1500))
-                    log.info("SatDump %s tail %r", pipeline, diagnostics.read())
-                frames = sum(f.stat().st_size // 1024 for f in out.rglob("*.cadu")
-                             if f.is_file() and not f.is_symlink())
-                images = collect(out / "MSU-MR", start, weather=True) if frames else []
-                log.info("SatDump %s CADU blocks=%d images=%d", pipeline, frames, len(images))
-                for image in images:
-                    image["metadata"].update(pipeline=pipeline, cadu_blocks=frames)
-                if images:
-                    return images
-                context["_no_output"] = ("Meteor CADU without supported image" if frames else
-                                         context.get("_no_output", "Meteor no CADU"))
-            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-                errors.append(str(exc))
-                log.warning("SatDump %s failed: %s", pipeline, exc)
-            finally:
-                shutil.rmtree(out, ignore_errors=True)
+                with tempfile.TemporaryDirectory(dir=iq.parent) as tmp:
+                    work = Path(tmp)
+                    source = iq.resolve()
+                    out = work/"out"
+                    if trial == "narrow":
+                        source = work/"filtered.s8"
+                        narrow(iq, source, rate)
+                    with tempfile.TemporaryFile(dir=work) as diagnostics:
+                        subprocess.run(["/usr/bin/satdump",pipeline,"baseband",str(source),str(out),
+                                        "--samplerate",str(rate),"--baseband_format","s8",
+                                        "--rs_usecheck","true","--fill_missing","false"],
+                                       cwd=work,stdout=diagnostics,stderr=subprocess.STDOUT,
+                                       check=True,timeout=180 if trial=="narrow" else 600)
+                        diagnostics.seek(max(0,diagnostics.tell()-1500))
+                        log.info("SatDump %s tail %r", pipeline, diagnostics.read())
+                    paths = [p for p in out.rglob("*.cadu") if p.is_file()
+                             and not p.is_symlink() and p.resolve().is_relative_to(out.resolve())]
+                    frames = sum(p.stat().st_size//1024 for p in paths)
+                    counts["cadu_"+trial] = frames
+                    images = collect(out/"MSU-MR",start,weather=True) if frames else []
+                    log.info("SatDump %s trial=%s CADU blocks=%d images=%d",pipeline,trial,frames,len(images))
+                    for image in images:
+                        image["metadata"].update(pipeline=pipeline,cadu_blocks=frames,trial=trial)
+                    if images:
+                        return images
+                    for path in paths:
+                        if not 1024 <= path.stat().st_size <= 16*1024**2:
+                            continue
+                        strip = recover(path,start)
+                        if strip:
+                            meta = strip["metadata"]
+                            meta.update(pipeline=pipeline,cadu_blocks=frames,trial=trial)
+                            width = meta["lrpt_strip"]["width"]
+                            log.info("LRPT %s recovered strip %d x 8",trial,width)
+                            if best is None or width > best["metadata"]["lrpt_strip"]["width"]:
+                                best = strip
+            except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError,ValueError) as exc:
+                log.warning("SatDump %s %s failed: %s",pipeline,trial,exc)
+                if trial != "narrow":
+                    errors.append(str(exc))
+        if best:
+            return [best]
         if errors:
             raise RuntimeError("SatDump pipeline failed: " + "; ".join(errors))
+        context["_no_output"] = "Meteor CADU without supported image" if any(counts.values()) else "Meteor no CADU"
         return []
 
 

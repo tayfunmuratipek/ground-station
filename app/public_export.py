@@ -164,6 +164,15 @@ def public_message(row, include_payload):
         message["telemetry"] = {"type":"satellite_media"}
         message["media"] = [item]
         message["decoded_message"] = f"{item['label']} received from satellite ({item['size_bytes']} bytes)."
+        if row["decoder"] == "satdump" and row["protocol"] == "LRPT":
+            strip = json.loads(row["metadata"]).get("lrpt_strip")
+            if isinstance(strip, dict):
+                ch, width = strip.get("channel"), strip.get("width")
+                if (type(ch) is int and 1 <= ch <= 6 and type(width) is int
+                        and 0 < width <= 1568 and width % 8 == 0):
+                    message["decoded_message"] = (
+                        f"MSU-MR channel {ch} · {width} × 8 pixels · Partial LRPT image recovered from this pass."
+                    )
     elif telemetry and telemetry["type"] == "lora_frame":
         message.update(telemetry=telemetry, packet_length_bytes=telemetry["length"],
                        crc_valid=True, rf={"bandwidth_hz":telemetry["bandwidth_hz"]})
