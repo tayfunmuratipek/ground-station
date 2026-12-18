@@ -1,4 +1,4 @@
-"""Narrow public raw-frame policy and explicit historical supplements."""
+"""Satellite-independent public telemetry frame policy and historical supplements."""
 import argparse
 import re
 from pathlib import Path
@@ -23,8 +23,24 @@ def approved_payload(row):
         except (ValueError, TypeError, KeyError, IndexError, AttributeError):
             pass
         return None
-    # Only the reviewed KOWSAR TinyGS frame family, not arbitrary RF traffic.
-    if (row['norad_id'], row['decoder'], row['protocol']) != (67264, 'lora', 'LORA'):
+    # Numeric APRS telemetry only: exclude free-text suffixes and arbitrary KISS frames.
+    if row['protocol'] == 'AX25' and row['decoder'] in ('gr-satellites', 'direwolf'):
+        from app.ax25_telemetry import information, numeric_telemetry
+        from app.public_export import public_telemetry
+        try:
+            value = row['payload_hex']
+            if not isinstance(value, str) or not re.fullmatch(r'(?:[0-9a-fA-F]{2}){1,512}', value):
+                return None
+            info = information(bytes.fromhex(value))
+            if info and re.fullmatch(rb'\x03\xf0T#[0-9]{3}(?:,[0-9]{3}){5},[01]{8}[\r\n]*', info):
+                fields = numeric_telemetry(info)
+                if fields and fields == public_telemetry(row):
+                    return value.upper()
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+            pass
+        return None
+    # Recognize the reviewed TinyGS frame family regardless of satellite ID.
+    if (row['decoder'], row['protocol']) != ('lora', 'LORA'):
         return None
     try:
         meta = json.loads(row['metadata'] or '{}')
