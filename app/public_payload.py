@@ -6,6 +6,23 @@ from pathlib import Path
 
 def approved_payload(row):
     import json
+    if (row['decoder'], row['protocol']) == ('orbcomm', 'ORBCOMM'):
+        from app.orbcomm_decoder import orbit_fields
+        from app.public_export import public_orbcomm_telemetry
+        try:
+            value = row['payload_hex']
+            if not isinstance(value, str) or not re.fullmatch(r'[0-9a-fA-F]{48}', value):
+                return None
+            frame = bytes.fromhex(value)
+            if sum(frame) % 256 or sum(b * (24-i) for i, b in enumerate(frame)) % 256:
+                return None
+            fields = orbit_fields(frame)
+            telemetry = public_orbcomm_telemetry(row)
+            if fields and telemetry and all(fields.get(k) == v for k, v in telemetry.items()):
+                return value.upper()
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+            pass
+        return None
     # Only the reviewed KOWSAR TinyGS frame family, not arbitrary RF traffic.
     if (row['norad_id'], row['decoder'], row['protocol']) != (67264, 'lora', 'LORA'):
         return None

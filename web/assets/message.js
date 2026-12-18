@@ -498,7 +498,7 @@ async function renderPass(params) {
       const supplement = await json(`data/public/payloads/${id}.json`).catch(() => null);
       if (supplement?.id === id && supplement.received_at === message.received_at &&
           typeof supplement.payload_hex === 'string' && /^(?:[0-9a-f]{2})+$/i.test(supplement.payload_hex) &&
-          supplement.payload_hex.length === 2 * message.packet_length_bytes) {
+          supplement.payload_hex.length === 2 * (message.packet_length_bytes ?? (message.telemetry?.type === 'orbcomm_ephemeris' ? 24 : NaN))) {
         message.payload_hex = supplement.payload_hex;
       }
     }
