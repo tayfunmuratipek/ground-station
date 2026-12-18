@@ -183,13 +183,66 @@ class LiveIQTest(unittest.TestCase):
             self.assertEqual(review_samples(db, 2), {self.sid})
             self.assertEqual(review_samples(db, 1), set())
 
+    def finished(self):
+        jid = database.create_decode_job(self.sid, 'session', 123, 'gr-satellites')
+        database.claim_decode_job(jid)
+        database.finish_decode_job(jid, 'partial')
+
+    def test_no_dispatch_evidence(self):
+        self.assertEqual(reclaim(self.root), 0)
+        self.assertTrue(self.iq.exists())
+
+    def test_locked_verified_completion_retries_only_database(self):
+        import sqlite3
+        from app.capture_pipeline import CapturePipeline
+        from unittest.mock import Mock
+        pipe = CapturePipeline(iq_storage=Mock(),segment_manager=Mock())
+        complete = pipe.segment_manager.complete_segment
+        complete.side_effect = [sqlite3.OperationalError("database is locked"),True]
+        with patch("app.capture_pipeline.time.sleep"):
+            self.assertTrue(pipe._complete_verified(self.sid, recording_id="record"))
+        self.assertEqual(complete.call_count,2)
+        self.assertEqual(complete.call_args_list[0],complete.call_args_list[1])
+
+    def test_pending_unlink_without_job_is_protected(self):
+        self.assertEqual(reclaim(self.root),0)
+        with database.get_connection() as db:
+            db.execute("INSERT INTO iq_unlink_queue VALUES(?,?)",(self.sid,str(self.iq)))
+            db.execute("""UPDATE capture_segments SET iq_file_path=NULL,
+                       metadata=json_set(metadata,'$.iq_reclaimed_at',CURRENT_TIMESTAMP)""")
+        self.assertEqual(reclaim(self.root),0)
+        self.assertTrue(self.iq.exists())
+
+    def test_locked_capture_recovery(self):
+        from app.capture_pipeline import CapturePipeline
+        from unittest.mock import Mock
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_sessions SET status='failed'")
+            db.execute("""UPDATE capture_segments SET status='failed',error_message='database is locked',
+                       metadata=json_set(metadata,'$.iq_verified',1)""")
+        self.assertEqual(reclaim(self.root), 0)
+        self.assertTrue(self.iq.exists())
+        pipe = CapturePipeline(iq_storage=Mock())
+        rec = dict(metadata=dict(capture_segment_id=self.sid,capture_session_key='session',
+                                 transmitters=[{}]),sha256='wrong',file_size_bytes=2)
+        pipe.iq_storage.read_recording.return_value=rec
+        pipe._recover_locked_iq()
+        self.assertFalse(database.get_pending_decode_dispatches())
+        rec['sha256']='test'
+        pipe._recover_locked_iq()
+        pipe._recover_locked_iq()
+        self.assertEqual([x['id'] for x in database.get_pending_decode_dispatches()], [self.sid])
+        self.assertEqual(reclaim(self.root),0)
+
     def test_unlink_retry(self):
+        self.finished()
         with patch.object(Path,'unlink',side_effect=PermissionError), self.assertLogs('app.live_iq'):
             self.assertEqual(reclaim(self.root),0)
         self.assertTrue(self.iq.exists())
         self.assertEqual(reclaim(self.root),1)
 
     def test_wrong_root(self):
+        self.finished()
         folder=self.root/'other'
         folder.mkdir()
         with self.assertLogs('app.live_iq'):

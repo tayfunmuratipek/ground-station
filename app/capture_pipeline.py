@@ -1,5 +1,7 @@
 import json
 import logging
+import sqlite3
+import time
 from itertools import chain
 from uuid import uuid4
 from datetime import datetime, timezone
@@ -105,10 +107,58 @@ class CapturePipeline:
         database.record_decode_dispatch_result(segment_id, dispatch_error)
         return results
 
+    def _recover_locked_iq(self):
+        # Never hold the writer lock during file verification.
+        with database.get_connection() as db:
+            rows = db.execute("""
+                SELECT id, capture_session_key, iq_file_path, metadata, file_size_bytes
+                FROM capture_segments
+                WHERE status='failed' AND error_message LIKE 'database%locked%'
+                  AND iq_file_path IS NOT NULL AND file_size_bytes>0
+                  AND json_extract(metadata,'$.iq_verified')=1
+                  AND NOT EXISTS (SELECT 1 FROM decode_jobs WHERE capture_segment_id=capture_segments.id)
+                ORDER BY id DESC LIMIT 20
+            """).fetchall()
+        for sid, key, path, raw, size in rows:
+            try:
+                rec = self.iq_storage.read_recording(path)
+                meta = json.loads(raw)
+                info = rec["metadata"]
+                if (not meta.get("iq_sha256") or rec["sha256"] != meta["iq_sha256"]
+                        or rec["file_size_bytes"] != size or info.get("capture_segment_id") != sid
+                        or info.get("capture_session_key") != key or not info.get("transmitters")):
+                    logger.warning("Keeping unmatched locked IQ segment %s", sid)
+                    continue
+            except (OSError, ValueError, KeyError, IQStorageError):
+                logger.exception("Keeping unreadable locked IQ segment %s", sid)
+                continue
+            with database.get_connection() as db:
+                changed = db.execute("""
+                    UPDATE capture_segments SET status='completed',
+                        metadata=json_set(metadata,'$.decode_dispatch_pending',1,
+                                          '$.recovered_capture_error',error_message),
+                        error_message=NULL, updated_at=CURRENT_TIMESTAMP
+                    WHERE id=? AND status='failed' AND iq_file_path=? AND metadata=?
+                      AND NOT EXISTS (SELECT 1 FROM decode_jobs WHERE capture_segment_id=?)
+                """, (sid, path, raw, sid)).rowcount
+            if changed:
+                logger.info("Recovered locked IQ segment %s for dispatch", sid)
+
+    def _complete_verified(self, *args, **kwargs):
+        try:
+            return self.segment_manager.complete_segment(*args, **kwargs)
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc).lower():
+                raise
+            logger.warning("Retrying verified IQ completion after SQLite lock")
+            time.sleep(0.5)
+            return self.segment_manager.complete_segment(*args, **kwargs)
+
     def recover_pending_decode_dispatches(self, stop_event=None, limit=20):
         if self.decoder_pipeline is None:
             return
 
+        self._recover_locked_iq()
         for segment in database.get_pending_decode_dispatches(limit=limit):
             if stop_event is not None and stop_event.is_set():
                 break
@@ -420,7 +470,7 @@ class CapturePipeline:
                 recording["iq_file_path"]
             )
 
-            completed_segment = self.segment_manager.complete_segment(
+            completed_segment = self._complete_verified(
                 segment_id,
                 ended_at=datetime.now(timezone.utc).isoformat(),
                 iq_file_path=verified["iq_file_path"],
@@ -795,7 +845,7 @@ class CapturePipeline:
                 recording["iq_file_path"]
             )
 
-            completed_segment = self.segment_manager.complete_segment(
+            completed_segment = self._complete_verified(
                 segment_id,
                 ended_at=datetime.now(timezone.utc).isoformat(),
                 iq_file_path=verified["iq_file_path"],

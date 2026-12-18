@@ -23,8 +23,13 @@ def outstanding():
 READY = """
     SELECT s.id,s.iq_file_path,s.file_size_bytes,s.metadata
     FROM capture_segments s JOIN capture_sessions c ON c.session_key=s.capture_session_key
-    WHERE (s.status='completed' OR (s.status IN ('failed','cancelled')
-           AND c.status IN ('completed','failed','expired','cancelled') AND c.next_retry_at IS NULL))
+    WHERE s.status='completed'
+      AND json_extract(s.metadata,'$.decode_dispatch_error') IS NULL
+      AND (EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
+                   AND j.status IN ('decoded','partial','failed') AND j.attempt_count>0
+                   AND j.completed_at IS NOT NULL AND lower(coalesce(j.last_error,'')) NOT LIKE '%locked%')
+           OR EXISTS (SELECT 1 FROM messages m WHERE m.capture_segment_id=s.id
+                      AND m.decode_status='decoded'))
       AND s.iq_file_path IS NOT NULL
       AND json_extract(c.metadata,'$.capture_mode')='live'
       AND coalesce(json_extract(s.metadata,'$.decode_dispatch_pending'),0)=0
@@ -122,7 +127,21 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
             db.execute("UPDATE messages SET raw_file_path=NULL WHERE capture_segment_id=? AND raw_file_path=?", (sid,path))
     # Crash safe: paths are durable before unlink and never reused by the writer.
     with database.get_connection() as db:
-        pending = db.execute('SELECT segment_id,path FROM iq_unlink_queue').fetchall()
+        pending = db.execute("""
+            SELECT q.segment_id,q.path FROM iq_unlink_queue q
+            JOIN capture_segments s ON s.id=q.segment_id
+            WHERE s.status='completed' AND s.iq_file_path IS NULL
+              AND json_extract(s.metadata,'$.iq_reclaimed_at') IS NOT NULL
+              AND coalesce(json_extract(s.metadata,'$.decode_dispatch_pending'),0)=0
+              AND json_extract(s.metadata,'$.decode_dispatch_error') IS NULL
+              AND NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
+                              AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL))
+              AND (EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
+                           AND j.status IN ('decoded','partial','failed') AND j.attempt_count>0
+                           AND j.completed_at IS NOT NULL AND lower(coalesce(j.last_error,'')) NOT LIKE '%locked%')
+                   OR EXISTS (SELECT 1 FROM messages m WHERE m.capture_segment_id=s.id
+                              AND m.decode_status='decoded'))
+        """).fetchall()
     removed = 0
     for sid,path in pending:
         try:
