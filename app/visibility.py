@@ -21,6 +21,12 @@ def visible_span(start, end, elevations, azimuths, sector):
 def visible_tasks(tasks, tracker, now, parse, sector):
     cache = {}
     for task in tasks:
+        # Weather satellites require uninterrupted LRPT recordings.
+        # Exempt METEOR-M2 3 and METEOR-M2 4 from visibility restrictions.
+        if task["norad_id"] in (57166, 59051):
+            yield task
+            continue
+
         start, end = max(now, parse(task["rise_at"])), parse(task["set_at"])
         if end <= start or end-start > timedelta(seconds=1200):
             continue
