@@ -238,6 +238,57 @@ function kowsarPanel(m) {
     '<dl class="details telemetry-grid">'+records.join('')+'</dl>';
 }
 
+
+async function addReceptionMetadata(message) {
+  if (!/^msg-[0-9]+$/.test(message.id)) return;
+
+  try {
+    const extra = await json(
+      `data/public/metadata/${message.id}.json`
+    );
+
+    if (extra.id !== message.id ||
+        Date.parse(extra.received_at) !==
+        Date.parse(message.received_at)) return;
+
+    function missing(value) {
+      return value == null ||
+        value === '' ||
+        value === 'unknown' ||
+        value === 'Not available';
+    }
+
+    for (const key of [
+      'satellite', 'satellite_position', 'rf'
+    ]) {
+      if (!extra[key] ||
+          typeof extra[key] !== 'object') continue;
+
+      message[key] ||= {};
+
+      for (const [field, value] of
+           Object.entries(extra[key])) {
+        if (missing(message[key][field])) {
+          message[key][field] = value;
+        }
+      }
+    }
+
+    for (const key of [
+      'station_name', 'receiver', 'antenna',
+      'decoder_version', 'packet_length_bytes',
+      'crc_valid', 'iq_verified'
+    ]) {
+      if (missing(message[key]) &&
+          extra[key] != null) {
+        message[key] = extra[key];
+      }
+    }
+  } catch {
+    // Older records remain readable without enrichment.
+  }
+}
+
 function renderMessage(message, previewIndex) {
   const satellite = message.satellite || {};
   const rf = message.rf || {};
@@ -344,6 +395,11 @@ function renderMessage(message, previewIndex) {
               ? null
               : `${position.elevation_deg}°`
           )}
+          ${position.distance_km == null ? '' :
+      row('Slant range', `${position.distance_km} km`)}
+          ${position.orbital_elements_epoch == null ? '' :
+      row('Orbital elements epoch',
+          date(position.orbital_elements_epoch))}
           ${row('Position epoch', position.gps_week == null ? date(position.timestamp) :
             `GPS week ${position.gps_week} · ${position.gps_seconds_of_week} s`)}
           ${ephemeris ? row('Earth-fixed speed', `${telemetry.speed_km_s} km/s`) : ''}
@@ -388,7 +444,9 @@ function renderMessage(message, previewIndex) {
               : `${rf.rssi_dbm} dBm`
           )}
           ${row(
-            rf.doppler_source === 'ephemeris' ? 'Doppler shift (derived)' : 'Doppler shift',
+            rf.doppler_source === 'SGP4 prediction'
+      ? 'Doppler shift (predicted)'
+      : rf.doppler_source === 'ephemeris' ? 'Doppler shift (derived)' : 'Doppler shift',
             rf.doppler_hz == null
               ? null
               : `${rf.doppler_hz} Hz`
@@ -411,6 +469,11 @@ function renderMessage(message, previewIndex) {
               ? `${rf.sample_rate_hz} samples/s`
               : null
           )}
+          ${rf.capture_bandwidth_hz == null ? '' :
+      row('IQ capture bandwidth',
+          `${rf.capture_bandwidth_hz} Hz`)}
+          ${message.iq_verified === true ?
+      row('IQ integrity', 'Verified') : ''}
           ${row('Decoder', message.decoder_name)}
           ${row('Decoder version', message.decoder_version)}
           ${row(
@@ -546,6 +609,7 @@ async function renderPass(params) {
     }
 
     await addPayload(message);
+    await addReceptionMetadata(message);
     const needsTiffIndex = Array.isArray(message.media) && message.media.some(item =>
       mediaType(item) === 'tiff' && !pngPreviewPath.test(item.preview?.path)
     );

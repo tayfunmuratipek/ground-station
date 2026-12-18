@@ -560,6 +560,9 @@ def publish_journal(cache, data):
     print(f"Journal published at {data['generated']} ({revision[:8]})", flush=True)
 
 
+_next_metadata_publish = 0
+
+
 def publish_cycle(queue, cache, read, args):
     result = publish_once(queue, cache, read, auto_new=args.auto_new)
     print(result, flush=True)
@@ -575,6 +578,30 @@ def publish_cycle(queue, cache, read, args):
             if not args.watch:
                 raise
             print(f"Journal update deferred ({type(error).__name__})", flush=True)
+    global _next_metadata_publish
+
+    if args.auto_new and time.monotonic() >= _next_metadata_publish:
+        _next_metadata_publish = time.monotonic() + 300
+
+        try:
+            from app.public_metadata import publish_metadata
+
+            publish_metadata(
+                queue.path,
+                args.station_config,
+                cache,
+            )
+
+        except (sqlite3.Error, OSError, ValueError,
+                KeyError, TypeError, IndexError,
+                ArithmeticError,
+                subprocess.SubprocessError) as error:
+
+            print(
+                f"Metadata publication deferred: {error}",
+                flush=True,
+            )
+
     return status, detail
 
 

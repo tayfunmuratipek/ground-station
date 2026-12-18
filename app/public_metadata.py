@@ -1,0 +1,528 @@
+"""Public reception metadata derived from recorded evidence."""
+
+import csv
+import json
+import math
+import re
+import sqlite3
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+from skyfield.api import EarthSatellite, load, wgs84
+from app.doppler import calculate_doppler_from_state
+
+
+def parse_json(value):
+    try:
+        result = json.loads(value or "{}")
+        return result if isinstance(result, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def timestamp(value):
+    result = datetime.fromisoformat(value)
+    return (
+        result.replace(tzinfo=timezone.utc)
+        if result.tzinfo is None
+        else result.astimezone(timezone.utc)
+    )
+
+
+def number(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        value = float(value)
+        return value if math.isfinite(value) else None
+    except (ValueError, TypeError):
+        return None
+
+
+def compact(data):
+    return {
+        key: value
+        for key, value in data.items()
+        if value is not None and value != {}
+    }
+
+
+class PublicMetadata:
+
+    def __init__(self, config_path):
+        self.config = json.loads(
+            Path(config_path).read_text()
+        )
+        self.root = Path(
+            self.config["storage"]["satellites_dir"]
+        )
+        self.ts = load.timescale(builtin=True)
+
+        location = self.config["location"]
+        self.observer = wgs84.latlon(
+            location["latitude"],
+            location["longitude"],
+            elevation_m=location["elevation_m"],
+        )
+
+        self.catalog = {}
+        self.models = {}
+        self.load_catalog()
+
+    def load_catalog(self):
+        def add(record, source):
+            try:
+                row = {
+                    k.upper(): v
+                    for k, v in record.items()
+                }
+                norad = int(row["NORAD_CAT_ID"])
+                epoch = timestamp(row["EPOCH"])
+                self.catalog.setdefault(
+                    norad, []
+                ).append((epoch, row, source))
+            except (KeyError, ValueError, TypeError):
+                return
+
+        for path in self.root.glob("*.csv"):
+            try:
+                with path.open(
+                    encoding="utf-8-sig"
+                ) as stream:
+                    for row in csv.DictReader(stream):
+                        add(row, path.name)
+            except (OSError, ValueError, csv.Error):
+                continue
+
+        path = self.root / "satnogs_orbital.json"
+
+        if path.exists():
+            for row in json.loads(path.read_text()):
+                add(row, "SatNOGS")
+
+    def orbital(self, norad, received, frequency):
+        records = self.catalog.get(norad, [])
+
+        if not records:
+            return {}
+
+        epoch, row, source = min(
+            records,
+            key=lambda item: abs(
+                (received - item[0]).total_seconds()
+            ),
+        )
+
+        satellite = compact({
+            "cospar_id": row.get("OBJECT_ID"),
+        })
+
+        result = {"satellite": satellite}
+
+        # Conservative age limit for historical estimates.
+        age = abs((received - epoch).total_seconds())
+
+        if age > 86400:
+            return result
+
+        try:
+            key = (norad, epoch, source)
+
+            if key not in self.models:
+                omm = dict(row)
+                omm["EPOCH"] = epoch.strftime(
+                    "%Y-%m-%dT%H:%M:%S.%f"
+                )
+                self.models[key] = (
+                    EarthSatellite.from_omm(
+                        self.ts, omm
+                    )
+                )
+
+            sat = self.models[key]
+            t = self.ts.from_datetime(received)
+            geo = sat.at(t)
+
+            if geo.message:
+                return result
+
+            point = wgs84.geographic_position_of(geo)
+            relative = (sat - self.observer).at(t)
+            el, az, distance = relative.altaz()
+
+            position = {
+                "latitude": round(
+                    point.latitude.degrees, 4
+                ),
+                "longitude": round(
+                    point.longitude.degrees, 4
+                ),
+                "altitude_km": round(
+                    point.elevation.km, 3
+                ),
+                "azimuth_deg": round(az.degrees, 2),
+                "elevation_deg": round(el.degrees, 2),
+                "distance_km": round(distance.km, 3),
+                "timestamp": received.isoformat(),
+                "orbital_elements_epoch": (
+                    epoch.isoformat()
+                ),
+                "source": (
+                    f"SGP4 estimate / {source}"
+                ),
+            }
+
+            if not all(
+                math.isfinite(v)
+                for v in position.values()
+                if isinstance(v, (int, float))
+            ):
+                return result
+
+            if point.elevation.km <= 0:
+                return result
+
+            mean_motion = float(row["MEAN_MOTION"])
+            eccentricity = float(row["ECCENTRICITY"])
+
+            # Approximate apogee from mean orbital elements.
+            period = 86400 / mean_motion
+            axis = (
+                398600.4418 *
+                (period / (2 * math.pi)) ** 2
+            ) ** (1 / 3)
+
+            apogee = (
+                axis * (1 + eccentricity) - 6378.137
+            )
+
+            if apogee < 2000:
+                satellite["orbit_type"] = "LEO"
+
+            result["satellite_position"] = position
+
+            if frequency and frequency > 0:
+                doppler = calculate_doppler_from_state(
+                    relative.position.km * 1000,
+                    relative.velocity.km_per_s * 1000,
+                    frequency,
+                )
+
+                result["rf"] = {
+                    "doppler_hz": round(
+                        doppler["doppler_shift_hz"], 2
+                    ),
+                    "doppler_source": "SGP4 prediction",
+                }
+
+        except (ValueError, TypeError, KeyError,
+                ArithmeticError):
+            return result
+
+        return result
+
+    def enrich(self, row, segment=None, jobs=()):
+        meta = parse_json(row["metadata"])
+        received = timestamp(row["captured_at"])
+
+        result = {
+            "id": f"msg-{row['id']}",
+            "received_at": received.isoformat(),
+        }
+
+        # Do not assign predicted ORBCOMM identity
+        # to an unmatched satellite RF identifier.
+        if row["protocol"] != "ORBCOMM":
+            result.update(self.orbital(
+                row["norad_id"],
+                received,
+                number(row["frequency_hz"]),
+            ))
+
+        rf = result.setdefault("rf", {})
+
+        for key in (
+            "snr_db", "rssi_dbm",
+            "bandwidth_hz", "symbol_rate_baud",
+        ):
+            value = number(meta.get(key))
+            if value is not None:
+                rf[key] = value
+
+        payload = row["payload_hex"]
+
+        if isinstance(payload, str) and re.fullmatch(
+            r"(?:[0-9a-fA-F]{2})+", payload
+        ):
+            result["packet_length_bytes"] = (
+                len(payload) // 2
+            )
+
+        if isinstance(meta.get("crc_valid"), bool):
+            result["crc_valid"] = meta["crc_valid"]
+
+        if segment:
+            segment_meta = parse_json(
+                segment["metadata"]
+            )
+
+            result["receiver"] = segment["device_name"]
+
+            rf.update(compact({
+                "sample_rate_hz": number(
+                    segment["sample_rate_hz"]
+                ),
+                "center_frequency_hz": number(
+                    segment["center_frequency_hz"]
+                ),
+                "capture_bandwidth_hz": number(
+                    segment_meta.get("bandwidth_hz")
+                ),
+                "gain_db": number(segment["gain_db"]),
+            }))
+
+            if segment_meta.get("iq_verified") is True:
+                result["iq_verified"] = True
+
+            if segment_meta.get("capture_mode") == "live":
+                result["station_name"] = (
+                    "Canary Islands Ground Station"
+                )
+
+            antenna = segment_meta.get("antenna")
+
+            if isinstance(antenna, str) and antenna:
+                result["antenna"] = antenna
+
+        rates = set()
+        versions = set()
+
+        for job in jobs:
+            if (
+                job["status"] != "decoded"
+                or job["norad_id"] != row["norad_id"]
+                or job["decoder_name"] != row["decoder"]
+            ):
+                continue
+
+            context = parse_json(
+                job["decode_context"]
+            )
+            ctx = context.get("context") or {}
+
+            if ctx.get("protocol") != row["protocol"]:
+                continue
+
+            if number(ctx.get("frequency_hz")) != number(
+                row["frequency_hz"]
+            ):
+                continue
+
+            rate = number(
+                context.get("symbol_rate")
+                or ctx.get("symbol_rate")
+            )
+
+            if rate and rate > 0:
+                rates.add(rate)
+
+            version = job["decoder_version"]
+
+            if version and version != "unknown":
+                versions.add(version)
+
+        if len(rates) == 1:
+            rf.setdefault(
+                "symbol_rate_baud", rates.pop()
+            )
+
+        version = row["decoder_version"]
+
+        if version and version != "unknown":
+            result["decoder_version"] = version
+        elif len(versions) == 1:
+            result["decoder_version"] = versions.pop()
+
+        return compact(result)
+
+
+def preview(db_path, config_path, message_id):
+    with sqlite3.connect(
+        Path(db_path).resolve().as_uri() + "?mode=ro",
+        uri=True,
+        timeout=5,
+    ) as conn:
+        conn.row_factory = sqlite3.Row
+
+        row = conn.execute(
+            "SELECT * FROM messages WHERE id=?",
+            (message_id,),
+        ).fetchone()
+
+        if row is None:
+            raise ValueError("Message not found")
+
+        segment = conn.execute(
+            """
+            SELECT * FROM capture_segments
+            WHERE capture_session_key=?
+              AND started_at <= ?
+              AND ended_at >= ?
+            ORDER BY id DESC LIMIT 1
+            """,
+            (
+                row["capture_session_key"],
+                row["captured_at"],
+                row["captured_at"],
+            ),
+        ).fetchone()
+
+        jobs = []
+
+        if segment:
+            jobs = conn.execute(
+                """
+                SELECT * FROM decode_jobs
+                WHERE capture_segment_id=?
+                """,
+                (segment["id"],),
+            ).fetchall()
+
+    return PublicMetadata(config_path).enrich(
+        row, segment, jobs
+    )
+
+
+def publish_metadata(db_path, config_path, cache):
+    import tempfile
+    from app.public_publish import git, PUBLIC_PATH
+
+    git(cache, "fetch", "--no-tags",
+        "origin", "refs/heads/main")
+
+    revision = git(cache, "rev-parse", "FETCH_HEAD")
+
+    with tempfile.TemporaryDirectory(
+        prefix="metadata-", dir=cache.parent
+    ) as temp:
+
+        checkout = Path(temp) / "tree"
+
+        git(cache, "worktree", "add",
+            "--detach", str(checkout), revision)
+
+        try:
+            target = checkout / PUBLIC_PATH / "metadata"
+            target.mkdir(parents=True, exist_ok=True)
+
+            conn = sqlite3.connect(
+                Path(db_path).resolve().as_uri() + "?mode=ro",
+                uri=True,
+                timeout=5,
+            )
+            conn.row_factory = sqlite3.Row
+
+            records = []
+
+            try:
+                rows = conn.execute("""
+                    SELECT m.*
+                    FROM messages m
+                    JOIN public_publish_queue q
+                      ON q.message_id = m.id
+                    JOIN public_publish_batches b
+                      ON b.id = q.batch_id
+                    WHERE m.decode_status = 'decoded'
+                      AND b.confirmed_at IS NOT NULL
+                    ORDER BY m.id DESC
+                """).fetchall()
+
+                for row in rows:
+                    path = target / f"msg-{row['id']}.json"
+
+                    if path.exists():
+                        continue
+
+                    segment = conn.execute("""
+                        SELECT *
+                        FROM capture_segments
+                        WHERE capture_session_key=?
+                          AND started_at <= ?
+                          AND ended_at >= ?
+                        ORDER BY id DESC LIMIT 1
+                    """, (
+                        row["capture_session_key"],
+                        row["captured_at"],
+                        row["captured_at"],
+                    )).fetchone()
+
+                    jobs = []
+
+                    if segment:
+                        jobs = conn.execute("""
+                            SELECT * FROM decode_jobs
+                            WHERE capture_segment_id=?
+                        """, (segment["id"],)).fetchall()
+
+                    records.append((row, segment, jobs))
+
+                    if len(records) >= 500:
+                        break
+
+            finally:
+                conn.close()
+
+            if not records:
+                return 0
+
+            enricher = PublicMetadata(config_path)
+            count = 0
+
+            for row, segment, jobs in records:
+                try:
+                    data = enricher.enrich(
+                        row, segment, jobs
+                    )
+
+                    path = target / f"msg-{row['id']}.json"
+
+                    path.write_text(
+                        json.dumps(
+                            data,
+                            ensure_ascii=False,
+                            allow_nan=False,
+                            indent=2,
+                        ) + "\n"
+                    )
+
+                    count += 1
+
+                except (ValueError, TypeError, KeyError,
+                        IndexError, ArithmeticError) as error:
+                    print(
+                        f"Metadata skipped msg-{row['id']}: "
+                        f"{error}",
+                        flush=True,
+                    )
+
+            if count:
+                git(checkout, "add", "--",
+                    (PUBLIC_PATH / "metadata").as_posix())
+
+                git(checkout, "commit", "-m",
+                    f"Enrich {count} reception records")
+
+                git(checkout, "push",
+                    "origin", "HEAD:refs/heads/main")
+
+                print(
+                    f"Metadata published: {count} messages",
+                    flush=True,
+                )
+
+            return count
+
+        finally:
+            git(cache, "worktree", "remove",
+                "--force", str(checkout))
