@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-18T04:40:37+00:00",
-  "total_messages": 127,
+  "updated_at": "2026-12-18T10:50:15+00:00",
+  "total_messages": 128,
   "receptions": [
+    {
+      "id": "msg-1976",
+      "received_at": "2026-12-18T10:12:22.644532+00:00",
+      "satellite": {
+        "name": "METEOR-M2 3",
+        "norad_id": 57166
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-1713",
       "received_at": "2026-12-18T04:22:02.500122+00:00",
@@ -737,24 +749,39 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-1663",
-      "received_at": "2026-12-18T04:19:49.506595+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2E)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-1976",
+      "received_at": "2026-12-18T10:12:22.644532+00:00",
+      "satellite": {
+        "name": "METEOR-M2 3",
+        "norad_id": 57166
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/f35467e2159fbe24df3ed1c2791c465d84a46731fba98dc06547a01ad18d0c1d.png",
+          "label": "Image",
+          "size_bytes": 4113
+        }
+      ],
+      "decoded_message": "MSU-MR channel 2 · 688 × 8 pixels · Partial LRPT image recovered from this pass.",
+      "capture_mode": "live",
+      "pass_window": [
+        1797588432,
+        1797589066
+      ],
+      "archive_page": "2026-12-18/page-001-6e59416d1532ee663fd8b082ba6ed55d684b3a03ba6db0e8999ca618d64adae7.json"
+    },
     {
       "id": "msg-1713",
       "received_at": "2026-12-18T04:22:02.500122+00:00",
@@ -2812,52 +2839,37 @@
         1797567935
       ],
       "archive_page": "2026-12-18/page-001-f51935b7b77abf3cbbdaaab2e4e23980d3d9c2114389e636714b315309cd08bf.json"
-    },
-    {
-      "id": "msg-1663",
-      "received_at": "2026-12-18T04:19:49.506595+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2E)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2E",
-        "latitude_deg": 19.03793,
-        "longitude_deg": -12.55219,
-        "altitude_km": 697.235,
-        "speed_km_s": 7.1661
-      },
-      "satellite_position": {
-        "latitude": 19.03793,
-        "longitude": -12.55219,
-        "altitude_km": 697.235,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 19.03793°, -12.55219°. Altitude: 697.2 km. Earth-fixed speed: 7.166 km/s.",
-      "payload_hex": "1F2E603C1EC969F130CA4976B3608DCFD164D406910947BE",
-      "capture_mode": "live",
-      "pass_window": [
-        1797567404,
-        1797567935
-      ],
-      "archive_page": "2026-12-18/page-001-f51935b7b77abf3cbbdaaab2e4e23980d3d9c2114389e636714b315309cd08bf.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:57166",
+      "start": 1797588432,
+      "end": 1797589066,
+      "name": "METEOR-M2 3",
+      "items": [
+        {
+          "id": "msg-1976",
+          "received_at": "2026-12-18T10:12:22.644532+00:00",
+          "archive_page": "2026-12-18/page-001-6e59416d1532ee663fd8b082ba6ed55d684b3a03ba6db0e8999ca618d64adae7.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "MSU-MR channel 2 · 688 × 8 pixels · Partial LRPT image recovered from this pass.",
+          "media": [
+            {
+              "path": "media/f35467e2159fbe24df3ed1c2791c465d84a46731fba98dc06547a01ad18d0c1d.png",
+              "label": "Image",
+              "size_bytes": 4113
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X2E",
       "start": 1797567404,
@@ -4616,6 +4628,6 @@
       ]
     }
   ],
-  "total_passes": 8,
-  "total_satellites": 3
+  "total_passes": 9,
+  "total_satellites": 4
 }

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-18",
+  "messages": [
+    {
+      "id": "msg-1976",
+      "received_at": "2026-12-18T10:12:22.644532+00:00",
+      "satellite": {
+        "name": "METEOR-M2 3",
+        "norad_id": 57166
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/f35467e2159fbe24df3ed1c2791c465d84a46731fba98dc06547a01ad18d0c1d.png",
+          "label": "Image",
+          "size_bytes": 4113
+        }
+      ],
+      "decoded_message": "MSU-MR channel 2 · 688 × 8 pixels · Partial LRPT image recovered from this pass.",
+      "capture_mode": "live",
+      "pass_window": [
+        1797588432,
+        1797589066
+      ]
+    }
+  ]
+}
