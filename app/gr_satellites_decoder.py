@@ -254,6 +254,19 @@ class GrSatellitesDecoder:
                 folder.mkdir()
                 for opt in self.media_options[cache_key]:
                     command.extend([opt, str(folder)])
+        # CONNECTA T1.2 observed 1200 baud beacon.
+        # Apply its deviation only to the selected waveform.
+        if isinstance(norad_id, str) and norad_id.endswith(".yml"):
+            import yaml
+            waveform = yaml.safe_load(Path(norad_id).read_text())
+            if int(waveform.get("norad", 0)) == 55012:
+                transmitters = list(waveform["transmitters"].values())
+                if len(transmitters) == 1:
+                    tx = transmitters[0]
+                    if (float(tx["frequency"]) == 401525000
+                            and int(tx["baudrate"]) == 1200):
+                        command.extend(["--deviation", "600"])
+
         environment = os.environ.copy()
 
         # Prevent external telemetry submission.

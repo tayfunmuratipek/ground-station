@@ -65,3 +65,9 @@ if [[ ! -s "$root/kaitai.json" || ! -x "$root/venv/bin/python" ]] && [[ ! -f "$r
   sudo install -m644 kaitai.json "$root/generated/kaitai.json"
   sudo touch "$root/generated/process-installed"
 fi
+
+
+# Install custom CONNECTA satellite profile
+CONNECTA_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+sudo install -m 0644     "$CONNECTA_ROOT/config/satyaml/CONNECTA_T1_2.yml"     /usr/lib/python3/dist-packages/satellites/satyaml/CONNECTA_T1_2.yml

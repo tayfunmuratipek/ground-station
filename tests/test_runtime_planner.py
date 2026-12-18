@@ -529,6 +529,33 @@ class TestRuntimePlanner(unittest.TestCase):
                 self.assertEqual(session["end_at"],long["set_at"])
         self.assertEqual(live_window(long)["rise_at"],(self.now+timedelta(seconds=1200)).isoformat())
 
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_connecta_beats_active_meteor(self, get_tasks):
+        connecta = self.make_task(55012, 401525000, -10, 300)
+        meteor = self.make_task(57166, 137100000, -10, 600)
+        get_tasks.return_value = [meteor, connecta]
+        planner = RuntimePlanner(
+            decoder_registry=Mock(), live_backlog=lambda: 0)
+        with patch.object(planner, "_has_compatible_decoder", return_value=True):
+            session = planner.build_plan(self.now)["session"]
+        self.assertIsNotNone(session)
+        self.assertEqual(session["tasks"][0]["norad_id"], 55012)
+        self.assertFalse(session.get("continuous_lrpt", False))
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_future_connecta_limits_meteor_capture(self, get_tasks):
+        meteor = self.make_task(57166, 137100000, -10, 600)
+        connecta = self.make_task(55012, 401525000, 120, 420)
+        get_tasks.return_value = [meteor, connecta]
+        planner = RuntimePlanner(
+            decoder_registry=Mock(), live_backlog=lambda: 0)
+        with patch.object(planner, "_has_compatible_decoder", return_value=True):
+            session = planner.build_plan(self.now)["session"]
+        self.assertIsNotNone(session)
+        self.assertEqual(session["tasks"][0]["norad_id"], 57166)
+        end = datetime.fromisoformat(session["end_at"])
+        self.assertLessEqual(end, self.now + timedelta(seconds=100))
+
     def test_decode_waits_for_orbits(self):
         from app.decode_retry_executor import DecodeRetryExecutor
         worker = DecodeRetryExecutor(Mock(), ready=lambda: False, live_priority=True)

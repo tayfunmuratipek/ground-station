@@ -1,0 +1,23 @@
+name: CONNECTA T1.2
+norad: 55012
+
+data:
+  &tlm Telemetry:
+    telemetry: ax25
+
+transmitters:
+  1k2 FSK AX.25 downlink:
+    frequency: 401.525e+6
+    modulation: FSK
+    baudrate: 1200
+    framing: AX.25 G3RUH
+    data:
+    - *tlm
+
+  4k8 FSK AX.25 downlink:
+    frequency: 401.525e+6
+    modulation: FSK
+    baudrate: 4800
+    framing: AX.25 G3RUH
+    data:
+    - *tlm

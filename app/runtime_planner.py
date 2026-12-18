@@ -14,6 +14,27 @@ from app.signal_identity import build_signal_key
 
 logger = logging.getLogger(__name__)
 
+METEOR_IDS = (57166, 59051)
+CONNECTA_ID = 55012
+
+def is_connecta(task):
+    return (
+        task.get("norad_id") == CONNECTA_ID
+        and task["center_frequency_hz"] == 401525000
+    )
+
+def priority_rank(task):
+    if is_connecta(task):
+        return 2
+    if task.get("norad_id") in METEOR_IDS:
+        return 1
+    return 0
+
+
+def is_priority(task):
+    return priority_rank(task) > 0
+
+
 
 class RuntimePlanner:
     def __init__(
@@ -105,10 +126,11 @@ class RuntimePlanner:
             # The legacy night deadline must never exclude the VHF decoder.
             tasks = [live_window(t) for t in tasks if (
                 130_000_000 <= t["center_frequency_hz"] <= 150_000_000 or
-                430_000_000 <= t["center_frequency_hz"] <= 440_000_000
+                430_000_000 <= t["center_frequency_hz"] <= 440_000_000 or
+                is_connecta(t)
             )]
         elif self.uhf_until and now < self.uhf_until:
-            tasks = [task for task in tasks if 430_000_000 <= task["center_frequency_hz"] <= 440_000_000]
+            tasks = [task for task in tasks if 430_000_000 <= task["center_frequency_hz"] <= 440_000_000 or is_connecta(task)]
         candidate_count = len(tasks)
 
         active_task_keys = get_active_capture_task_keys(now=now)
@@ -125,13 +147,19 @@ class RuntimePlanner:
             tasks = [t for t in tasks if self.selector._parse_time(t["rise_at"]) <= end_at]
         if self.visibility is not None and self.live_backlog is not None:
             from app.visibility import visible_tasks
-            tasks = list(visible_tasks(tasks, self.frequency_tracker.satellite_tracker,
-                                       now, self.selector._parse_time, self.visibility))
+            # CONNECTA: retain its full scheduled pass.
+            connecta_tasks = [t for t in tasks if is_connecta(t)]
+            other_tasks = [t for t in tasks if not is_connecta(t)]
+            tasks = list(visible_tasks(
+                other_tasks, self.frequency_tracker.satellite_tracker,
+                now, self.selector._parse_time, self.visibility
+            )) + connecta_tasks
 
         if self.estimate_doppler_bounds and self.frequency_tracker is not None:
             tasks = self.frequency_tracker.estimate_task_rf_bounds(tasks, at_time=now)
 
         reserve = None
+        priority_reservations = []
         selection = None
         compatible_count = None
         policy = "rf_score"
@@ -145,12 +173,22 @@ class RuntimePlanner:
                 compatible = [t for t in compatible if
                     0 < (parse(t["set_at"]) - max(now, parse(t["rise_at"]))).total_seconds() <= 1200]
                 compatible_count = len(compatible)
-                future_weather = [parse(t["rise_at"]) for t in compatible
-                                  if t["norad_id"] in (57166, 59051) and parse(t["rise_at"]) > now]
-                if future_weather:
-                    reserve = min(future_weather) - timedelta(seconds=20)
-                    if reserve <= now:
-                        compatible = [t for t in compatible if t["norad_id"] in (57166, 59051)]
+                priority_reservations = [
+                    (parse(t["rise_at"]) - timedelta(seconds=20), priority_rank(t))
+                    for t in compatible
+                    if is_priority(t) and parse(t["rise_at"]) > now
+                ]
+                if priority_reservations:
+                    reserve = min(start for start, rank in priority_reservations)
+                    imminent_rank = max(
+                        (rank for start, rank in priority_reservations if start <= now),
+                        default=0,
+                    )
+                    if imminent_rank:
+                        compatible = [
+                            t for t in compatible
+                            if priority_rank(t) >= imminent_rank
+                        ]
                 active = [t for t in compatible if parse(t["rise_at"]) <= now]
                 orbital = [t for t in active if any(
                     ctx["protocol"] == "ORBCOMM" for ctx in build_decoder_contexts({
@@ -167,7 +205,8 @@ class RuntimePlanner:
                                          for tx in t.get("transmitters", [])]
                     })
                 )]
-                for group in (primary, meteor, orbital, digital, active):
+                connecta = [t for t in active if is_connecta(t)]
+                for group in (connecta, primary, meteor, orbital, digital, active):
                     if group:
                         selection = self.selector.select(group, now=now)
                         if selection is not None:
@@ -177,17 +216,17 @@ class RuntimePlanner:
                                     key=lambda t: parse(t["rise_at"]))
                     # A waiting reservation must not straddle the weather guard.
                     if reserve:
-                        future = [t for t in future if t["norad_id"] in (57166,59051)
+                        future = [t for t in future if is_priority(t)
                                   or parse(t["rise_at"]) < reserve]
                     for task in future:
                         # Keep the earliest feasible reservation as anchor.
                         selection = self.selector.select([task], now=now)
                         if selection is None:
                             continue
-                        weather_anchor = task["norad_id"] in (57166, 59051)
+                        weather_anchor = is_priority(task)
                         if not weather_anchor:
                             group = [t for t in future
-                                     if t["norad_id"] not in (57166, 59051)
+                                     if not is_priority(t)
                                      and parse(t["rise_at"]) < parse(task["set_at"])
                                      and parse(t["set_at"]) > parse(task["rise_at"])]
                             # Only accept a wider selection that retains the anchor.
@@ -250,8 +289,13 @@ class RuntimePlanner:
             )
 
         weather = all(t["norad_id"] in (57166, 59051) for t in selection["tasks"])
-        if reserve and not weather:
-            common_end = min(common_end, reserve)
+        selected_rank = max(priority_rank(t) for t in selection["tasks"])
+        higher_reservations = [
+            start for start, rank in priority_reservations
+            if rank > selected_rank
+        ]
+        if higher_reservations:
+            common_end = min(common_end, min(higher_reservations))
         if common_end <= now or common_end <= common_start:
             return {
                 "status": "no_candidate",

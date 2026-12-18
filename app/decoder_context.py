@@ -84,6 +84,21 @@ def build_decoder_contexts(segment):
                                  data_formats=["LRPT"], symbol_rate=None,
                                  transmitter_name=transmitter.get("transmitter_name")))
             continue
+        # CONNECTA T1.2: observed 1k2 beacon and catalogued 4k8 telemetry.
+        if norad_id == 55012 and low_hz == 401_525_000:
+            for baud in (1200, 4800):
+                contexts.append(dict(
+                    norad_id=norad_id,
+                    satellite_name=str(satellite_name),
+                    frequency_hz=low_hz,
+                    modulation="FSK",
+                    protocol="AX25",
+                    data_formats=[],
+                    symbol_rate=baud,
+                    transmitter_name=transmitter.get("transmitter_name"),
+                ))
+            continue
+
         nominal = orbcomm_frequency(norad_id, low_hz)
         if nominal is not None:
             low_hz = nominal
