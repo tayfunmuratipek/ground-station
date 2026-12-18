@@ -795,6 +795,15 @@ def initialize_database():
             ON capture_segments(capture_session_key, segment_index)
         """)
 
+        # READY checks for another reference for every retained file.
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_iq_path ON capture_segments(iq_file_path)
+            WHERE iq_file_path IS NOT NULL
+        """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_iq_active ON capture_segments(status, id)
+            WHERE iq_file_path IS NOT NULL
+        """)
         connection.execute("""
             CREATE INDEX IF NOT EXISTS idx_capture_segments_status
             ON capture_segments(status, started_at)
@@ -1405,14 +1414,22 @@ def save_listening_tasks(tasks, database_path=None, *, reconcile_at=None):
     snapshot_keys = set()
     missing_reason = "Task is absent from the latest listening schedule."
 
+    # Resolve keys and serialize the catalog before reserving SQLite's writer.
+    prepared = []
+    for task in tasks:
+        key = _task_key(task)
+        prepared.append((key, int(task["norad_id"]), task["satellite_name"],
+                         task["rise_at"], task["set_at"], float(task["low_hz"]),
+                         float(task["high_hz"]), float(task["center_frequency_hz"]),
+                         float(task["max_elevation_deg"]), json.dumps(task.get("modes", [])),
+                         json.dumps(task.get("mode_classification", {})), json.dumps(task.get("sources", [])),
+                         json.dumps(task.get("transmitters", []))))
+        snapshot_keys.add(key)
+
     with get_connection(database_path) as connection:
-        if reconcile_at is not None:
-            connection.execute("BEGIN IMMEDIATE")
-
-        for task in tasks:
-            task_key = _task_key(task)
-            snapshot_keys.add(task_key)
-
+        connection.execute("BEGIN IMMEDIATE")
+        for record in prepared:
+            task_key = record[0]
             existing = connection.execute("""
                 SELECT id
                 FROM listening_tasks
@@ -1450,21 +1467,7 @@ def save_listening_tasks(tasks, database_path=None, *, reconcile_at=None):
                    OR listening_tasks.mode_classification IS NOT excluded.mode_classification
                    OR listening_tasks.sources IS NOT excluded.sources
                    OR listening_tasks.transmitters IS NOT excluded.transmitters
-            """, (
-                task_key,
-                int(task["norad_id"]),
-                task["satellite_name"],
-                task["rise_at"],
-                task["set_at"],
-                float(task["low_hz"]),
-                float(task["high_hz"]),
-                float(task["center_frequency_hz"]),
-                float(task["max_elevation_deg"]),
-                json.dumps(task.get("modes", [])),
-                json.dumps(task.get("mode_classification", {})),
-                json.dumps(task.get("sources", [])),
-                json.dumps(task.get("transmitters", [])),
-            ))
+            """, record)
 
             if reconcile_at is not None:
                 connection.execute("""
