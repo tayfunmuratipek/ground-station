@@ -38,5 +38,5 @@ def visible_tasks(tasks, tracker, now, parse, sector):
                 logging.getLogger(__name__).warning("Visibility unavailable NORAD=%s", norad, exc_info=True)
         if cache[key]:
             a, b = cache[key]
-            yield dict(task, original_rise=task["rise_at"], original_set=task["set_at"],
+            yield dict(task, original_rise=task.get("original_rise",task["rise_at"]), original_set=task["set_at"],
                        rise_at=a.isoformat(), set_at=b.isoformat())

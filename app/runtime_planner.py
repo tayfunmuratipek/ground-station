@@ -8,6 +8,7 @@ from app.database import (
 )
 from app.decoder_context import build_decoder_contexts
 from app.rf_window_selector import RFWindowSelector
+from app.pass_window import live_window
 from app.signal_identity import build_signal_key
 
 
@@ -102,7 +103,7 @@ class RuntimePlanner:
 
         if self.live_backlog is not None:
             # The legacy night deadline must never exclude the VHF decoder.
-            tasks = [t for t in tasks if (
+            tasks = [live_window(t) for t in tasks if (
                 130_000_000 <= t["center_frequency_hz"] <= 150_000_000 or
                 430_000_000 <= t["center_frequency_hz"] <= 440_000_000
             )]
@@ -120,6 +121,8 @@ class RuntimePlanner:
 
         available_candidate_count = len(tasks)
 
+        if self.live_backlog is not None:
+            tasks = [t for t in tasks if self.selector._parse_time(t["rise_at"]) <= end_at]
         if self.visibility is not None and self.live_backlog is not None:
             from app.visibility import visible_tasks
             tasks = list(visible_tasks(tasks, self.frequency_tracker.satellite_tracker,

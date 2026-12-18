@@ -500,6 +500,23 @@ class TestRuntimePlanner(unittest.TestCase):
                 get_tasks.return_value = [task(40012, 401000000, 0)]
                 self.assertIsNone(p.build_plan(self.now)["session"])
 
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_long_live_window_is_fixed_and_preserves_task(self, get_tasks):
+        from app.pass_window import live_window
+        p = RuntimePlanner(live_backlog=lambda:0, decoder_registry=Mock())
+        long = self.make_task(14129,145810000,-18000,1800)
+        normal = self.make_task(57166,137900000,0,1200)
+        self.assertEqual(live_window(normal),normal)
+        get_tasks.return_value = [long]
+        with patch.object(p,"_has_compatible_decoder",return_value=True):
+            self.assertIsNone(p.build_plan(self.now)["session"])
+            for elapsed in (1200,1350):
+                session = p.build_plan(self.now+timedelta(seconds=elapsed))["session"]
+                self.assertEqual(session["duration_seconds"],1800-elapsed)
+                self.assertEqual(session["tasks"][0]["rise_at"],long["rise_at"])
+                self.assertEqual(session["end_at"],long["set_at"])
+        self.assertEqual(live_window(long)["rise_at"],(self.now+timedelta(seconds=1200)).isoformat())
+
     def test_decode_waits_for_orbits(self):
         from app.decode_retry_executor import DecodeRetryExecutor
         worker = DecodeRetryExecutor(Mock(), ready=lambda: False, live_priority=True)

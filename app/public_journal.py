@@ -75,6 +75,9 @@ def number(value):
         return None
 
 
+from app.pass_window import live_window
+
+
 def target(row):
     return {"name": str(row.get("satellite_name") or "Unidentified")[:80],
             "norad": int(row["norad_id"]), "hz": number(row.get("frequency_hz")),
@@ -216,7 +219,12 @@ def snapshot(path, now, receiver, planner=None):
                 reserved.add((t["norad"], t["hz"], t["set"]))
     planner = planner or live_planner()
     for row in tasks:
-        t = target(dict(row))
+        window = live_window(dict(row))
+        t = target(window)
+        if "original_rise" in window:
+            t["original_rise"] = stamp(window["original_rise"])
+            if t["rise"] >= stamp(hi):
+                continue
         if (t["norad"], t["hz"], t["set"]) in reserved:
             continue
         data = dict(row)

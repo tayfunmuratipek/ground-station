@@ -8,12 +8,31 @@ const badge = (text,color='') => '<span class="badge '+color+'">'+esc(text)+'</s
 const color = s => ['completed','decoded','confirmed','online'].includes(s)?'ok':
   ['failed','offline','retrying'].includes(s)?'bad':['processing','capturing','reserved'].includes(s)?'blue':
   ['partial','degraded','retry','cancelled','expired'].includes(s)?'gold':'';
-const states = {partial:'No accepted output',candidate:'Morse candidate',completed:'Recorded',capturing:'Capturing',waiting:'Reserved',confirmed:'Published'};
+const states = {partial:'No accepted output',candidate:'Candidate',completed:'Recorded',capturing:'Capturing',waiting:'Reserved',confirmed:'Published'};
 const label = s => states[s] || s;
 const tags = obj => Object.entries(obj).map(([k,v])=>v+' '+esc(k)).join(' · ');
 const unique = a => [...new Set(a)];
 const names = s => unique(s.targets.map(t=>t.name)).join(', ') || 'Receiver window';
 const queueJob = j => j.status==='pending'||j.status==='processing'||!!j.retry;
+const frequencies = r => r.frequencies?.length>1 ? r.frequencies.map(mhz).join(', ') : mhz(r.hz);
+function groupPasses(candidates, sessions) {
+  const groups = new Map(), reservations = new Map();
+  const key = t => [t.norad,t.set,t.hz<2e8].join(':');
+  for(const s of sessions) for(const t of s.targets) reservations.set(key(t),s);
+  for(const t of candidates){
+    const reservation=reservations.get(key(t));
+    if(reservation){
+      const line=t.name+' · Alternative frequency (not reserved) · '+mhz(t.hz);
+      if(!reservation.lines.includes(line)) reservation.lines.push(line);
+      continue;
+    }
+    const id=key(t)+':'+t.rise;
+    if(!groups.has(id)) groups.set(id,{...t,frequencies:[]});
+    const group=groups.get(id);
+    if(!group.frequencies.includes(t.hz)) group.frequencies.push(t.hz);
+  }
+  return [...groups.values()].map(t=>({...t,frequencies:t.frequencies.sort((a,b)=>a-b)}));
+}
 const views = {history:'Last 24h', soon:'Next 2h', day:'Next 24h', queue:'Queue', jobs:'Decode jobs', results:'Results', errors:'Errors'};
 let data, lists, view='history', limit=20, local=false, loading=false, offline=false;
 let formatter, dayFormat;
@@ -67,7 +86,7 @@ function timeline(){
       let lane=ends.findIndex(e=>e<=x);
       if(lane<0)lane=ends.length;
       ends[lane]=x+w+.3;
-      const title=esc(r.name+' · '+mhz(r.hz)+' · '+clock(r.start)+' – '+clock(r.end));
+      const title=esc(r.name+' · '+frequencies(r)+' · '+clock(r.start)+' – '+clock(r.end));
       return '<button class="pass '+(r.status!=='candidate'?'fixed':'')+'" data-index="'+i+'" title="'+title+'" aria-label="'+title+'" style="top:'+(lane*26+6)+'px;left:'+x+'%;width:'+w+'%">'+esc(r.name)+'</button>';
     }).join('');
     return '<div class="track"><div class="lane" style="height:'+(Math.max(1,ends.length)*26+12)+'px"><strong>'+band+'</strong>'+bars+'</div></div>';
@@ -99,9 +118,11 @@ function build(){
       start:s.actual||s.start,end:s.finished||s.end,lines};
   });
   const upcoming=sessions.filter(s=>['capturing','waiting'].includes(s.status)&&s.end>data.generated);
-  data.candidates.forEach((t,i)=>upcoming.push({...t,key:'c'+i,start:t.rise,end:t.set,
-    status:'candidate',sub:'NORAD '+t.norad,detail:t.peak==null?'Predicted pass':'Peak '+t.peak.toFixed(1)+'°',
-    extra:duration(t.set-t.rise),lines:['Predicted pass · '+stamp(t.rise)+' – '+stamp(t.set),
+  groupPasses(data.candidates,upcoming).forEach((t,i)=>upcoming.push({...t,key:'c'+i,start:t.rise,end:t.set,
+    status:'candidate',sub:'NORAD '+t.norad,detail:t.original_rise!=null?'Final 10 min':t.peak==null?'Predicted pass':'Peak '+t.peak.toFixed(1)+'°',
+    extra:duration(t.set-t.rise),lines:['Predicted pass · '+stamp(t.original_rise??t.rise)+' – '+stamp(t.set),
+    ...(t.original_rise!=null?['Long pass · final 10 minutes eligible from '+stamp(t.rise)]:[]),
+    'Candidate frequencies · '+frequencies(t),
     'A compatible decoder is installed. Actual selection depends on timing, receiver availability and RF bandwidth.']}));
   upcoming.sort((a,b)=>a.start-b.start);
   const jobRow=j=>({...j,key:'j'+j.id,status:jobStatus(j),sub:'Job #'+j.id+' · IQ #'+j.segment,
@@ -142,8 +163,8 @@ function render(){
   $('info').innerHTML='<span>'+esc(tip)+'</span><span>'+all.length+' entries · '+(local?'Local':'UTC')+'</span>';
   $('rows').innerHTML=all.slice(0,limit).map(r=>'<details id="'+r.key+'" '+(open.has(r.key)?'open':'')+'><summary>'+
      '<span>'+clock(r.start)+'<small>'+dayFormat.format(r.start*1000)+(r.end?' → '+clock(r.end):'')+'</small></span>'+
-     '<strong>'+esc(r.name)+'<small>'+esc(r.sub)+'</small></strong><span>'+mhz(r.hz)+'</span>'+
-     '<span>'+esc(r.detail)+'<small>'+esc(r.extra||'')+'</small></span>'+badge(label(r.status),color(r.status))+
+     '<strong>'+esc(r.name)+'<small>'+esc(r.sub)+'</small></strong><span>'+(r.frequencies?.length>1?r.frequencies.length+' frequencies':mhz(r.hz))+'</span>'+
+     '<span>'+esc(r.detail)+'<small>'+esc(r.extra||'')+'</small></span>'+badge(r.status==='candidate'&&r.decoder==='cw'?'Morse candidate':label(r.status),color(r.status))+
      '</summary><div class="expansion">'+r.lines.map(l=>'<p>'+esc(l)+'</p>').join('')+
      (r.publication==='confirmed'?'<a href="message.html?id=msg-'+Number(r.id)+'">View archived message →</a>':'')+
      '</div></details>').join('')||'<div class="empty">'+(q||filter?'No matching entries.':view==='queue'?'No pending or running decoder jobs.':'No entries in this window.')+'</div>';

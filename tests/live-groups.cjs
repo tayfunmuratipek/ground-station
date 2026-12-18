@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const src = require('fs').readFileSync('web/assets/live.js','utf8');
+const {groupPasses,frequencies} = require('vm').runInNewContext(src.split('const views =')[0]+';({groupPasses,frequencies})');
+const pass={norad:123,name:'SVOM',rise:100,set:500,hz:137710000};
+const channels=Array.from({length:8},(_,i)=>({...pass,hz:pass.hz+i*10000}));
+const groups=groupPasses([...channels,pass,{...pass,rise:600,set:700},{...pass,hz:437710000},{...pass,norad:456}],[]);
+assert.equal(groups.length,4);
+assert.equal(groups[0].frequencies.length,8);
+assert.match(frequencies(groups[0]),/137.710000 MHz.*137.780000 MHz/);
+const s={targets:[pass],lines:[]};
+assert.equal(groupPasses(channels.slice(1),[s]).length,0);
+assert.equal(s.lines.length,7);
+assert.equal(channels[0].frequencies,undefined);
