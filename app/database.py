@@ -701,6 +701,14 @@ def initialize_database():
         """)
 
         connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_listening_tasks_pass_identity
+            ON listening_tasks(
+                norad_id, low_hz, high_hz,
+                status, rise_at, set_at
+            )
+        """)
+
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS capture_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
 
