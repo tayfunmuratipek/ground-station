@@ -18,6 +18,15 @@ def visible_span(start, end, elevations, azimuths, sector):
     return None
 
 
+def pass_visibility(tracker, norad, start, end, sector):
+    """Calculate the same sampled visibility window for planner and journal."""
+    count = int(np.ceil((end-start).total_seconds()/5))
+    times = tracker.timescale.from_datetimes(
+        [start+(end-start)*i/count for i in range(count+1)])
+    el, az, _ = (tracker.satellites[norad]-tracker.observer).at(times).altaz()
+    return visible_span(start, end, el.degrees, az.degrees, sector)
+
+
 def visible_tasks(tasks, tracker, now, parse, sector):
     cache = {}
     for task in tasks:
@@ -35,11 +44,7 @@ def visible_tasks(tasks, tracker, now, parse, sector):
         if key not in cache:
             cache[key] = None
             try:
-                count = int(np.ceil((end-start).total_seconds()/5))
-                times = tracker.timescale.from_datetimes(
-                    [start+(end-start)*i/count for i in range(count+1)])
-                el, az, _ = (tracker.satellites[norad]-tracker.observer).at(times).altaz()
-                cache[key] = visible_span(start, end, el.degrees, az.degrees, sector)
+                cache[key] = pass_visibility(tracker, norad, start, end, sector)
             except Exception:
                 logging.getLogger(__name__).warning("Visibility unavailable NORAD=%s", norad, exc_info=True)
         if cache[key]:

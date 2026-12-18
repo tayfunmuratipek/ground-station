@@ -8,7 +8,7 @@ const badge = (text,color='') => '<span class="badge '+color+'">'+esc(text)+'</s
 const color = s => ['completed','decoded','confirmed','online'].includes(s)?'ok':
   ['failed','offline','retrying'].includes(s)?'bad':['processing','capturing','reserved'].includes(s)?'blue':
   ['partial','degraded','retry','cancelled','expired'].includes(s)?'gold':'';
-const states = {partial:'No accepted output',candidate:'Candidate',completed:'Recorded',capturing:'Capturing',waiting:'Reserved',confirmed:'Published'};
+const states = {partial:'No accepted output',candidate:'Candidate',outside:'Outside antenna coverage',unknown:'Visibility unknown',completed:'Recorded',capturing:'Capturing',waiting:'Reserved',confirmed:'Published'};
 const label = s => states[s] || s;
 const tags = obj => Object.entries(obj).map(([k,v])=>v+' '+esc(k)).join(' · ');
 const unique = a => [...new Set(a)];
@@ -76,7 +76,7 @@ function cards(active,reserved,queue){
 }
 function timeline(){
   const rows=lists.soon;
-  $('legend').innerHTML=badge('Reserved / active','ok')+badge('Candidate','blue');
+  $('legend').innerHTML=badge('Reserved / active','ok')+badge('Candidate','blue')+badge('Outside antenna coverage')+badge('Visibility unknown');
   const start=data.generated;
   $('plot').innerHTML=[['VHF',true],['UHF',false]].map(([band,vhf])=>{
     const ends=[];
@@ -87,7 +87,7 @@ function timeline(){
       if(lane<0)lane=ends.length;
       ends[lane]=x+w+.3;
       const title=esc(r.name+' · '+frequencies(r)+' · '+clock(r.start)+' – '+clock(r.end));
-      return '<button class="pass '+(r.status!=='candidate'?'fixed':'')+'" data-index="'+i+'" title="'+title+'" aria-label="'+title+'" style="top:'+(lane*26+6)+'px;left:'+x+'%;width:'+w+'%">'+esc(r.name)+'</button>';
+      return '<button class="pass '+(['capturing','waiting'].includes(r.status)?'fixed':'')+'" data-index="'+i+'" title="'+title+'" aria-label="'+title+'" style="top:'+(lane*26+6)+'px;left:'+x+'%;width:'+w+'%">'+esc(r.name)+'</button>';
     }).join('');
     return '<div class="track"><div class="lane" style="height:'+(Math.max(1,ends.length)*26+12)+'px"><strong>'+band+'</strong>'+bars+'</div></div>';
   }).join('')+'<div class="axis">'+[0,1,2,3,4].map(i=>'<span>'+clock(start+i*1800).slice(0,5)+'</span>').join('')+'</div>';
@@ -119,10 +119,11 @@ function build(){
   });
   const upcoming=sessions.filter(s=>['capturing','waiting'].includes(s.status)&&s.end>data.generated);
   groupPasses(data.candidates,upcoming).forEach((t,i)=>upcoming.push({...t,key:'c'+i,start:t.rise,end:t.set,
-    status:'candidate',sub:'NORAD '+t.norad,detail:t.original_rise!=null?'Final 10 min':t.peak==null?'Predicted pass':'Peak '+t.peak.toFixed(1)+'°',
+    status:['outside','unknown'].includes(t.visibility)?t.visibility:'candidate',sub:'NORAD '+t.norad,detail:t.original_rise!=null?'Final 10 min':t.peak==null?'Predicted pass':'Peak '+t.peak.toFixed(1)+'°',
     extra:duration(t.set-t.rise),lines:['Predicted pass · '+stamp(t.original_rise??t.rise)+' – '+stamp(t.set),
     ...(t.original_rise!=null?['Long pass · final 10 minutes eligible from '+stamp(t.rise)]:[]),
     'Candidate frequencies · '+frequencies(t),
+    ...(t.visibility==='visible'?['Antenna window · '+stamp(t.visible_start)+' – '+stamp(t.visible_end)]:t.visibility==='outside'?['No eligible antenna window remains for this pass.']:t.visibility==='unknown'?['Antenna visibility could not be calculated.']:t.visibility==='exempt'?['Weather satellite · antenna visibility restriction bypassed.']:[]),
     'A compatible decoder is installed. Actual selection depends on timing, receiver availability and RF bandwidth.']}));
   upcoming.sort((a,b)=>a.start-b.start);
   const jobRow=j=>({...j,key:'j'+j.id,status:jobStatus(j),sub:'Job #'+j.id+' · IQ #'+j.segment,

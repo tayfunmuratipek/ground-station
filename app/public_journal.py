@@ -98,6 +98,72 @@ def live_planner():
     return RuntimePlanner(decoder_registry=registry)
 
 
+@lru_cache(maxsize=1)
+def journal_orbits(cache_version):
+    """Read local orbital caches only; never refresh catalogs from publisher."""
+    import csv
+    from skyfield.api import EarthSatellite
+    from app.main import CONFIG_PATH, load_config
+    from app.satellite_tracker import SatelliteTracker
+    config = load_config()
+    storage = config["storage"]
+    tracker = SatelliteTracker(config_path=str(CONFIG_PATH), cache_dir=(
+        storage.get("satellites_dir") or storage.get("satellites")
+        or "/var/lib/ground-station/satellites"))
+    epochs = {}
+    for source in tracker.SOURCES:
+        try:
+            with tracker._cache_path(source).open(encoding="utf-8-sig", newline="") as f:
+                for row in csv.DictReader(f):
+                    try:
+                        norad = int(row["NORAD_CAT_ID"])
+                        epoch = tracker._parse_omm_epoch(row["EPOCH"])
+                        if norad in epochs and epoch <= epochs[norad]:
+                            continue
+                        row["EPOCH"] = epoch.strftime("%Y-%m-%dT%H:%M:%S.%f")
+                        tracker.satellites[norad] = EarthSatellite.from_omm(tracker.timescale, row)
+                        epochs[norad] = epoch
+                    except (KeyError, ValueError, TypeError, OverflowError):
+                        continue
+        except OSError:
+            continue
+    try:
+        records = json.loads((tracker.cache_dir / "satnogs_orbital.json").read_text())
+        fallback_epochs = {}
+        now = datetime.now(timezone.utc)
+        for row in records:
+            try:
+                norad, epoch, omm = tracker._satnogs_omm(row)
+                if norad in epochs or not timedelta(0) <= now-epoch <= timedelta(days=30):
+                    continue
+                if norad in fallback_epochs and epoch <= fallback_epochs[norad]:
+                    continue
+                tracker.satellites[norad] = EarthSatellite.from_omm(tracker.timescale, omm)
+                fallback_epochs[norad] = epoch
+            except (KeyError, ValueError, TypeError, OverflowError):
+                continue
+    except (OSError, ValueError, TypeError):
+        pass
+    return tracker, config["sdr"].get("visibility_deg", [90, 270, 20])
+
+
+def candidate_visibility(window, now, tracker, sector):
+    from app.pass_window import utc
+    from app.visibility import pass_visibility
+    start, end = max(now, utc(window["rise_at"])), utc(window["set_at"])
+    if window["norad_id"] in (57166, 59051):
+        return dict(visibility="exempt", visible_start=int(start.timestamp()), visible_end=int(end.timestamp()))
+    if tracker is None:
+        return dict(visibility="unknown")
+    try:
+        span = pass_visibility(tracker, window["norad_id"], start, end, sector)
+    except Exception:
+        return dict(visibility="unknown")
+    if span is None:
+        return dict(visibility="outside")
+    return dict(visibility="visible", visible_start=int(span[0].timestamp()), visible_end=int(span[1].timestamp()))
+
+
 ENGINES = ("orbcomm", "gr-satellites", "direwolf", "satdump", "lora", "cw", "sstv", "audio", "multimon-ng")
 
 
@@ -218,6 +284,8 @@ def snapshot(path, now, receiver, planner=None):
             for t in targets:
                 reserved.add((t["norad"], t["hz"], t["set"]))
     planner = planner or live_planner()
+    orbit_context = None
+    visibility_cache = {}
     for row in tasks:
         window = live_window(dict(row))
         t = target(window)
@@ -232,6 +300,15 @@ def snapshot(path, now, receiver, planner=None):
         if not planner._has_compatible_decoder(data):
             continue
         t["peak"] = number(row["max_elevation_deg"])
+        if orbit_context is None:
+            try:
+                orbit_context = journal_orbits(int(now.timestamp()) // 600)
+            except Exception:
+                orbit_context = (None, None)
+        key = (t["norad"], window["rise_at"], window["set_at"])
+        if key not in visibility_cache:
+            visibility_cache[key] = candidate_visibility(window, now, *orbit_context)
+        t.update(visibility_cache[key])
         upcoming.append(t)
     work = []
     for row in jobs:
