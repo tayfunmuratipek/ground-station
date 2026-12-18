@@ -804,6 +804,14 @@ def initialize_database():
             CREATE INDEX IF NOT EXISTS idx_iq_active ON capture_segments(status, id)
             WHERE iq_file_path IS NOT NULL
         """)
+        # Restore dispatches exhausted by lock contention in earlier releases.
+        connection.execute("""
+            UPDATE capture_segments SET metadata=json_set(metadata,
+                '$.decode_dispatch_pending',1,'$.decode_dispatch_attempts',0)
+            WHERE status='completed' AND iq_file_path IS NOT NULL
+              AND json_extract(metadata,'$.decode_dispatch_pending')=0
+              AND lower(json_extract(metadata,'$.decode_dispatch_error')) LIKE '%database%locked%'
+        """)
         connection.execute("""
             CREATE INDEX IF NOT EXISTS idx_capture_segments_status
             ON capture_segments(status, started_at)
@@ -2851,14 +2859,17 @@ def record_decode_dispatch_result(segment_id, error=None, *, skipped_reason=None
                 SET metadata = json_set(
                     metadata, '$.decode_dispatch_retry_at', ?,
                     '$.decode_dispatch_error', ?,
-                    '$.decode_dispatch_attempts',coalesce(json_extract(metadata,'$.decode_dispatch_attempts'),0)+1,
+                    '$.decode_dispatch_attempts',CASE WHEN lower(?) LIKE '%database%locked%'
+                        THEN coalesce(json_extract(metadata,'$.decode_dispatch_attempts'),0)
+                        ELSE coalesce(json_extract(metadata,'$.decode_dispatch_attempts'),0)+1 END,
                     '$.decode_dispatch_pending',CASE
+                        WHEN lower(?) LIKE '%database%locked%' THEN 1
                         WHEN coalesce(json_extract(metadata,'$.decode_dispatch_attempts'),0)>=2 THEN 0
                         ELSE 1 END
                 )
                 WHERE id = ? AND status = 'completed'
                   AND json_extract(metadata, '$.decode_dispatch_pending') = 1
-            """, (retry_at.isoformat(), str(error), int(segment_id)))
+            """, (retry_at.isoformat(), str(error), str(error), str(error), int(segment_id)))
 
 
 def get_capture_segments(session_key):

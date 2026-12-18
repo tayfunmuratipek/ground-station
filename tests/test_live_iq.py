@@ -188,6 +188,20 @@ class LiveIQTest(unittest.TestCase):
         database.claim_decode_job(jid)
         database.finish_decode_job(jid, 'partial')
 
+    def test_locked_sibling_blocks_both_cleanup_stages(self):
+        self.finished()
+        jid = database.create_decode_job(self.sid, 'session', 124, 'gr-satellites')
+        with database.get_connection() as db:
+            db.execute("""UPDATE decode_jobs SET status='failed',attempt_count=1,
+                       completed_at=CURRENT_TIMESTAMP,last_error='database is locked' WHERE id=?""",(jid,))
+        self.assertEqual(reclaim(self.root),0)
+        with database.get_connection() as db:
+            db.execute("INSERT INTO iq_unlink_queue VALUES(?,?)",(self.sid,str(self.iq)))
+            db.execute("""UPDATE capture_segments SET iq_file_path=NULL,
+                       metadata=json_set(metadata,'$.iq_reclaimed_at',CURRENT_TIMESTAMP)""")
+        self.assertEqual(reclaim(self.root),0)
+        self.assertTrue(self.iq.exists())
+
     def test_no_dispatch_evidence(self):
         self.assertEqual(reclaim(self.root), 0)
         self.assertTrue(self.iq.exists())
@@ -212,6 +226,33 @@ class LiveIQTest(unittest.TestCase):
                        metadata=json_set(metadata,'$.iq_reclaimed_at',CURRENT_TIMESTAMP)""")
         self.assertEqual(reclaim(self.root),0)
         self.assertTrue(self.iq.exists())
+
+    def test_exhausted_lock_dispatch_resumes_and_survives_repeated_locks(self):
+        with database.get_connection() as db:
+            db.execute("""UPDATE capture_segments SET metadata=json_set(metadata,
+                '$.decode_dispatch_pending',0,'$.decode_dispatch_attempts',3,
+                '$.decode_dispatch_error','database is locked')""")
+        database.initialize_database()
+        for _ in range(5):
+            self.assertEqual([x['id'] for x in database.get_pending_decode_dispatches()], [self.sid])
+            database.record_decode_dispatch_result(self.sid,'database is locked')
+            self.assertFalse(database.get_pending_decode_dispatches())
+            with database.get_connection() as db:
+                db.execute("UPDATE capture_segments SET metadata=json_remove(metadata,'$.decode_dispatch_retry_at')")
+        self.finished()
+        self.assertEqual(reclaim(self.root),0)
+        database.record_decode_dispatch_result(self.sid)
+        self.assertFalse(database.get_pending_decode_dispatches())
+        self.assertEqual(reclaim(self.root),1)
+
+    def test_weather_minimum_survives_storage_pressure(self):
+        self.finished()
+        with database.get_connection() as db:
+            db.execute("UPDATE decode_jobs SET decoder_name='satdump',norad_id=59051")
+        for age in (None,'-23 hours','-25 hours'):
+            with database.get_connection() as db:
+                db.execute("UPDATE capture_segments SET ended_at=datetime('now',?)",(age,))
+            self.assertEqual(reclaim(self.root,review=True,min_free_bytes=10**16),int(age=='-25 hours'))
 
     def test_locked_capture_recovery(self):
         from app.capture_pipeline import CapturePipeline

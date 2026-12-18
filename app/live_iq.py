@@ -20,6 +20,19 @@ def outstanding():
 
 # Messages and receipts are the archive. Keep the samples while any consumer
 # still needs them, including the interval before the publisher enrolls a row.
+# Check both before detaching a path and on replay of the durable unlink queue.
+SAFE_JOBS = """
+      AND (julianday(s.ended_at) <= julianday('now','-24 hours')
+           OR (NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
+                           AND (lower(j.decoder_name)='satdump' OR j.norad_id IN (57166,59051)))
+               AND NOT EXISTS (SELECT 1 FROM json_each(s.metadata,'$.tasks') task
+                               WHERE cast(json_extract(task.value,'$.norad_id') AS INTEGER) IN (57166,59051))
+               AND coalesce(json_extract(s.metadata,'$.continuous_lrpt'),0)=0))
+      AND NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
+          AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL
+               OR lower(coalesce(j.last_error,'')) LIKE '%locked%'))
+"""
+
 READY = """
     SELECT s.id,s.iq_file_path,s.file_size_bytes,s.metadata
     FROM capture_segments s JOIN capture_sessions c ON c.session_key=s.capture_session_key
@@ -33,8 +46,7 @@ READY = """
       AND s.iq_file_path IS NOT NULL
       AND json_extract(c.metadata,'$.capture_mode')='live'
       AND coalesce(json_extract(s.metadata,'$.decode_dispatch_pending'),0)=0
-      AND NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
-          AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL))
+""" + SAFE_JOBS + """
       AND NOT EXISTS (SELECT 1 FROM messages m
           LEFT JOIN public_publish_queue q ON q.message_id=m.id
           LEFT JOIN public_publish_batches b ON b.id=q.batch_id
@@ -134,8 +146,8 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
               AND json_extract(s.metadata,'$.iq_reclaimed_at') IS NOT NULL
               AND coalesce(json_extract(s.metadata,'$.decode_dispatch_pending'),0)=0
               AND json_extract(s.metadata,'$.decode_dispatch_error') IS NULL
-              AND NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
-                              AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL))
+              AND NOT EXISTS (SELECT 1 FROM capture_segments other WHERE other.iq_file_path=q.path)
+        """ + SAFE_JOBS + """
               AND (EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
                            AND j.status IN ('decoded','partial','failed') AND j.attempt_count>0
                            AND j.completed_at IS NOT NULL AND lower(coalesce(j.last_error,'')) NOT LIKE '%locked%')

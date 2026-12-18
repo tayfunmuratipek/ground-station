@@ -204,6 +204,40 @@ function renderMedia(items, previewIndex = {}) {
     : '';
 }
 
+async function addPayload(message) {
+  const id = message.id;
+    if (!message.payload_hex && /^msg-[0-9]+$/.test(id)) {
+      const supplement = await json(`data/public/payloads/${id}.json`).catch(() => null);
+      if (supplement?.id === id && supplement.received_at === message.received_at &&
+          typeof supplement.payload_hex === 'string' && /^(?:[0-9a-f]{2})+$/i.test(supplement.payload_hex) &&
+          (message.telemetry?.type === 'aprs_telemetry'
+            ? supplement.payload_hex.length <= 1024
+            : supplement.payload_hex.length === 2 * (message.packet_length_bytes ?? (message.telemetry?.type === 'orbcomm_ephemeris' ? 24 : NaN)))) {
+        message.payload_hex = supplement.payload_hex;
+      }
+    }
+}
+
+function kowsarPanel(m) {
+  const t = m.telemetry;
+  if (m.satellite?.norad_id !== 67264 || m.crc_valid !== true ||
+      m.decoder_name !== 'lora' || m.protocol !== 'LORA' || t?.type !== 'lora_frame' ||
+      t.sf !== 8 || t.bandwidth_hz !== 125000 || t.length !== 87 ||
+      m.packet_length_bytes !== 87 || typeof m.payload_hex !== 'string' ||
+      !/^54494e594753f2[0-9a-f]{160}$/i.test(m.payload_hex)) return '';
+  const seen = new Map(), records = [];
+  for (const word of m.payload_hex.toUpperCase().slice(14).match(/.{20}/g)) {
+    if (!/^060660(15430[123]|30430[12]|314301|114301)/.test(word)) return '';
+    const key = word.slice(6,8)+' / '+word.slice(10,12);
+    const value = word.slice(12);
+    records.push(row('Channel '+key, '0x'+value+(seen.get(key)===value?' (repeated)':'')));
+    seen.set(key,value);
+  }
+  return '<h3>TinyGS · F2</h3><p>8 records across '+seen.size+
+    ' channels. Values are shown in transmission order. Sensor names and units are unconfirmed.</p>'+
+    '<dl class="details telemetry-grid">'+records.join('')+'</dl>';
+}
+
 function renderMessage(message, previewIndex) {
   const satellite = message.satellite || {};
   const rf = message.rf || {};
@@ -431,6 +465,7 @@ function renderMessage(message, previewIndex) {
             'No decoded message is available.'
           )}
         </div>
+        ${kowsarPanel(message)}
 
         ${
           telemetry.type === "satellite_measurements" ? instrumentPanel(telemetry) : Object.keys(telemetry).length
@@ -473,6 +508,22 @@ async function renderPass(params) {
         <a class="primary-link" href="message.html?${esc(query)}">Full reception record ↗</a>
       </div></details>`;
   }).join('');
+  document.querySelectorAll('details.pass-reading').forEach((detail,i)=>{
+    const item = items[i];
+    if (item.telemetry?.type !== 'lora_frame' || item.telemetry.length !== 87) return;
+    async function show() {
+      if (!detail.open || detail.dataset.loaded) return;
+      detail.dataset.loaded='1';
+      try {
+        const m = await findMessage(item.id,item.archive_page);
+        if (!m || m.received_at !== item.received_at) return;
+        await addPayload(m);
+        detail.querySelector('.decoded-message').insertAdjacentHTML('afterend',kowsarPanel(m));
+      } catch { delete detail.dataset.loaded; }
+    }
+    detail.addEventListener('toggle',show);
+    show();
+  });
   return true;
 }
 
@@ -494,16 +545,7 @@ async function renderPass(params) {
       throw Error('Message not found');
     }
 
-    if (!message.payload_hex && /^msg-[0-9]+$/.test(id)) {
-      const supplement = await json(`data/public/payloads/${id}.json`).catch(() => null);
-      if (supplement?.id === id && supplement.received_at === message.received_at &&
-          typeof supplement.payload_hex === 'string' && /^(?:[0-9a-f]{2})+$/i.test(supplement.payload_hex) &&
-          (message.telemetry?.type === 'aprs_telemetry'
-            ? supplement.payload_hex.length <= 1024
-            : supplement.payload_hex.length === 2 * (message.packet_length_bytes ?? (message.telemetry?.type === 'orbcomm_ephemeris' ? 24 : NaN)))) {
-        message.payload_hex = supplement.payload_hex;
-      }
-    }
+    await addPayload(message);
     const needsTiffIndex = Array.isArray(message.media) && message.media.some(item =>
       mediaType(item) === 'tiff' && !pngPreviewPath.test(item.preview?.path)
     );
