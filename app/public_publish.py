@@ -20,7 +20,6 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from app.public_payload import approved_payload
 from app.public_export import ARCHIVE_PAGE_SIZE, public_message, public_telemetry, read_messages, write_json
 
 
@@ -226,11 +225,22 @@ class PublicationQueue:
     @staticmethod
     def _enqueue(connection, rows, *, live=False):
         for row in rows:
-            message = public_message(row, False)
+            message = public_message(row, live)
             if live:
-                payload = approved_payload(row)
-                if payload is not None:
-                    message["payload_hex"] = payload
+                payload = row["payload_hex"]
+                if isinstance(payload, str) and re.fullmatch(
+                    r"(?:[0-9a-fA-F]{2})+", payload
+                ):
+                    message["payload_hex"] = payload.upper()
+
+                    if row["protocol"] == "AX25":
+                        from app.ax25_telemetry import information
+                        info = information(bytes.fromhex(payload))
+                        if info and info.startswith(bytes([3, 240])):
+                            body = info[2:].rstrip(bytes([0]))
+                            if body and all(32 <= b <= 126 for b in body):
+                                if not message.get("telemetry"):
+                                    message["decoded_message"] = body.decode("ascii")
                 message["capture_mode"] = "live"
                 message["pass_window"] = pass_window(row)
                 if message.get("media"):
@@ -253,27 +263,35 @@ class PublicationQueue:
             if cursor is None:
                 connection.execute("""
                     INSERT INTO public_publish_auto
-                    SELECT 1, COALESCE(MAX(id), 0) FROM messages
+                    SELECT 1, 0
                 """)
                 return
 
             rows = connection.execute("""
                 SELECT m.id, m.satellite_name, m.norad_id, m.captured_at, m.frequency_hz,
                        m.modulation, m.protocol, m.decoder, m.decoder_version, m.decode_status,
-                       m.metadata, m.payload_hex, c.planned_start_at, c.planned_end_at, json_extract(c.metadata, '$.tasks') AS tasks,
+                       m.metadata, m.payload_hex, m.message_content, c.planned_start_at, c.planned_end_at, json_extract(c.metadata, '$.tasks') AS tasks,
                        json_extract(c.metadata, '$.capture_mode') AS capture_mode
                 FROM messages m
                 LEFT JOIN capture_sessions c ON c.session_key = m.capture_session_key
-                WHERE m.id > ? ORDER BY m.id LIMIT 500
-            """, (cursor["message_cursor"],)).fetchall()
+                WHERE m.decode_status = 'decoded'
+                  AND json_extract(c.metadata, '$.capture_mode') = 'live'
+                  AND json_extract(m.metadata, '$.crc_valid') IS NOT 0
+                  AND json_extract(m.metadata, '$.verified') IS NOT 0
+                  AND NOT EXISTS (
+                      SELECT 1 FROM public_publish_queue q
+                      WHERE q.message_id = m.id
+                  )
+                ORDER BY m.id LIMIT 500
+            """).fetchall()
             self._enqueue(connection, (
                 row for row in rows
                 if row["capture_mode"] == "live" and row["decode_status"] == "decoded"
-                and public_telemetry(row) is not None
+                and row["id"] is not None
             ), live=True)
             if rows:
                 connection.execute(
-                    "UPDATE public_publish_auto SET message_cursor = ? WHERE singleton = 1",
+                    "UPDATE public_publish_auto SET message_cursor = MAX(message_cursor, ?) WHERE singleton = 1",
                     (rows[-1]["id"],),
                 )
 
@@ -503,12 +521,10 @@ def publish_once(queue, cache, read, *, auto_new=False):
             return "idle or waiting for retry"
         messages = queue.messages(batch["id"])
         if auto_new and any(
-            message.get("capture_mode") != "live" or
-            message.get("telemetry", {}).get("type") not in ("orbcomm_ephemeris", "aprs_telemetry", "satellite_media",
-                                                        "lora_frame", "satellite_measurements")
+            message.get("capture_mode") != "live"
             for message in messages
         ):
-            return "Automatic publication stopped: an older batch requires operator review"
+            return "Automatic publication stopped: non-live batch requires operator review"
         try:
             expected = push_or_read_receipt(cache, batch["id"], messages)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -572,7 +588,7 @@ def main():
     publish = commands.add_parser("run")
     publish.add_argument("--git-cache", type=Path, required=True, help="Dedicated bare clone")
     publish.add_argument("--pages-url", required=True)
-    publish.add_argument("--auto-new", action="store_true", help="Enroll new validated telemetry from live captures")
+    publish.add_argument("--auto-new", action="store_true", help="Enroll all decoded messages from live captures")
     publish.add_argument("--station-config", type=Path, help="Publish receiver status from this station configuration")
     publish.add_argument("--watch", action="store_true", help="Run again every 60 seconds")
     args = parser.parse_args()
