@@ -235,7 +235,12 @@ function renderMessage(message, previewIndex) {
   const ascii =
     message.payload_ascii ??
     raw.ascii ??
-    message.ascii_payload;
+    message.ascii_payload ??
+    (typeof hex === 'string' && /^(?:[0-9a-f]{2})+$/i.test(hex)
+      ? hex.match(/../g).map(pair => {
+          const byte = parseInt(pair, 16);
+          return byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : '.';
+        }).join('') : undefined);
 
   const latitude =
     position.latitude ??
@@ -489,6 +494,14 @@ async function renderPass(params) {
       throw Error('Message not found');
     }
 
+    if (!message.payload_hex && /^msg-[0-9]+$/.test(id)) {
+      const supplement = await json(`data/public/payloads/${id}.json`).catch(() => null);
+      if (supplement?.id === id && supplement.received_at === message.received_at &&
+          typeof supplement.payload_hex === 'string' && /^(?:[0-9a-f]{2})+$/i.test(supplement.payload_hex) &&
+          supplement.payload_hex.length === 2 * message.packet_length_bytes) {
+        message.payload_hex = supplement.payload_hex;
+      }
+    }
     const needsTiffIndex = Array.isArray(message.media) && message.media.some(item =>
       mediaType(item) === 'tiff' && !pngPreviewPath.test(item.preview?.path)
     );

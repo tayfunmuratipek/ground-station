@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
+from app.public_payload import approved_payload
 from app.public_export import ARCHIVE_PAGE_SIZE, public_message, public_telemetry, read_messages, write_json
 
 
@@ -227,6 +228,9 @@ class PublicationQueue:
         for row in rows:
             message = public_message(row, False)
             if live:
+                payload = approved_payload(row)
+                if payload is not None:
+                    message["payload_hex"] = payload
                 message["capture_mode"] = "live"
                 message["pass_window"] = pass_window(row)
                 if message.get("media"):
@@ -256,7 +260,7 @@ class PublicationQueue:
             rows = connection.execute("""
                 SELECT m.id, m.satellite_name, m.norad_id, m.captured_at, m.frequency_hz,
                        m.modulation, m.protocol, m.decoder, m.decoder_version, m.decode_status,
-                       m.metadata, c.planned_start_at, c.planned_end_at, json_extract(c.metadata, '$.tasks') AS tasks,
+                       m.metadata, m.payload_hex, c.planned_start_at, c.planned_end_at, json_extract(c.metadata, '$.tasks') AS tasks,
                        json_extract(c.metadata, '$.capture_mode') AS capture_mode
                 FROM messages m
                 LEFT JOIN capture_sessions c ON c.session_key = m.capture_session_key
