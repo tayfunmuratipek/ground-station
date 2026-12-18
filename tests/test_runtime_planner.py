@@ -44,6 +44,18 @@ class TestRuntimePlanner(unittest.TestCase):
         }
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_future_live_reservation_groups_nearby_frequencies(self, get_tasks):
+        a = self.make_task(39765, 435465000, 60, 240)
+        b = self.make_task(39765, 435565000, 60, 240)
+        b["task_key"] = "second-frequency"
+        get_tasks.return_value = [a, b]
+        planner = RuntimePlanner(bandwidth_hz=240000, decoder_registry=Mock(),
+                                 live_backlog=lambda: 0)
+        with patch.object(planner, "_has_compatible_decoder", return_value=True):
+            session = planner.build_plan(self.now)["session"]
+        self.assertEqual(session["task_count"], 2)
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_in_progress_pass_only_plans_remaining_capture(self, get_tasks):
         from app.capture_executor import CaptureExecutor
         from app.capture_segment_planner import CaptureSegmentPlanner

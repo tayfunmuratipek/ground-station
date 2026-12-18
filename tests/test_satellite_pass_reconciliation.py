@@ -88,6 +88,23 @@ class SatellitePassReconciliationTests(unittest.TestCase):
         self.database_patch.stop()
         self.temp_dir.cleanup()
 
+    def test_completed_pass_is_not_recreated_after_orbit_refresh(self):
+        task = dict(norad_id=12345, satellite_name="TEST", low_hz=145800000,
+                    high_hz=145800000, center_frequency_hz=145800000,
+                    rise_at="2030-01-01T10:00:00+00:00",
+                    set_at="2030-01-01T10:10:00+00:00", max_elevation_deg=40)
+        database.save_listening_tasks([task], database_path=self.database_path)
+        with database.get_connection() as connection:
+            connection.execute("UPDATE listening_tasks SET status='completed'")
+        revised = dict(task, rise_at="2030-01-01T10:00:00.010000+00:00")
+        result = database.save_listening_tasks([revised], database_path=self.database_path)
+        self.assertEqual(result["inserted"], 0)
+        with database.get_connection() as connection:
+            rows = connection.execute("SELECT status, rise_at FROM listening_tasks").fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["status"], "completed")
+        self.assertEqual(rows[0]["rise_at"], task["rise_at"])
+
     def test_updated_pass_reconciles_pending_task(self):
         old_rise = "2030-01-01T10:00:00+00:00"
         old_set = "2030-01-01T11:00:00+00:00"

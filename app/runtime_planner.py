@@ -180,9 +180,22 @@ class RuntimePlanner:
                         future = [t for t in future if t["norad_id"] in (57166,59051)
                                   or parse(t["rise_at"]) < reserve]
                     for task in future:
+                        # Keep the earliest feasible reservation as anchor.
                         selection = self.selector.select([task], now=now)
-                        if selection is not None:
-                            break
+                        if selection is None:
+                            continue
+                        weather_anchor = task["norad_id"] in (57166, 59051)
+                        if not weather_anchor:
+                            group = [t for t in future
+                                     if t["norad_id"] not in (57166, 59051)
+                                     and parse(t["rise_at"]) < parse(task["set_at"])
+                                     and parse(t["set_at"]) > parse(task["rise_at"])]
+                            # Only accept a wider selection that retains the anchor.
+                            combined = self.selector.select(group, now=now)
+                            if combined and any(t["task_key"] == task["task_key"]
+                                                for t in combined["tasks"]):
+                                selection = combined
+                        break
             elif compatible:
                 selection = self.selector.select(compatible, now=now)
             policy = "decoder_preferred" if selection is not None else "rf_fallback"

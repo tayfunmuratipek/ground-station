@@ -1438,6 +1438,26 @@ def save_listening_tasks(tasks, database_path=None, *, reconcile_at=None):
         connection.execute("BEGIN IMMEDIATE")
         for record in prepared:
             task_key = record[0]
+            # Preserve historical task keys when a refreshed orbit describes
+            # an already recorded or currently active physical pass.
+            previous = connection.execute("""
+                SELECT task_key FROM listening_tasks
+                WHERE norad_id = ? AND low_hz = ? AND high_hz = ?
+                  AND status IN ('completed', 'active')
+                  AND rise_at < ? AND set_at > ?
+                  AND (min(julianday(set_at), julianday(?)) -
+                       max(julianday(rise_at), julianday(?))) >=
+                      0.5 * min(julianday(set_at) - julianday(rise_at),
+                                julianday(?) - julianday(?))
+                ORDER BY CASE status WHEN 'completed' THEN 0 ELSE 1 END, id
+                LIMIT 1
+            """, (record[1], record[5], record[6], record[4], record[3],
+                  record[4], record[3], record[4], record[3])).fetchone()
+            if previous is not None and previous["task_key"] != task_key:
+                snapshot_keys.discard(task_key)
+                snapshot_keys.add(previous["task_key"])
+                updated += 1
+                continue
             existing = connection.execute("""
                 SELECT id
                 FROM listening_tasks
