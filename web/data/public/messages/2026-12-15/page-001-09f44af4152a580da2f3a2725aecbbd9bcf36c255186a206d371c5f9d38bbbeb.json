@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-15",
+  "messages": [
+    {
+      "id": "msg-12",
+      "received_at": "2026-12-15T16:49:43.137000+00:00",
+      "satellite": {
+        "name": "GREENCUBE (IO-117)",
+        "norad_id": 53109
+      },
+      "frequency_hz": 436750000.0,
+      "modulation": "AFSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "b8315ee56942919424842182471bcbacf19bae89da8a906dcc8317b01064af2389057682e55ed4ca7104a84534828634201be34e6086f62ba64fd8eafc24c038159862d0bbefa225336d410e81a67ba7c3ce14d17219424e1a529266",
+      "payload_hex": "B8315EE56942919424842182471BCBACF19BAE89DA8A906DCC8317B01064AF2389057682E55ED4CA7104A84534828634201BE34E6086F62BA64FD8EAFC24C038159862D0BBEFA225336D410E81A67BA7C3CE14D17219424E1A529266",
+      "capture_mode": "live",
+      "pass_window": [
+        1797351146,
+        1797353833
+      ]
+    },
+    {
+      "id": "msg-21",
+      "received_at": "2026-12-15T17:13:55.634000+00:00",
+      "satellite": {
+        "name": "UNISAT-6",
+        "norad_id": 40012
+      },
+      "frequency_hz": 437421000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "649b3d31dbb0531c5d5f95",
+      "payload_hex": "649B3D31DBB0531C5D5F95",
+      "capture_mode": "live",
+      "pass_window": [
+        1797354370,
+        1797354855
+      ]
+    }
+  ]
+}
