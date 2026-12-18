@@ -191,11 +191,37 @@ async function refresh(){
   try{
     const res=await fetch(feed+'?at='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(18000)});
     if(!res.ok)throw Error('Feed unavailable');
-    const next=await res.json();
+    let next=await res.json();
+
+    if(Date.now()/1000-next.generated>120){
+      try{
+        const head=await fetch(
+          'https://api.github.com/repos/tayfunmuratipek/ground-station/git/ref/heads/live-journal',
+          {cache:'no-store',signal:AbortSignal.timeout(10000)}
+        );
+
+        if(head.ok){
+          const ref=await head.json();
+          const sha=ref.object.sha;
+          const fresh=await fetch(
+            feed.replace('/live-journal/','/'+sha+'/'),
+            {cache:'no-store',signal:AbortSignal.timeout(18000)}
+          );
+
+          if(fresh.ok){
+            const latest=await fresh.json();
+            if(latest.generated>next.generated)next=latest;
+          }
+        }
+      }catch(error){
+        console.warn('Journal fallback failed',error);
+      }
+    }
     if(next.version!==1||!Number.isFinite(next.generated)||!['sessions','jobs','results','candidates'].every(k=>Array.isArray(next[k])))throw Error('Invalid snapshot');
     if(!data||next.generated>=data.generated){data=next;build();}
     $('content').hidden=false;offline=false;
   }catch(err){
+    console.warn('Journal refresh failed',err);
     offline=true;
     if(!data)$('sync').textContent='Journal unavailable. Retrying in one minute.';
   }finally{

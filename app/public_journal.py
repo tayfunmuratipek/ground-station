@@ -190,7 +190,9 @@ def snapshot(path, now, receiver, planner=None):
               FROM listening_tasks
              WHERE status='pending' AND rise_at<? AND set_at>?
                AND (center_frequency_hz BETWEEN 130000000 AND 150000000
-                    OR center_frequency_hz BETWEEN 430000000 AND 440000000)
+                    OR center_frequency_hz BETWEEN 430000000 AND 440000000
+                     OR (norad_id = 55012
+                         AND center_frequency_hz = 401525000))
              ORDER BY rise_at, max_elevation_deg DESC
         """, (hi, now.isoformat())).fetchall()
 
