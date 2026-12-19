@@ -569,6 +569,21 @@ class GrSatellitesDecoder:
                     else:
                         context["_no_output"] = ("Quiet AX25 channel after primary decode"
                                                  if quality == "quiet" else "No KISS data frames")
+                from app.protocol_payload import enrich_protocol
+                enrich_protocol(messages, channel_context.get("protocol"))
+                if str(normalized_metadata.get("norad_id")) == "55012":
+                    from app.connecta_telemetry import parse
+                    for message in messages:
+                        meta = message.setdefault("metadata", {})
+                        analysis = meta.get("protocol_analysis", {})
+                        if not analysis.get("structure_valid"):
+                            continue
+                        body = bytes.fromhex(
+                            analysis.get("information_hex", "")
+                        )
+                        decoded = parse(body)
+                        if decoded:
+                            meta["application_telemetry"] = decoded
                 frame_tools.enrich(messages, parser, normalized_metadata["norad_id"])
                 from app.ssdv import extend
                 extend(messages,context,normalized_metadata["started_at"])

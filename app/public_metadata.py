@@ -344,7 +344,50 @@ class PublicMetadata:
         elif len(versions) == 1:
             result["decoder_version"] = versions.pop()
 
+        result.update(public_analysis(meta))
+
         return compact(result)
+
+
+def public_analysis(meta):
+    result = {}
+
+    protocol = meta.get("protocol_analysis")
+
+    if isinstance(protocol, dict):
+        allowed = (
+            "protocol", "structure_valid", "reason",
+            "source", "destination", "digipeaters",
+            "control", "pid", "frame_type",
+            "address_bytes", "header_bytes",
+            "frame_bytes", "information_bytes",
+            "content_type",
+        )
+
+        result["protocol_analysis"] = {
+            key: protocol[key]
+            for key in allowed
+            if key in protocol
+        }
+
+    application = meta.get("application_telemetry")
+
+    if isinstance(application, dict):
+        allowed = (
+            "decoder", "decoder_version",
+            "interpretation_status", "application_bytes",
+            "sequence_candidate", "subtype_candidate",
+            "identifier_raw", "timestamp_candidate",
+            "event_timestamp_candidate",
+        )
+
+        result["application_telemetry"] = {
+            key: application[key]
+            for key in allowed
+            if key in application and application[key] is not None
+        }
+
+    return result
 
 
 def preview(db_path, config_path, message_id):
@@ -442,6 +485,38 @@ def publish_metadata(db_path, config_path, cache):
                     path = target / f"msg-{row['id']}.json"
 
                     if path.exists():
+                        analysis = public_analysis(
+                            parse_json(row["metadata"])
+                        )
+
+                        if not analysis:
+                            continue
+
+                        try:
+                            existing = json.loads(path.read_text())
+                        except (OSError, ValueError):
+                            continue
+
+                        if not isinstance(existing, dict):
+                            continue
+
+                        if existing.get("id") != f"msg-{row['id']}":
+                            continue
+
+                        if existing.get("received_at") != timestamp(
+                            row["captured_at"]
+                        ).isoformat():
+                            continue
+
+                        if any(
+                            existing.get(key) != value
+                            for key, value in analysis.items()
+                        ):
+                            records.append((row, None, []))
+
+                        if len(records) >= 500:
+                            break
+
                         continue
 
                     segment = conn.execute("""
@@ -481,11 +556,18 @@ def publish_metadata(db_path, config_path, cache):
 
             for row, segment, jobs in records:
                 try:
-                    data = enricher.enrich(
-                        row, segment, jobs
-                    )
-
                     path = target / f"msg-{row['id']}.json"
+
+                    if path.exists():
+                        data = json.loads(path.read_text())
+
+                        data.update(public_analysis(
+                            parse_json(row["metadata"])
+                        ))
+                    else:
+                        data = enricher.enrich(
+                            row, segment, jobs
+                        )
 
                     path.write_text(
                         json.dumps(

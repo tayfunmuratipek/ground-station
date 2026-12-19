@@ -277,7 +277,8 @@ async function addReceptionMetadata(message) {
     for (const key of [
       'station_name', 'receiver', 'antenna',
       'decoder_version', 'packet_length_bytes',
-      'crc_valid', 'iq_verified'
+      'crc_valid', 'iq_verified',
+      'protocol_analysis', 'application_telemetry'
     ]) {
       if (missing(message[key]) &&
           extra[key] != null) {
@@ -287,6 +288,105 @@ async function addReceptionMetadata(message) {
   } catch {
     // Older records remain readable without enrichment.
   }
+}
+
+
+function protocolAnalysisPanel(message) {
+  const protocol = message.protocol_analysis;
+
+  if (!protocol || typeof protocol !== 'object') return '';
+
+  function callsign(address) {
+    if (!address?.callsign) return undefined;
+
+    return address.ssid
+      ? `${address.callsign}-${address.ssid}`
+      : address.callsign;
+  }
+
+  if (protocol.structure_valid === false) {
+    return `
+      <div style="margin-top:20px">
+        <h3>Protocol analysis</h3>
+        <dl class="details telemetry-grid">
+          ${row('Structure', 'Invalid AX25 structure')}
+          ${row('Reason', protocol.reason)}
+        </dl>
+        <p class="panel-note">
+          Historical decoder output. Original payload preserved.
+          The recorded protocol structure could not be validated.
+        </p>
+      </div>`;
+  }
+
+  if (protocol.structure_valid !== true) return '';
+
+  const fields = [
+    ['Structure', 'Valid AX25 address structure'],
+    ['Source', callsign(protocol.source)],
+    ['Destination', callsign(protocol.destination)],
+    ['Frame type', protocol.frame_type],
+    ['Control', protocol.control],
+    ['PID', protocol.pid],
+    ['Header bytes', protocol.header_bytes],
+    ['Application payload bytes', protocol.information_bytes],
+    ['Content type', protocol.content_type]
+  ];
+
+  if (Array.isArray(protocol.digipeaters) &&
+      protocol.digipeaters.length) {
+    fields.push([
+      'Digipeaters',
+      protocol.digipeaters.map(callsign).join(', ')
+    ]);
+  }
+
+  return `
+    <div style="margin-top:20px">
+      <h3>Protocol analysis</h3>
+      <dl class="details telemetry-grid">
+        ${fields
+          .filter(([, value]) => value != null)
+          .map(([key, value]) => row(key, value))
+          .join('')}
+      </dl>
+      <p class="panel-note">
+        Structural validation is not independent CRC verification.
+      </p>
+    </div>`;
+}
+
+
+function applicationTelemetryPanel(message) {
+  const app = message.application_telemetry;
+
+  if (!app || typeof app !== 'object') return '';
+
+  const fields = [
+    ['Decoder', app.decoder],
+    ['Decoder version', app.decoder_version],
+    ['Application bytes', app.application_bytes],
+    ['Sequence candidate', app.sequence_candidate],
+    ['Subtype candidate', app.subtype_candidate],
+    ['Raw identifier', app.identifier_raw],
+    ['Timestamp candidate (UTC)', app.timestamp_candidate],
+    ['Event timestamp candidate (UTC)', app.event_timestamp_candidate]
+  ];
+
+  return `
+    <div style="margin-top:20px">
+      <h3>Application telemetry</h3>
+      <p class="panel-note">
+        Experimental interpretation — field semantics have not
+        been independently verified.
+      </p>
+      <dl class="details telemetry-grid">
+        ${fields
+          .filter(([, value]) => value != null)
+          .map(([key, value]) => row(key, value))
+          .join('')}
+      </dl>
+    </div>`;
 }
 
 
@@ -551,6 +651,8 @@ function renderMessage(message, previewIndex) {
           )}
         </div>
         ${kowsarPanel(message)}
+        ${protocolAnalysisPanel(message)}
+        ${applicationTelemetryPanel(message)}
 
         ${
           telemetry.type === "satellite_measurements" ? instrumentPanel(telemetry) : Object.keys(telemetry).length
@@ -559,7 +661,9 @@ function renderMessage(message, previewIndex) {
                   .map(([key, value]) => row(key, value))
                   .join('')}
               </dl>`
-            : `<p class="panel-note">
+             : (message.protocol_analysis || message.application_telemetry)
+              ? ''
+              : `<p class="panel-note">
                 No protocol-specific telemetry fields have been decoded for this record.
               </p>`
         }
