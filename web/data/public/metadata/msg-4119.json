@@ -1,0 +1,35 @@
+{
+  "id": "msg-4119",
+  "received_at": "2026-12-19T20:58:43.423454+00:00",
+  "satellite": {
+    "cospar_id": "2023-091A",
+    "orbit_type": "LEO",
+    "type": "Meteorological satellite",
+    "operator": "RosHydroMet / Roscosmos",
+    "metadata_sources": [
+      "https://space.oscar.wmo.int/satellites/view/meteor_m_n2_3"
+    ]
+  },
+  "satellite_position": {
+    "latitude": 15.0733,
+    "longitude": -0.6621,
+    "altitude_km": 811.125,
+    "azimuth_deg": 130.25,
+    "elevation_deg": 10.37,
+    "distance_km": 2360.424,
+    "timestamp": "2026-12-19T20:58:43.423454+00:00",
+    "orbital_elements_epoch": "2026-12-19T12:28:35.022720+00:00",
+    "source": "SGP4 estimate / meteor_search.csv"
+  },
+  "rf": {
+    "doppler_hz": 2578.95,
+    "doppler_source": "SGP4 prediction",
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 137506250.0,
+    "capture_bandwidth_hz": 2000000.0
+  },
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station",
+  "decoder_version": "1"
+}
