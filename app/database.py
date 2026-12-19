@@ -934,6 +934,14 @@ def initialize_database():
             ON decode_jobs(capture_segment_id)
         """)
 
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS
+                idx_listening_tasks_pass_reconcile
+            ON listening_tasks(
+                norad_id, rise_at, set_at, status
+            )
+        """)
+
         _migrate_capture_sessions_expired(connection)
 
         connection.commit()
@@ -1117,7 +1125,18 @@ def save_satellite_passes(passes):
     session_reference_updates = []
 
     with get_connection() as connection:
-        for satellite_pass in passes:
+        for batch_index, satellite_pass in enumerate(passes):
+            if batch_index and batch_index % 100 == 0:
+                _update_active_session_references(
+                    connection,
+                    session_reference_updates,
+                )
+                connection.commit()
+                session_reference_updates.clear()
+
+            if not connection.in_transaction:
+                connection.execute("BEGIN IMMEDIATE")
+
             norad_id = int(satellite_pass["norad_id"])
             rise_at = satellite_pass["rise"]
             set_at = satellite_pass["set"]
@@ -1221,6 +1240,13 @@ def save_satellite_passes(passes):
                         max_elevation_deg = ?,
                         sources = ?
                     WHERE id = ?
+                      AND (
+                          satellite_name IS NOT ?
+                          OR rise_at IS NOT ?
+                          OR set_at IS NOT ?
+                          OR max_elevation_deg IS NOT ?
+                          OR sources IS NOT ?
+                      )
                 """, (
                     satellite_name,
                     rise_at,
@@ -1228,6 +1254,11 @@ def save_satellite_passes(passes):
                     max_elevation,
                     json.dumps(merged_sources),
                     best_match["id"],
+                    satellite_name,
+                    rise_at,
+                    set_at,
+                    max_elevation,
+                    json.dumps(merged_sources),
                 ))
 
                 _reconcile_pending_tasks_for_pass(
