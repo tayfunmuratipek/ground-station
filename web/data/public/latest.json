@@ -1,8 +1,23 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-19T10:42:13+00:00",
-  "total_messages": 224,
+  "updated_at": "2026-12-19T10:55:13+00:00",
+  "total_messages": 225,
   "receptions": [
+    {
+      "id": "msg-3439",
+      "received_at": "2026-12-19T10:53:05.521629+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x1C)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137287500.0,
+      "modulation": "SDPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-3322",
       "received_at": "2026-12-19T10:05:31.523226+00:00",
@@ -725,21 +740,51 @@
       "modulation": "FSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-2661",
-      "received_at": "2026-12-18T23:35:24.396000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-3439",
+      "received_at": "2026-12-19T10:53:05.521629+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x1C)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137287500.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x1C",
+        "latitude_deg": 22.34852,
+        "longitude_deg": -23.24432,
+        "altitude_km": 696.529,
+        "speed_km_s": 7.1665
+      },
+      "satellite_position": {
+        "latitude": 22.34852,
+        "longitude": -23.24432,
+        "altitude_km": 696.529,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 22.34852°, -23.24432°. Altitude: 696.5 km. Earth-fixed speed: 7.167 km/s.",
+      "payload_hex": "1F1C49BEDD8758E48D1AB483D39D6D1FCE128208910989B7",
+      "capture_mode": "live",
+      "pass_window": [
+        1797677441,
+        1797678041
+      ],
+      "archive_page": "2026-12-19/page-001-d1ab8da72ca8179dd9cae4d0bf0a5f6c10692605b74afd056fcafdeadcdd0a1d.json"
+    },
     {
       "id": "msg-3322",
       "received_at": "2026-12-19T10:05:31.523226+00:00",
@@ -2713,31 +2758,35 @@
         1797637081
       ],
       "archive_page": "2026-12-18/page-001-e8937f374e55fd88a0ba4446d539806e3ca7127f4cc09944cbb7967884e5121e.json"
-    },
-    {
-      "id": "msg-2661",
-      "received_at": "2026-12-18T23:35:24.396000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078f1f8d4d7fbf002ff0955010f000101f68b",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F0010113000000000078F1F8D4D7FBF002FF0955010F000101F68B",
-      "capture_mode": "live",
-      "pass_window": [
-        1797636744,
-        1797637081
-      ],
-      "archive_page": "2026-12-18/page-001-e8937f374e55fd88a0ba4446d539806e3ca7127f4cc09944cbb7967884e5121e.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "rf:0X1C",
+      "start": 1797677441,
+      "end": 1797678041,
+      "name": "ORBCOMM (RF ID 0x1C)",
+      "items": [
+        {
+          "id": "msg-3439",
+          "received_at": "2026-12-19T10:53:05.521629+00:00",
+          "archive_page": "2026-12-19/page-001-d1ab8da72ca8179dd9cae4d0bf0a5f6c10692605b74afd056fcafdeadcdd0a1d.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 22.34852°, -23.24432°. Altitude: 696.5 km. Earth-fixed speed: 7.167 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 22.34852,
+            "longitude_deg": -23.24432,
+            "altitude_km": 696.529,
+            "speed_km_s": 7.1665
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X28",
       "start": 1797674386,
@@ -4046,135 +4095,8 @@
           "decoder_name": "gr-satellites"
         }
       ]
-    },
-    {
-      "identity": "rf:0X2E",
-      "start": 1797598721,
-      "end": 1797599320,
-      "name": "ORBCOMM (RF ID 0x2E)",
-      "items": [
-        {
-          "id": "msg-2121",
-          "received_at": "2026-12-18T13:06:29.512861+00:00",
-          "archive_page": "2026-12-18/page-001-fbb01c288c0e06aa7e6992486afb9d49155934154ae43f79f65099dbd749cc9b.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 21.98727°, -6.97918°. Altitude: 695.0 km. Earth-fixed speed: 7.168 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 21.98727,
-            "longitude_deg": -6.97918,
-            "altitude_km": 695.022,
-            "speed_km_s": 7.1685
-          }
-        },
-        {
-          "id": "msg-2120",
-          "received_at": "2026-12-18T13:06:25.512861+00:00",
-          "archive_page": "2026-12-18/page-001-fbb01c288c0e06aa7e6992486afb9d49155934154ae43f79f65099dbd749cc9b.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 22.19451°, -7.19965°. Altitude: 695.0 km. Earth-fixed speed: 7.168 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 22.19451,
-            "longitude_deg": -7.19965,
-            "altitude_km": 695.048,
-            "speed_km_s": 7.1684
-          }
-        },
-        {
-          "id": "msg-2119",
-          "received_at": "2026-12-18T13:06:17.411787+00:00",
-          "archive_page": "2026-12-18/page-001-fbb01c288c0e06aa7e6992486afb9d49155934154ae43f79f65099dbd749cc9b.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 22.48407°, -7.50955°. Altitude: 695.1 km. Earth-fixed speed: 7.168 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 22.48407,
-            "longitude_deg": -7.50955,
-            "altitude_km": 695.08,
-            "speed_km_s": 7.1684
-          }
-        },
-        {
-          "id": "msg-2118",
-          "received_at": "2026-12-18T13:06:13.411787+00:00",
-          "archive_page": "2026-12-18/page-001-fbb01c288c0e06aa7e6992486afb9d49155934154ae43f79f65099dbd749cc9b.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 22.64919°, -7.68712°. Altitude: 695.1 km. Earth-fixed speed: 7.168 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 22.64919,
-            "longitude_deg": -7.68712,
-            "altitude_km": 695.106,
-            "speed_km_s": 7.1683
-          }
-        },
-        {
-          "id": "msg-2117",
-          "received_at": "2026-12-18T13:06:09.411787+00:00",
-          "archive_page": "2026-12-18/page-001-fbb01c288c0e06aa7e6992486afb9d49155934154ae43f79f65099dbd749cc9b.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 22.81408°, -7.86539°. Altitude: 695.1 km. Earth-fixed speed: 7.168 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 22.81408,
-            "longitude_deg": -7.86539,
-            "altitude_km": 695.13,
-            "speed_km_s": 7.1683
-          }
-        },
-        {
-          "id": "msg-2116",
-          "received_at": "2026-12-18T13:05:29.519127+00:00",
-          "archive_page": "2026-12-18/page-001-0fa5f2a16df70b2f3840f2b05b1b75e13011ef3a8849eda55abade4e872bf722.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 24.44896°, -9.67323°. Altitude: 695.4 km. Earth-fixed speed: 7.168 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 24.44896,
-            "longitude_deg": -9.67323,
-            "altitude_km": 695.384,
-            "speed_km_s": 7.1679
-          }
-        },
-        {
-          "id": "msg-2115",
-          "received_at": "2026-12-18T13:05:25.519127+00:00",
-          "archive_page": "2026-12-18/page-001-0fa5f2a16df70b2f3840f2b05b1b75e13011ef3a8849eda55abade4e872bf722.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 24.65145°, -9.90269°. Altitude: 695.4 km. Earth-fixed speed: 7.168 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 24.65145,
-            "longitude_deg": -9.90269,
-            "altitude_km": 695.4,
-            "speed_km_s": 7.1679
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 23,
+  "total_passes": 24,
   "total_satellites": 14
 }
