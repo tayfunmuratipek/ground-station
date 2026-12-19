@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-19",
+  "messages": [
+    {
+      "id": "msg-3681",
+      "received_at": "2026-12-19T13:45:49.458473+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x2E)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137662500.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x2E",
+        "latitude_deg": 21.42411,
+        "longitude_deg": -22.03214,
+        "altitude_km": 695.007,
+        "speed_km_s": 7.1685
+      },
+      "satellite_position": {
+        "latitude": 21.42411,
+        "longitude": -22.03214,
+        "altitude_km": 695.007,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 21.42411°, -22.03214°. Altitude: 695.0 km. Earth-fixed speed: 7.168 km/s.",
+      "payload_hex": "1F2E97D4BD3F5AFD737A07BC261BFCBF308EAA0891091E21",
+      "capture_mode": "live",
+      "pass_window": [
+        1797687679,
+        1797688193
+      ]
+    }
+  ]
+}
