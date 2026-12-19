@@ -10,6 +10,7 @@ from app.decoder_context import build_decoder_contexts
 from app.rf_window_selector import RFWindowSelector
 from app.pass_window import live_window
 from app.signal_identity import build_signal_key
+from app.satellite_identity import has_identity_conflict
 
 
 logger = logging.getLogger(__name__)
@@ -121,6 +122,18 @@ class RuntimePlanner:
             end_at,
             limit=self.task_limit,
         )
+
+        # Reject stale tasks with conflicting identities
+        # before live selection or RF fallback.
+        tasks = [
+            task for task in tasks
+            if not has_identity_conflict(
+                task.get("norad_id"),
+                task.get("satellite_name"),
+                task.get("low_hz"),
+                task.get("high_hz"),
+            )
+        ]
 
         if self.live_backlog is not None:
             # The legacy night deadline must never exclude the VHF decoder.

@@ -5,6 +5,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from app.mode_normalizer import normalize_modes
+from app.satellite_identity import has_identity_conflict
 from app.database import (
     save_listening_tasks,
     skip_expired_listening_tasks,
@@ -105,6 +106,14 @@ class ListeningScheduler:
         opportunities_by_norad = {}
 
         for row in rows:
+            if has_identity_conflict(
+                row["norad_id"],
+                row["satellite_name"],
+                row["low_hz"],
+                row["high_hz"],
+            ):
+                continue
+
             rise_at = self._normalize_datetime(
                 row["rise_at"]
             )
