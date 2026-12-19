@@ -9,9 +9,15 @@ from app.decoder_registry import DecoderDefinition
 # Only 137.800 MHz has a station ephemeris reference. Others are candidates.
 # FM112 and FM116 can share this channel, so publication uses the RF ID.
 TESTED_CHANNELS = {
-    41189: (137_800_000, 137_662_500),
-    41182: (137_287_500,),
-    41179: (137_287_500, 137_740_000),
+    40086: (137250000,),
+    41179: (137287500, 137740000),
+    41182: (137287500,),
+    41183: (137287500,),
+    41184: (137662500, 137800000),
+    41185: (137662500, 137800000),
+    41187: (137460000, 137712500),
+    41188: (137460000, 137712500),
+    41189: (137800000, 137662500),
 }
 
 
