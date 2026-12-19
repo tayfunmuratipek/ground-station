@@ -665,7 +665,7 @@ def publish_metadata(db_path, config_path, cache):
                             ensure_ascii=False,
                             allow_nan=False,
                             indent=2,
-                        ) + "\\n"
+                        ) + '\n'
                     )
                     count += 1
 
