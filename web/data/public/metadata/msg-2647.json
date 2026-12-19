@@ -48,5 +48,62 @@
     "frame_bytes": 41,
     "information_bytes": 25,
     "content_type": "binary"
+  },
+  "application_telemetry": {
+    "decoder": "connecta_t1_2",
+    "decoder_version": "0.2.0",
+    "interpretation_status": "experimental",
+    "application_bytes": 25,
+    "packet_type": "CONNECTA-25",
+    "numeric_fields": [
+      {
+        "name": "Signed value candidate 1",
+        "offset": 8,
+        "raw_hex": "F2",
+        "value": -14
+      },
+      {
+        "name": "Signed value candidate 2",
+        "offset": 9,
+        "raw_hex": "F9",
+        "value": -7
+      },
+      {
+        "name": "Signed value candidate 3",
+        "offset": 10,
+        "raw_hex": "D6",
+        "value": -42
+      },
+      {
+        "name": "Signed value candidate 4",
+        "offset": 11,
+        "raw_hex": "D9",
+        "value": -39
+      },
+      {
+        "name": "Signed value candidate 5",
+        "offset": 12,
+        "raw_hex": "FD",
+        "value": -3
+      },
+      {
+        "name": "Signed value candidate 6",
+        "offset": 13,
+        "raw_hex": "F1",
+        "value": -15
+      },
+      {
+        "name": "Signed value candidate 7",
+        "offset": 14,
+        "raw_hex": "03",
+        "value": 3
+      },
+      {
+        "name": "Final UInt16 candidate",
+        "offset": 23,
+        "raw_hex": "5738",
+        "value": 14423
+      }
+    ]
   }
 }

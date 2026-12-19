@@ -48,5 +48,20 @@
     "frame_bytes": 35,
     "information_bytes": 19,
     "content_type": "binary"
+  },
+  "application_telemetry": {
+    "decoder": "connecta_t1_2",
+    "decoder_version": "0.2.0",
+    "interpretation_status": "experimental",
+    "application_bytes": 19,
+    "packet_type": "CONNECTA-19",
+    "numeric_fields": [
+      {
+        "name": "Final UInt16 candidate",
+        "offset": 17,
+        "raw_hex": "C06B",
+        "value": 27584
+      }
+    ]
   }
 }
