@@ -473,6 +473,21 @@ function applicationTelemetryPanel(message) {
 }
 
 
+function moveTelemetryDataPanel() {
+    const telemetry = document.getElementById(
+        "telemetry-data-panel"
+    );
+
+    const orbital = [...document.querySelectorAll("h2")]
+        .find(h => h.textContent.trim() === "Satellite coordinates")
+        ?.closest(".panel");
+
+    if (!telemetry || !orbital) return;
+
+    orbital.after(telemetry);
+    telemetry.style.marginBottom = "20px";
+}
+
 function moveRawPayloadPanel() {
     const headings = [...document.querySelectorAll("h2")];
 
@@ -536,6 +551,7 @@ function renderMessage(message, previewIndex) {
   queueMicrotask(() => {
         moveDecodedDataPanel();
         moveRawPayloadPanel();
+        moveTelemetryDataPanel();
     });
 
   const satellite = message.satellite || {};
