@@ -381,6 +381,7 @@ def public_analysis(meta):
             "event_timestamp_candidate",
             "packet_type", "record_count", "channel_count",
             "records",
+            "numeric_fields",
         )
 
         result["application_telemetry"] = {

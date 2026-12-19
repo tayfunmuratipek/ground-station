@@ -408,6 +408,10 @@ function applicationTelemetryPanel(message) {
 
   const records = app.decoder === 'kowsar_tinygs_f2' &&
     Array.isArray(app.records) ? app.records : [];
+  const numericFields = app.decoder === 'connecta_t1_2' &&
+    Array.isArray(app.numeric_fields)
+    ? app.numeric_fields : [];
+
 
   const fields = [
     ['Decoder', app.decoder],
@@ -436,6 +440,19 @@ function applicationTelemetryPanel(message) {
           .map(([key, value]) => row(key, value))
           .join('')}
       </dl>
+      ${numericFields.length ? `
+        <h3 style="margin-top:20px">CONNECTA · Numeric values</h3>
+        <p class="panel-note">
+          Numeric interpretations only.
+          Sensor identities, units and field meanings
+          remain unconfirmed.
+        </p>
+        <dl class="details telemetry-grid">
+          ${numericFields.map(f => row(
+            f.name + ' (offset ' + f.offset + ')',
+            f.value
+          )).join('')}
+        </dl>` : ''}
       ${records.length ? `
         <h3 style="margin-top:20px">TinyGS · Channel values</h3>
         <p class="panel-note">

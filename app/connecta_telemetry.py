@@ -22,7 +22,96 @@ def timestamp(data, offset):
     ).isoformat()
 
 
+def parse_short(data):
+    length = len(data)
+
+    if length not in (19, 25, 26, 40):
+        return None
+
+    if data[:2] != bytes.fromhex("0101"):
+        return None
+
+    result = {
+        "decoder": "connecta_t1_2",
+        "decoder_version": "0.2.0",
+        "interpretation_status": "experimental",
+        "application_bytes": length,
+        "packet_type": f"CONNECTA-{length}",
+        "numeric_fields": [],
+        "uninterpreted_data_hex": data.hex().upper(),
+    }
+
+    fields = result["numeric_fields"]
+
+    def field(name, offset, size=1, signed=False):
+        raw = data[offset:offset+size]
+        fields.append({
+            "name": name,
+            "offset": offset,
+            "raw_hex": raw.hex().upper(),
+            "value": int.from_bytes(
+                raw, "little", signed=signed
+            ),
+        })
+
+    if length == 19:
+        if any(data[2:17]):
+            return None
+
+    elif length in (25, 26):
+        extra = length - 25
+
+        if extra and data[2] != 0x13:
+            return None
+
+        if any(data[2+extra:7+extra]):
+            return None
+
+        if data[7+extra] != 0x78:
+            return None
+
+        if data[15+extra:23+extra] != bytes.fromhex(
+            "FF0955010F000101"
+        ):
+            return None
+
+        if extra:
+            field("Additional header byte", 2)
+
+        for index in range(7):
+            field(
+                f"Signed value candidate {index+1}",
+                8+extra+index,
+                signed=True,
+            )
+
+    elif length == 40:
+        if any(data[2:5]):
+            return None
+
+        if data[6:8] != bytes.fromhex("0002"):
+            return None
+
+        if any(data[8:17]) or any(data[28:33]):
+            return None
+
+        result["sequence_candidate"] = data[5]
+
+        for offset in range(17, 28):
+            field(f"Raw value at offset {offset}", offset)
+
+        for offset in range(33, 38):
+            field(f"Raw value at offset {offset}", offset)
+
+    field("Final UInt16 candidate", length-2, size=2)
+
+    return result
+
+
 def parse(data):
+    if len(data) in (19, 25, 26, 40):
+        return parse_short(data)
+
     if len(data) != 77:
         return None
 
@@ -47,7 +136,7 @@ def parse(data):
 
     result = {
         "decoder": "connecta_t1_2",
-        "decoder_version": "0.1.0",
+        "decoder_version": "0.2.0",
         "interpretation_status": "experimental",
         "application_bytes": len(data),
         "sequence_candidate": uint16(data, 4),
