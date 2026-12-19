@@ -48,6 +48,33 @@ def compact(data):
     }
 
 
+def satellite_identity_metadata(catalog, norad, name):
+    """Return curated metadata only when identity matches."""
+    record = catalog.get(str(norad))
+
+    if not isinstance(record, dict):
+        return {}
+
+    def normalize(value):
+        return re.sub(
+            r"[^A-Z0-9]", "", str(value or "").upper()
+        )
+
+    aliases = {
+        normalize(alias)
+        for alias in record.get("aliases", [])
+    }
+
+    if not normalize(name) or normalize(name) not in aliases:
+        return {}
+
+    return compact({
+        "type": record.get("type"),
+        "operator": record.get("operator"),
+        "metadata_sources": record.get("sources") or None,
+    })
+
+
 class PublicMetadata:
 
     def __init__(self, config_path):
@@ -65,6 +92,24 @@ class PublicMetadata:
             location["longitude"],
             elevation_m=location["elevation_m"],
         )
+
+        metadata_path = (
+            Path(__file__).resolve().parents[1]
+            / "config"
+            / "satellite_metadata.json"
+        )
+
+        self.identity_catalog = {}
+
+        if metadata_path.is_file():
+            try:
+                data = json.loads(metadata_path.read_text())
+
+                if isinstance(data, dict):
+                    self.identity_catalog = data
+
+            except (OSError, ValueError):
+                pass
 
         self.catalog = {}
         self.models = {}
@@ -239,6 +284,16 @@ class PublicMetadata:
                 received,
                 number(row["frequency_hz"]),
             ))
+
+        if row["protocol"] != "ORBCOMM":
+            identity = satellite_identity_metadata(
+                self.identity_catalog,
+                row["norad_id"],
+                row["satellite_name"],
+            )
+
+            if identity:
+                result.setdefault("satellite", {}).update(identity)
 
         rf = result.setdefault("rf", {})
 
