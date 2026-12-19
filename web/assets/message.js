@@ -218,6 +218,36 @@ async function addPayload(message) {
     }
 }
 
+
+function formatTinyGSValue(rawHex, encoding, repeated = false) {
+  let value = '0x' + rawHex;
+
+  if (typeof rawHex === 'string' &&
+      /^[0-9a-f]{8}$/i.test(rawHex)) {
+
+    const bytes = Uint8Array.from(
+      rawHex.match(/../g),
+      byte => parseInt(byte, 16)
+    );
+
+    const view = new DataView(bytes.buffer);
+
+    if (encoding === 'float32_le') {
+      const number = view.getFloat32(0, true);
+
+      if (Number.isFinite(number)) {
+        value = number.toFixed(6) + ' (Float32)';
+      }
+    } else if (encoding === 'uint32_le') {
+      value = String(view.getUint32(0, true)) + ' (UInt32)';
+    } else if (rawHex === '00000000') {
+      value = '0';
+    }
+  }
+
+  return value + (repeated ? ' (repeated)' : '');
+}
+
 function kowsarPanel(m) {
   const app = m.application_telemetry;
 
@@ -235,7 +265,16 @@ function kowsarPanel(m) {
     if (!/^060660(15430[123]|30430[12]|314301|114301)/.test(word)) return '';
     const key = word.slice(6,8)+' / '+word.slice(10,12);
     const value = word.slice(12);
-    records.push(row('Channel '+key, '0x'+value+(seen.get(key)===value?' (repeated)':'')));
+    const group = word.slice(6, 8);
+    const encoding =
+      group === '15' || group === '11' ? 'float32_le' :
+      group === '31' ? 'uint32_le' :
+      'undetermined';
+
+    records.push(row(
+      'Channel ' + key,
+      formatTinyGSValue(value, encoding, seen.get(key) === value)
+    ));
     seen.set(key,value);
   }
   return '<h3>TinyGS · F2</h3><p>8 records across '+seen.size+
@@ -406,12 +445,11 @@ function applicationTelemetryPanel(message) {
         <dl class="details telemetry-grid">
           ${records.map(r => row(
             'Channel ' + r.channel,
-            '0x' + r.raw_hex +
-            (r.value_candidate != null
-              ? ' → ' + String(r.value_candidate) +
-                ' (' + r.encoding_candidate + ')'
-              : '') +
-            (r.repeated ? ' · repeated' : '')
+            formatTinyGSValue(
+              r.raw_hex,
+              r.encoding_candidate,
+              r.repeated
+            )
           )).join('')}
         </dl>` : ''}
     </div>`;
