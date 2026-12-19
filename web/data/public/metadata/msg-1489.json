@@ -34,6 +34,67 @@
     "decoder": "kowsar_tinygs_f2",
     "decoder_version": "0.1.0",
     "interpretation_status": "experimental",
-    "application_bytes": 87
+    "application_bytes": 87,
+    "packet_type": "0xF2",
+    "record_count": 8,
+    "channel_count": 7,
+    "records": [
+      {
+        "channel": "15/01",
+        "raw_hex": "B7B1BCBE",
+        "repeated": false,
+        "value_candidate": -0.3685433566570282,
+        "encoding_candidate": "float32_le"
+      },
+      {
+        "channel": "15/02",
+        "raw_hex": "EDAA8CBC",
+        "repeated": false,
+        "value_candidate": -0.0171713475137949,
+        "encoding_candidate": "float32_le"
+      },
+      {
+        "channel": "15/03",
+        "raw_hex": "BF3A053E",
+        "repeated": false,
+        "value_candidate": 0.13010691106319427,
+        "encoding_candidate": "float32_le"
+      },
+      {
+        "channel": "30/01",
+        "raw_hex": "00000000",
+        "repeated": false,
+        "value_candidate": 0,
+        "encoding_candidate": "undetermined"
+      },
+      {
+        "channel": "30/02",
+        "raw_hex": "00000000",
+        "repeated": false,
+        "value_candidate": 0,
+        "encoding_candidate": "undetermined"
+      },
+      {
+        "channel": "31/01",
+        "raw_hex": "02000000",
+        "repeated": false,
+        "value_candidate": 2,
+        "encoding_candidate": "uint32_le"
+      },
+      {
+        "channel": "11/01",
+        "raw_hex": "30538346",
+        "repeated": false,
+        "value_candidate": 16809.59375,
+        "encoding_candidate": "float32_le"
+      },
+      {
+        "channel": "11/01",
+        "raw_hex": "30538346",
+        "repeated": true,
+        "value_candidate": 16809.59375,
+        "encoding_candidate": "float32_le"
+      }
+    ]
   }
 }
