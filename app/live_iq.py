@@ -24,9 +24,9 @@ def outstanding():
 SAFE_JOBS = """
       AND (julianday(s.ended_at) <= julianday('now','-24 hours')
            OR (NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
-                           AND (lower(j.decoder_name)='satdump' OR j.norad_id IN (57166,59051,55012)))
+                           AND (lower(j.decoder_name)='satdump' OR j.norad_id IN (57166,59051,55012,39430)))
                AND NOT EXISTS (SELECT 1 FROM json_each(s.metadata,'$.tasks') task
-                               WHERE cast(json_extract(task.value,'$.norad_id') AS INTEGER) IN (57166,59051,55012))
+                               WHERE cast(json_extract(task.value,'$.norad_id') AS INTEGER) IN (57166,59051,55012,39430))
                AND coalesce(json_extract(s.metadata,'$.continuous_lrpt'),0)=0))
       AND NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
           AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL
