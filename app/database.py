@@ -3568,8 +3568,11 @@ def get_retryable_decode_jobs(now=None, limit=20, *, prefer_telemetry=False):
                         AND next_retry_at <= ?
                     )
               )
-            ORDER BY CASE WHEN ? AND status = 'pending' THEN
-                       CASE decoder_name WHEN 'satdump' THEN 0 WHEN 'orbcomm' THEN 1 ELSE 2 END
+            ORDER BY CASE
+                       WHEN status = 'pending'
+                            AND decoder_name = 'satdump' THEN 0
+                       WHEN ? AND status = 'pending'
+                            AND decoder_name = 'orbcomm' THEN 1
                        ELSE 2 END,
                      created_at ASC, id ASC
             LIMIT ?

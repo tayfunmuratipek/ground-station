@@ -7,6 +7,8 @@ from app import database
 
 log = logging.getLogger(__name__)
 
+_missing_iq_reported = set()
+
 
 def outstanding():
     with database.get_connection() as db:
@@ -116,6 +118,38 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
     for sid, path, size, metadata in candidates:
         try:
             iq, sidecar = owned_pair(root, path)
+
+            try:
+                iq.lstat()
+                iq_missing = False
+            except FileNotFoundError:
+                iq_missing = True
+
+            try:
+                sidecar.lstat()
+                sidecar_missing = False
+            except FileNotFoundError:
+                sidecar_missing = True
+
+            if iq_missing or sidecar_missing:
+                missing_key = (
+                    sid, path, iq_missing, sidecar_missing
+                )
+
+                if missing_key not in _missing_iq_reported:
+                    log.warning(
+                        "IQ retention deferred for segment %s: "
+                        "IQ missing=%s, metadata missing=%s",
+                        sid, iq_missing, sidecar_missing,
+                    )
+
+                    if len(_missing_iq_reported) >= 4096:
+                        _missing_iq_reported.clear()
+
+                    _missing_iq_reported.add(missing_key)
+
+                continue
+
             info = json.loads(sidecar.read_text())
             if (info.get('capture_segment_id') != sid or info.get('file_path') != path
                     or info.get('sha256') != json.loads(metadata).get('iq_sha256')

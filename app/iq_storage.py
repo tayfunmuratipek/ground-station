@@ -1,5 +1,7 @@
 
 import hashlib
+from collections import OrderedDict
+from threading import RLock
 import json
 import os
 import shutil
@@ -49,6 +51,9 @@ class IQStorage:
 
         self.volume = volume or StorageVolume()
         self.volume.prepare(self.base_dir)
+        self._checksum_cache = OrderedDict()
+        self._checksum_cache_lock = RLock()
+        self._checksum_cache_limit = 128
 
     @staticmethod
     def _utc_datetime(value=None):
@@ -352,6 +357,74 @@ class IQStorage:
             # Partial files are intentionally preserved for inspection.
             raise
 
+    @staticmethod
+    def _file_identity(stat):
+        return (
+            stat.st_dev,
+            stat.st_ino,
+            stat.st_size,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
+        )
+
+    def _verify_recording_checksum(self, iq_path, expected_sha256):
+        try:
+            with iq_path.open("rb") as source:
+                identity = self._file_identity(
+                    os.fstat(source.fileno())
+                )
+
+                key = (
+                    str(iq_path),
+                    identity,
+                    expected_sha256,
+                )
+
+                with self._checksum_cache_lock:
+                    cached = key in self._checksum_cache
+                    if cached:
+                        self._checksum_cache.move_to_end(key)
+
+                if not cached:
+                    hasher = hashlib.sha256()
+
+                    while True:
+                        chunk = source.read(self.chunk_size)
+                        if not chunk:
+                            break
+                        hasher.update(chunk)
+
+                    if hasher.hexdigest() != expected_sha256:
+                        raise IQStorageError(
+                            "Recording SHA-256 checksum does not match metadata"
+                        )
+
+                if (
+                    self._file_identity(os.fstat(source.fileno()))
+                    != identity
+                    or self._file_identity(iq_path.stat())
+                    != identity
+                ):
+                    raise IQStorageError(
+                        "IQ recording changed during verification"
+                    )
+
+                if not cached:
+                    with self._checksum_cache_lock:
+                        self._checksum_cache[key] = True
+                        self._checksum_cache.move_to_end(key)
+
+                        while (
+                            len(self._checksum_cache)
+                            > self._checksum_cache_limit
+                        ):
+                            self._checksum_cache.popitem(last=False)
+
+        except OSError as exc:
+            raise IQStorageError(
+                f"Unable to verify recording checksum: {exc}"
+            ) from exc
+
     def read_recording(self, iq_file_path):
         """
         Load and validate metadata for a completed IQ recording.
@@ -415,26 +488,9 @@ class IQStorage:
                 "Recording SHA-256 metadata is missing or invalid"
             )
 
-        hasher = hashlib.sha256()
-
-        try:
-            with iq_path.open("rb") as source:
-                while True:
-                    chunk = source.read(self.chunk_size)
-                    if not chunk:
-                        break
-                    hasher.update(chunk)
-        except OSError as exc:
-            raise IQStorageError(
-                f"Unable to verify recording checksum: {exc}"
-            ) from exc
-
-        actual_sha256 = hasher.hexdigest()
-
-        if actual_sha256 != expected_sha256:
-            raise IQStorageError(
-                "Recording SHA-256 checksum does not match metadata"
-            )
+        self._verify_recording_checksum(
+            iq_path, expected_sha256
+        )
 
         return {
             "iq_file_path": str(iq_path),
