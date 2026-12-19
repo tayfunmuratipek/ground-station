@@ -6,7 +6,7 @@ const mhz = hz => hz ? (hz / 1e6).toFixed(6) + ' MHz' : '—';
 const duration = s => s >= 3600 ? Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m' : s >= 60 ? Math.floor(s/60)+'m '+s%60+'s' : Math.max(0,s)+'s';
 const badge = (text,color='') => '<span class="badge '+color+'">'+esc(text)+'</span>';
 const color = s => ['completed','decoded','confirmed','online'].includes(s)?'ok':
-  ['failed','offline','retrying'].includes(s)?'bad':['processing','capturing','reserved'].includes(s)?'blue':
+  ['failed','offline','retrying'].includes(s)?'bad':['processing','capturing','reserved','waiting'].includes(s)?'blue':
   ['partial','degraded','retry','cancelled','expired'].includes(s)?'gold':'';
 const states = {partial:'No accepted output',candidate:'Candidate',completed:'Recorded',capturing:'Capturing',waiting:'Reserved',confirmed:'Published'};
 const label = s => states[s] || s;
