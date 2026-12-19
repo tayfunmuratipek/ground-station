@@ -289,7 +289,28 @@ async function addReceptionMetadata(message) {
   }
 }
 
+
+function moveDecodedDataPanel() {
+  const content = document.getElementById('detail-content');
+  if (!content) return;
+
+  const heading = Array.from(
+    content.querySelectorAll('h2')
+  ).find(element =>
+    element.textContent.trim() === 'Message & telemetry'
+  );
+
+  if (!heading) return;
+
+  const panel = heading.closest('.panel');
+  if (!panel) return;
+
+  content.prepend(panel);
+}
+
 function renderMessage(message, previewIndex) {
+  queueMicrotask(moveDecodedDataPanel);
+
   const satellite = message.satellite || {};
   const rf = message.rf || {};
   const position =
