@@ -405,9 +405,9 @@ class GrSatellitesDecoder:
         )
         # Bound the FFT and complex work buffers even when storage yields large chunks.
         blocks = (
-            chunk[offset:offset + 61_440]
+            chunk[offset:offset + 245_760]
             for chunk in chunks
-            for offset in range(0, len(chunk), 61_440)
+            for offset in range(0, len(chunk), 245_760)
         )
         return channelizer.convert_chunks(blocks)
 

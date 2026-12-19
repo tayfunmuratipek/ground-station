@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 
 import numpy as np
+from scipy import fft as scipy_fft
 
 from app.iq_storage import IQStorage
 
@@ -111,8 +112,19 @@ class IQChannelizer:
             required_size = 1 << (len(block) - 1).bit_length()
             if fft_size != required_size:
                 fft_size = required_size
-                response = np.fft.fft(self.taps, n=fft_size)
-            filtered = np.fft.ifft(np.fft.fft(block, n=fft_size) * response)
+                response = scipy_fft.fft(
+                    self.taps.astype(np.complex64),
+                    n=fft_size,
+                    workers=1,
+                )
+            filtered = scipy_fft.ifft(
+                scipy_fft.fft(
+                    block.astype(np.complex64),
+                    n=fft_size,
+                    workers=1,
+                ) * response,
+                workers=1,
+            )
             first = max(self.delay - processed, (self.delay - processed) % self.decimation)
             selected = filtered[len(history) + first:len(block):self.decimation]
             if len(selected):
