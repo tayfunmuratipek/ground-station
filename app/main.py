@@ -147,7 +147,7 @@ def start_ground_station():
     sdr = dict(config["sdr"])
     # Narrow live windows keep capture, RF planning and recorded metadata in sync.
     if sdr.get("capture_mode") == "live":
-        sdr["sample_rate_hz"] = sdr.get("live_channel_sample_rate_hz", min(240_000, int(sdr.get("sample_rate_hz", 2_000_000))))
+        sdr["sample_rate_hz"] = int(sdr.get("sample_rate_hz", 2_000_000))
     source_factory = live_capture_source(sdr)
     setup_logging(config)
 
