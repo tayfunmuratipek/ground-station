@@ -305,6 +305,7 @@ function moveDecodedDataPanel() {
   const panel = heading.closest('.panel');
   if (!panel) return;
 
+  panel.style.marginBottom = "20px";
   content.prepend(panel);
 }
 
