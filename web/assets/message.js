@@ -473,6 +473,23 @@ function applicationTelemetryPanel(message) {
 }
 
 
+function moveRawPayloadPanel() {
+    const headings = [...document.querySelectorAll("h2")];
+
+    const decoded = headings.find(
+        h => h.textContent.trim() === "Message & telemetry"
+    )?.closest(".panel");
+
+    const raw = headings.find(
+        h => h.textContent.trim() === "HEX & ASCII representation"
+    )?.closest(".panel");
+
+    if (!decoded || !raw || decoded === raw) return;
+
+    decoded.after(raw);
+    raw.style.marginBottom = "20px";
+}
+
 function moveDecodedDataPanel() {
   const content = document.getElementById('detail-content');
   if (!content) return;
@@ -516,7 +533,10 @@ function moveDecodedDataPanel() {
 }
 
 function renderMessage(message, previewIndex) {
-  queueMicrotask(moveDecodedDataPanel);
+  queueMicrotask(() => {
+        moveDecodedDataPanel();
+        moveRawPayloadPanel();
+    });
 
   const satellite = message.satellite || {};
   const rf = message.rf || {};
