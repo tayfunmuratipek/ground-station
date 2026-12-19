@@ -1,0 +1,37 @@
+{
+  "id": "msg-4132",
+  "received_at": "2026-12-19T19:06:39.715000+00:00",
+  "satellite": {
+    "cospar_id": "2019-059C",
+    "orbit_type": "LEO",
+    "type": "Technology demonstration / Amateur radio",
+    "operator": "Aes Space",
+    "metadata_sources": [
+      "https://www.nanosats.eu/sat/taurus-1",
+      "https://space.skyrocket.de/doc_sdat/taurus-1.htm"
+    ]
+  },
+  "satellite_position": {
+    "latitude": 20.2016,
+    "longitude": -21.3001,
+    "altitude_km": 649.593,
+    "azimuth_deg": 215.56,
+    "elevation_deg": 25.57,
+    "distance_km": 1281.88,
+    "timestamp": "2026-12-19T19:06:39.715000+00:00",
+    "orbital_elements_epoch": "2026-12-19T11:52:20.525664+00:00",
+    "source": "SGP4 estimate / active.csv"
+  },
+  "rf": {
+    "doppler_hz": -8508.15,
+    "doppler_source": "SGP4 prediction",
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 435835482.0,
+    "capture_bandwidth_hz": 2000000.0,
+    "symbol_rate_baud": 9600.0
+  },
+  "packet_length_bytes": 81,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station"
+}
