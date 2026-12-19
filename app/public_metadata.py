@@ -393,6 +393,76 @@ def public_analysis(meta):
     return result
 
 
+def merge_reception_metadata(existing, fresh):
+    """Fill missing reception fields without replacing recorded evidence."""
+    result = dict(existing)
+
+    def missing(value):
+        return value is None or value in (
+            "", "unknown", "Not available"
+        )
+
+    for key, value in fresh.items():
+        if key in ("id", "received_at"):
+            continue
+
+        if key in ("protocol_analysis", "application_telemetry"):
+            result[key] = value
+            continue
+
+        if key in ("satellite", "satellite_position", "rf"):
+            previous = result.get(key)
+
+            if missing(previous):
+                previous = {}
+
+            if not isinstance(previous, dict):
+                continue
+
+            merged = dict(previous)
+
+            for field, item in value.items():
+                if missing(merged.get(field)) and not missing(item):
+                    merged[field] = item
+
+            if merged:
+                result[key] = merged
+
+        elif missing(result.get(key)) and not missing(value):
+            result[key] = value
+
+    return result
+
+
+def reception_segment(conn, row):
+    segment_id = row["capture_segment_id"]
+
+    if segment_id is not None:
+        return conn.execute(
+            """
+            SELECT * FROM capture_segments
+            WHERE id = ?
+              AND capture_session_key = ?
+            """,
+            (segment_id, row["capture_session_key"]),
+        ).fetchone()
+
+    return conn.execute(
+        """
+        SELECT * FROM capture_segments
+        WHERE capture_session_key = ?
+          AND started_at <= ?
+          AND ended_at >= ?
+        ORDER BY id DESC LIMIT 1
+        """,
+        (
+            row["capture_session_key"],
+            row["captured_at"],
+            row["captured_at"],
+        ),
+    ).fetchone()
+
+
 def preview(db_path, config_path, message_id):
     with sqlite3.connect(
         Path(db_path).resolve().as_uri() + "?mode=ro",
@@ -409,20 +479,7 @@ def preview(db_path, config_path, message_id):
         if row is None:
             raise ValueError("Message not found")
 
-        segment = conn.execute(
-            """
-            SELECT * FROM capture_segments
-            WHERE capture_session_key=?
-              AND started_at <= ?
-              AND ended_at >= ?
-            ORDER BY id DESC LIMIT 1
-            """,
-            (
-                row["capture_session_key"],
-                row["captured_at"],
-                row["captured_at"],
-            ),
-        ).fetchone()
+        segment = reception_segment(conn, row)
 
         jobs = []
 
@@ -484,69 +541,58 @@ def publish_metadata(db_path, config_path, cache):
                     ORDER BY m.id DESC
                 """).fetchall()
 
+                enricher = PublicMetadata(config_path)
+
                 for row in rows:
-                    path = target / f"msg-{row['id']}.json"
+                    try:
+                        path = target / f"msg-{row['id']}.json"
 
-                    if path.exists():
-                        analysis = public_analysis(
-                            parse_json(row["metadata"])
-                        )
+                        segment = reception_segment(conn, row)
 
-                        if not analysis:
-                            continue
+                        jobs = []
 
-                        try:
+                        if segment:
+                            jobs = conn.execute("""
+                                SELECT * FROM decode_jobs
+                                WHERE capture_segment_id=?
+                                """, (segment["id"],)).fetchall()
+
+                        fresh = enricher.enrich(row, segment, jobs)
+
+                        if path.exists():
                             existing = json.loads(path.read_text())
-                        except (OSError, ValueError):
-                            continue
 
-                        if not isinstance(existing, dict):
-                            continue
+                            if not isinstance(existing, dict):
+                                continue
 
-                        if existing.get("id") != f"msg-{row['id']}":
-                            continue
+                            if existing.get("id") != fresh["id"]:
+                                continue
 
-                        if existing.get("received_at") != timestamp(
-                            row["captured_at"]
-                        ).isoformat():
-                            continue
+                            if existing.get("received_at") != fresh["received_at"]:
+                                continue
 
-                        if any(
-                            existing.get(key) != value
-                            for key, value in analysis.items()
-                        ):
-                            records.append((row, None, []))
+                            data = merge_reception_metadata(
+                                existing, fresh
+                            )
+
+                            if data == existing:
+                                continue
+                        else:
+                            data = fresh
+
+                        records.append((path, data))
 
                         if len(records) >= 500:
                             break
 
-                        continue
-
-                    segment = conn.execute("""
-                        SELECT *
-                        FROM capture_segments
-                        WHERE capture_session_key=?
-                          AND started_at <= ?
-                          AND ended_at >= ?
-                        ORDER BY id DESC LIMIT 1
-                    """, (
-                        row["capture_session_key"],
-                        row["captured_at"],
-                        row["captured_at"],
-                    )).fetchone()
-
-                    jobs = []
-
-                    if segment:
-                        jobs = conn.execute("""
-                            SELECT * FROM decode_jobs
-                            WHERE capture_segment_id=?
-                        """, (segment["id"],)).fetchall()
-
-                    records.append((row, segment, jobs))
-
-                    if len(records) >= 500:
-                        break
+                    except (
+                        OSError, ValueError, TypeError,
+                        KeyError, IndexError, ArithmeticError
+                    ) as error:
+                        print(
+                            f"Metadata skipped msg-{row['id']}: {error}",
+                            flush=True,
+                        )
 
             finally:
                 conn.close()
@@ -554,40 +600,23 @@ def publish_metadata(db_path, config_path, cache):
             if not records:
                 return 0
 
-            enricher = PublicMetadata(config_path)
             count = 0
 
-            for row, segment, jobs in records:
+            for path, data in records:
                 try:
-                    path = target / f"msg-{row['id']}.json"
-
-                    if path.exists():
-                        data = json.loads(path.read_text())
-
-                        data.update(public_analysis(
-                            parse_json(row["metadata"])
-                        ))
-                    else:
-                        data = enricher.enrich(
-                            row, segment, jobs
-                        )
-
                     path.write_text(
                         json.dumps(
                             data,
                             ensure_ascii=False,
                             allow_nan=False,
                             indent=2,
-                        ) + "\n"
+                        ) + "\\n"
                     )
-
                     count += 1
 
-                except (ValueError, TypeError, KeyError,
-                        IndexError, ArithmeticError) as error:
+                except (OSError, ValueError, TypeError) as error:
                     print(
-                        f"Metadata skipped msg-{row['id']}: "
-                        f"{error}",
+                        f"Metadata skipped {path.name}: {error}",
                         flush=True,
                     )
 
