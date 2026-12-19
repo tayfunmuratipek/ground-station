@@ -506,6 +506,13 @@ function moveRawPayloadPanel() {
 }
 
 function moveDecodedDataPanel() {
+    const decodedHeading = [...document.querySelectorAll("h2")]
+        .find(h => h.textContent.trim() === "Message & telemetry");
+
+    if (decodedHeading) {
+        decodedHeading.style.marginBottom = "12px";
+    }
+
   const content = document.getElementById('detail-content');
   if (!content) return;
 
