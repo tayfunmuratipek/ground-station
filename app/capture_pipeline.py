@@ -55,8 +55,60 @@ class CapturePipeline:
         if self.decoder_pipeline is None:
             return []
 
+        transmitters = list(metadata.get("transmitters", []))
+
+        # Expand LRPT candidates only when the verified recording covers
+        # their complete channel bandwidth, including a Doppler margin.
+        raw = recording.get("metadata", {})
+        rate = float(raw.get("sample_rate_hz") or 0)
+        center = float(raw.get("center_frequency_hz") or 0)
+
+        if rate >= 2_000_000 and center > 0:
+            candidates = (137_100_000, 137_900_000, 137_912_500)
+            low = center - rate / 2
+            high = center + rate / 2
+            expanded = set()
+
+            for transmitter in tuple(transmitters):
+                if not isinstance(transmitter, dict):
+                    continue
+
+                try:
+                    norad = int(transmitter.get("norad_id") or 0)
+                    frequency = float(transmitter.get("low_hz") or 0)
+                except (TypeError, ValueError):
+                    continue
+
+                if norad not in (57166, 59051):
+                    continue
+
+                if frequency not in candidates:
+                    continue
+
+                for candidate in candidates:
+                    if not low + 100_000 <= candidate <= high - 100_000:
+                        continue
+
+                    key = (norad, candidate)
+                    if key in expanded:
+                        continue
+
+                    expanded.add(key)
+
+                    transmitters.append(dict(
+                        transmitter,
+                        frequency_type="exact",
+                        low_hz=candidate,
+                        high_hz=candidate,
+                        modulation="OQPSK",
+                        framing="LRPT",
+                        mode="LRPT",
+                        baudrate=None,
+                        transmitter_name=f"METEOR LRPT candidate {candidate}",
+                    ))
+
         contexts = build_decoder_contexts({
-            "transmitters": metadata.get("transmitters", []),
+            "transmitters": transmitters,
         })
 
         registry = getattr(self.decoder_pipeline, "registry", None)

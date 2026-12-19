@@ -70,7 +70,7 @@ class RuntimePlanner:
 
         # Override when the spacecraft operator changes its active downlink.
         self.lrpt = {entry.strip() for entry in os.environ.get(
-            "GS_LRPT_CHANNELS", "59051:137100000,57166:137900000").split(",")}
+            "GS_LRPT_CHANNELS", "59051:137100000,59051:137900000,59051:137912500,57166:137100000,57166:137900000,57166:137912500").split(",")}
         self.selector = RFWindowSelector(
             bandwidth_hz=self.bandwidth_hz,
             lookahead_seconds=self.lookahead_seconds,
@@ -325,6 +325,16 @@ class RuntimePlanner:
             )
 
         weather = all(priority_rank(t) == 2 for t in selection["tasks"])
+
+        # Keep all candidate METEOR LRPT carriers inside one raw IQ window.
+        if weather and self.live_backlog is not None and self.bandwidth_hz == 2_000_000:
+            selection = dict(
+                selection,
+                center_frequency_hz=137_506_250,
+                low_hz=136_506_250,
+                high_hz=138_506_250,
+                bandwidth_hz=2_000_000,
+            )
         selected_rank = max(priority_rank(t) for t in selection["tasks"])
         higher_reservations = [
             start for start, rank in priority_reservations
