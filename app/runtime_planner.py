@@ -16,19 +16,26 @@ from app.satellite_identity import has_identity_conflict
 logger = logging.getLogger(__name__)
 
 METEOR_IDS = (57166, 59051)
-CONNECTA_ID = 55012
+VHF_PRIORITY_LOW_HZ = 130_000_000
+VHF_PRIORITY_HIGH_HZ = 150_000_000
 
-def is_connecta(task):
-    return (
-        task.get("norad_id") == CONNECTA_ID
-        and task["center_frequency_hz"] == 401525000
-    )
 
 def priority_rank(task):
-    if is_connecta(task):
+    frequency = float(
+        task.get("center_frequency_hz")
+        or task.get("frequency_hz")
+        or 0
+    )
+
+    if (
+        task.get("norad_id") in METEOR_IDS
+        and 137_000_000 <= frequency <= 138_000_000
+    ):
         return 2
-    if task.get("norad_id") in METEOR_IDS:
+
+    if VHF_PRIORITY_LOW_HZ <= frequency <= VHF_PRIORITY_HIGH_HZ:
         return 1
+
     return 0
 
 
@@ -136,14 +143,14 @@ class RuntimePlanner:
         ]
 
         if self.live_backlog is not None:
-            # The legacy night deadline must never exclude the VHF decoder.
-            tasks = [live_window(t) for t in tasks if (
-                130_000_000 <= t["center_frequency_hz"] <= 150_000_000 or
-                430_000_000 <= t["center_frequency_hz"] <= 440_000_000 or
-                is_connecta(t)
-            )]
+            tasks = [live_window(t) for t in tasks]
+
         elif self.uhf_until and now < self.uhf_until:
-            tasks = [task for task in tasks if 430_000_000 <= task["center_frequency_hz"] <= 440_000_000 or is_connecta(task)]
+            tasks = [
+                task for task in tasks
+                if 430_000_000 <= task["center_frequency_hz"] <= 440_000_000
+            ]
+
         candidate_count = len(tasks)
 
         active_task_keys = get_active_capture_task_keys(now=now)
@@ -160,13 +167,10 @@ class RuntimePlanner:
             tasks = [t for t in tasks if self.selector._parse_time(t["rise_at"]) <= end_at]
         if self.visibility is not None and self.live_backlog is not None:
             from app.visibility import visible_tasks
-            # CONNECTA: retain its full scheduled pass.
-            connecta_tasks = [t for t in tasks if is_connecta(t)]
-            other_tasks = [t for t in tasks if not is_connecta(t)]
             tasks = list(visible_tasks(
-                other_tasks, self.frequency_tracker.satellite_tracker,
+                tasks, self.frequency_tracker.satellite_tracker,
                 now, self.selector._parse_time, self.visibility
-            )) + connecta_tasks
+            ))
 
         if self.estimate_doppler_bounds and self.frequency_tracker is not None:
             tasks = self.frequency_tracker.estimate_task_rf_bounds(tasks, at_time=now)
@@ -209,7 +213,7 @@ class RuntimePlanner:
                                          for tx in t.get("transmitters", [])]
                     })
                 )]
-                meteor = [t for t in active if t["norad_id"] in (59051, 57166)]
+                meteor = [t for t in active if priority_rank(t) == 2]
                 primary = [t for t in meteor if t["center_frequency_hz"] == 137100000]
                 # Give recordings with a data decoder priority over voice-only tasks.
                 digital = [t for t in active if any(
@@ -218,8 +222,20 @@ class RuntimePlanner:
                                          for tx in t.get("transmitters", [])]
                     })
                 )]
-                connecta = [t for t in active if is_connecta(t)]
-                for group in (connecta, primary, meteor, orbital, digital, active):
+                vhf = [t for t in active if priority_rank(t) == 1]
+                vhf_orbital = [t for t in orbital if priority_rank(t) == 1]
+                vhf_digital = [t for t in digital if priority_rank(t) == 1]
+
+                for group in (
+                    primary,
+                    meteor,
+                    vhf_orbital,
+                    vhf_digital,
+                    vhf,
+                    orbital,
+                    digital,
+                    active,
+                ):
                     if group:
                         selection = self.selector.select(group, now=now)
                         if selection is not None:
@@ -229,8 +245,15 @@ class RuntimePlanner:
                                     key=lambda t: parse(t["rise_at"]))
                     # A waiting reservation must not straddle the weather guard.
                     if reserve:
-                        future = [t for t in future if is_priority(t)
-                                  or parse(t["rise_at"]) < reserve]
+                        future = [
+                            t for t in future
+                            if not any(
+                                rank > priority_rank(t)
+                                and start <= parse(t["rise_at"])
+                                for start, rank in priority_reservations
+                            )
+                        ]
+
                     for task in future:
                         # Keep the earliest feasible reservation as anchor.
                         selection = self.selector.select([task], now=now)
@@ -301,7 +324,7 @@ class RuntimePlanner:
                 tzinfo=timezone.utc
             )
 
-        weather = all(t["norad_id"] in (57166, 59051) for t in selection["tasks"])
+        weather = all(priority_rank(t) == 2 for t in selection["tasks"])
         selected_rank = max(priority_rank(t) for t in selection["tasks"])
         higher_reservations = [
             start for start, rank in priority_reservations

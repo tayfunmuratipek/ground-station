@@ -510,7 +510,10 @@ class TestRuntimePlanner(unittest.TestCase):
                     get_tasks.return_value = tasks
                     self.assertEqual(p.build_plan(self.now)["session"]["tasks"][0]["norad_id"], target)
                 get_tasks.return_value = [task(40012, 401000000, 0)]
-                self.assertIsNone(p.build_plan(self.now)["session"])
+                session = p.build_plan(self.now)["session"]
+                self.assertIsNotNone(session)
+                self.assertEqual(session["tasks"][0]["norad_id"], 40012)
+                self.assertEqual(session["tasks"][0]["frequency_hz"], 401000000)
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_long_live_window_is_fixed_and_preserves_task(self, get_tasks):
@@ -529,32 +532,7 @@ class TestRuntimePlanner(unittest.TestCase):
                 self.assertEqual(session["end_at"],long["set_at"])
         self.assertEqual(live_window(long)["rise_at"],(self.now+timedelta(seconds=1200)).isoformat())
 
-    @patch("app.runtime_planner.get_listening_tasks_in_window")
-    def test_connecta_beats_active_meteor(self, get_tasks):
-        connecta = self.make_task(55012, 401525000, -10, 300)
-        meteor = self.make_task(57166, 137100000, -10, 600)
-        get_tasks.return_value = [meteor, connecta]
-        planner = RuntimePlanner(
-            decoder_registry=Mock(), live_backlog=lambda: 0)
-        with patch.object(planner, "_has_compatible_decoder", return_value=True):
-            session = planner.build_plan(self.now)["session"]
-        self.assertIsNotNone(session)
-        self.assertEqual(session["tasks"][0]["norad_id"], 55012)
-        self.assertFalse(session.get("continuous_lrpt", False))
 
-    @patch("app.runtime_planner.get_listening_tasks_in_window")
-    def test_future_connecta_limits_meteor_capture(self, get_tasks):
-        meteor = self.make_task(57166, 137100000, -10, 600)
-        connecta = self.make_task(55012, 401525000, 120, 420)
-        get_tasks.return_value = [meteor, connecta]
-        planner = RuntimePlanner(
-            decoder_registry=Mock(), live_backlog=lambda: 0)
-        with patch.object(planner, "_has_compatible_decoder", return_value=True):
-            session = planner.build_plan(self.now)["session"]
-        self.assertIsNotNone(session)
-        self.assertEqual(session["tasks"][0]["norad_id"], 57166)
-        end = datetime.fromisoformat(session["end_at"])
-        self.assertLessEqual(end, self.now + timedelta(seconds=100))
 
     def test_decode_waits_for_orbits(self):
         from app.decode_retry_executor import DecodeRetryExecutor
@@ -587,6 +565,100 @@ class TestRuntimePlanner(unittest.TestCase):
             profile = channel_profile(dict(norad_id=n, frequency_hz=f, protocol=protocol,
                                            modulation=modulation, symbol_rate=baud))
             self.assertLessEqual(profile[1], 96000)
+
+
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_meteor_beats_active_connecta_and_vhf(self, get_tasks):
+        meteor = self.make_task(57166, 137900000, -10, 300)
+        vhf = self.make_task(41189, 145800000, -10, 300)
+        connecta = self.make_task(55012, 401525000, -10, 300)
+
+        get_tasks.return_value = [connecta, vhf, meteor]
+
+        planner = RuntimePlanner(
+            bandwidth_hz=240000,
+            decoder_registry=Mock(),
+            live_backlog=lambda: 0,
+        )
+
+        with patch.object(
+            planner, "_has_compatible_decoder", return_value=True
+        ):
+            session = planner.build_plan(self.now)["session"]
+
+        self.assertIsNotNone(session)
+        self.assertEqual(session["tasks"][0]["norad_id"], 57166)
+        self.assertTrue(session["continuous_lrpt"])
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_vhf_beats_active_connecta(self, get_tasks):
+        vhf = self.make_task(41189, 145800000, -10, 300)
+        connecta = self.make_task(55012, 401525000, -10, 300)
+
+        get_tasks.return_value = [connecta, vhf]
+
+        planner = RuntimePlanner(
+            bandwidth_hz=240000,
+            decoder_registry=Mock(),
+            live_backlog=lambda: 0,
+        )
+
+        with patch.object(
+            planner, "_has_compatible_decoder", return_value=True
+        ):
+            session = planner.build_plan(self.now)["session"]
+
+        self.assertIsNotNone(session)
+        self.assertEqual(session["tasks"][0]["norad_id"], 41189)
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_future_connecta_does_not_interrupt_meteor(self, get_tasks):
+        meteor = self.make_task(57166, 137900000, -10, 300)
+        connecta = self.make_task(55012, 401525000, 120, 420)
+
+        get_tasks.return_value = [meteor, connecta]
+
+        planner = RuntimePlanner(
+            bandwidth_hz=240000,
+            decoder_registry=Mock(),
+            live_backlog=lambda: 0,
+        )
+
+        with patch.object(
+            planner, "_has_compatible_decoder", return_value=True
+        ):
+            session = planner.build_plan(self.now)["session"]
+
+        self.assertIsNotNone(session)
+        self.assertEqual(session["tasks"][0]["norad_id"], 57166)
+        self.assertEqual(session["end_at"], meteor["set_at"])
+        self.assertTrue(session["continuous_lrpt"])
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_future_meteor_reserves_receiver_before_rise(self, get_tasks):
+        connecta = self.make_task(55012, 401525000, -10, 300)
+        meteor = self.make_task(57166, 137900000, 120, 420)
+
+        get_tasks.return_value = [connecta, meteor]
+
+        planner = RuntimePlanner(
+            bandwidth_hz=240000,
+            decoder_registry=Mock(),
+            live_backlog=lambda: 0,
+        )
+
+        with patch.object(
+            planner, "_has_compatible_decoder", return_value=True
+        ):
+            session = planner.build_plan(self.now)["session"]
+
+        self.assertIsNotNone(session)
+        self.assertEqual(session["tasks"][0]["norad_id"], 55012)
+        self.assertEqual(
+            session["end_at"],
+            (self.now + timedelta(seconds=100)).isoformat()
+        )
 
 
 if __name__ == "__main__":
