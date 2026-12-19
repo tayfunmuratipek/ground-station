@@ -27,5 +27,26 @@
   "packet_length_bytes": 60,
   "receiver": "RTL-SDR Blog V4L",
   "iq_verified": true,
-  "station_name": "Canary Islands Ground Station"
+  "station_name": "Canary Islands Ground Station",
+  "protocol_analysis": {
+    "protocol": "AX25",
+    "structure_valid": true,
+    "source": {
+      "callsign": "CONT12",
+      "ssid": 0
+    },
+    "destination": {
+      "callsign": "PLANS1",
+      "ssid": 0
+    },
+    "digipeaters": [],
+    "control": "0x03",
+    "pid": "0xF0",
+    "frame_type": "UI",
+    "address_bytes": 14,
+    "header_bytes": 16,
+    "frame_bytes": 60,
+    "information_bytes": 44,
+    "content_type": "text"
+  }
 }

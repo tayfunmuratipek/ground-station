@@ -12,5 +12,10 @@
   "packet_length_bytes": 92,
   "receiver": "RTL-SDR Blog V4L",
   "iq_verified": true,
-  "station_name": "Canary Islands Ground Station"
+  "station_name": "Canary Islands Ground Station",
+  "protocol_analysis": {
+    "protocol": "AX25",
+    "structure_valid": false,
+    "reason": "Invalid AX25 address structure"
+  }
 }
