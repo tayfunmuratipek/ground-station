@@ -127,6 +127,9 @@ class DecoderPipeline:
     def _save_decoded_message(
         self, message, decoder_timestamp, identity, occurrences, legacy_keys,
     ):
+        from app.kowsar_telemetry import enrich_message
+
+        message = enrich_message(message)
         normalized = normalize_message(message)
         if identity is None:
             return self.message_saver(normalized)

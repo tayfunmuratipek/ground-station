@@ -219,6 +219,11 @@ async function addPayload(message) {
 }
 
 function kowsarPanel(m) {
+  const app = m.application_telemetry;
+
+  if (app?.decoder === 'kowsar_tinygs_f2' &&
+      Array.isArray(app.records)) return '';
+
   const t = m.telemetry;
   if (m.satellite?.norad_id !== 67264 || m.crc_valid !== true ||
       m.decoder_name !== 'lora' || m.protocol !== 'LORA' || t?.type !== 'lora_frame' ||
@@ -362,10 +367,16 @@ function applicationTelemetryPanel(message) {
 
   if (!app || typeof app !== 'object') return '';
 
+  const records = app.decoder === 'kowsar_tinygs_f2' &&
+    Array.isArray(app.records) ? app.records : [];
+
   const fields = [
     ['Decoder', app.decoder],
     ['Decoder version', app.decoder_version],
     ['Application bytes', app.application_bytes],
+    ['Packet type', app.packet_type],
+    ['Records', app.record_count],
+    ['Channels', app.channel_count],
     ['Sequence candidate', app.sequence_candidate],
     ['Subtype candidate', app.subtype_candidate],
     ['Raw identifier', app.identifier_raw],
@@ -386,6 +397,23 @@ function applicationTelemetryPanel(message) {
           .map(([key, value]) => row(key, value))
           .join('')}
       </dl>
+      ${records.length ? `
+        <h3 style="margin-top:20px">TinyGS · Channel values</h3>
+        <p class="panel-note">
+          Sensor names, units and numeric encodings are unconfirmed.
+          Repeated records are preserved in transmission order.
+        </p>
+        <dl class="details telemetry-grid">
+          ${records.map(r => row(
+            'Channel ' + r.channel,
+            '0x' + r.raw_hex +
+            (r.value_candidate != null
+              ? ' → ' + String(r.value_candidate) +
+                ' (' + r.encoding_candidate + ')'
+              : '') +
+            (r.repeated ? ' · repeated' : '')
+          )).join('')}
+        </dl>` : ''}
     </div>`;
 }
 
@@ -406,7 +434,30 @@ function moveDecodedDataPanel() {
   if (!panel) return;
 
   panel.style.marginBottom = "20px";
+
+  const telemetryPanel = document.getElementById(
+    'telemetry-data-panel'
+  );
+
   content.prepend(panel);
+
+  if (telemetryPanel) {
+    telemetryPanel.style.marginBottom = "20px";
+
+    if (telemetryPanel.querySelector('h3, dl')) {
+      panel.after(telemetryPanel);
+
+      const firstSection = telemetryPanel.querySelector(
+        '.eyebrow + div'
+      );
+
+      if (firstSection) {
+        firstSection.style.marginTop = "0";
+      }
+    } else {
+      telemetryPanel.remove();
+    }
+  }
 }
 
 function renderMessage(message, previewIndex) {
@@ -650,6 +701,10 @@ function renderMessage(message, previewIndex) {
             'No decoded message is available.'
           )}
         </div>
+      </article>
+
+      <article class="panel span-two" id="telemetry-data-panel">
+        <div class="eyebrow">TELEMETRY DATA</div>
         ${kowsarPanel(message)}
         ${protocolAnalysisPanel(message)}
         ${applicationTelemetryPanel(message)}
