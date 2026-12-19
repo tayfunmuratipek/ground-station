@@ -236,10 +236,10 @@ function formatTinyGSValue(rawHex, encoding, repeated = false) {
       const number = view.getFloat32(0, true);
 
       if (Number.isFinite(number)) {
-        value = number.toFixed(6) + ' (Float32)';
+        value = number.toFixed(6);
       }
     } else if (encoding === 'uint32_le') {
-      value = String(view.getUint32(0, true)) + ' (UInt32)';
+      value = String(view.getUint32(0, true));
     } else if (rawHex === '00000000') {
       value = '0';
     }
