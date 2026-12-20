@@ -1,6 +1,6 @@
 """Conservative message verification without inventing RF evidence."""
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def classify(message):
@@ -61,8 +61,35 @@ def classify(message):
     if meta.get("verified") == False:
         result["reasons"].append("decoder_verification_failed")
 
+    # Confirmed failures and insufficient evidence are different.
     if result["reasons"]:
         result["publication_status"] = "technical_only"
+
+    previous = meta.get("verification") or {}
+    review_reasons = []
+
+    # Preserve previous quarantine decisions.
+    if previous.get("publication_status") == "technical_only":
+        review_reasons.append("previous_quarantine")
+
+    # LilacSat deframer output may contain transport fragments,
+    # rather than complete application packets.
+    if protocol in {"SATYAML.LILACSAT-1", "LILACSAT-1"}:
+        review_reasons.append("transport_packet_unverified")
+
+    # FEC output and generic CSP parsing alone do not establish
+    # packet integrity or satellite identity.
+    if protocol in {"SATYAML.U482C", "U482C"}:
+        review_reasons.append("u482c_integrity_identity_unverified")
+
+    if review_reasons:
+        result["publication_status"] = "technical_only"
+        result["review_status"] = "unverified"
+        result["review_reasons"] = review_reasons
+        result["review_reason"] = previous.get(
+            "review_reason",
+            "Insufficient protocol and satellite identity evidence",
+        )
 
     return result
 
