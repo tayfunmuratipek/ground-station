@@ -15,7 +15,19 @@ def parse(engine, name, frames):
         raise ValueError('Invalid parser')
     if engine == 'gr':
         from satellites import telemetry
-        decoder = getattr(telemetry,name).parse
+        if name == "funcube":
+            module = importlib.import_module(
+                "satellites.telemetry.funcube"
+            )
+
+            def decoder(payload):
+                if len(payload) != 256:
+                    raise ValueError(
+                        "FUNcube frame must contain 256 bytes"
+                    )
+                return module.Frame.parse(payload)
+        else:
+            decoder = getattr(telemetry,name).parse
     elif engine == 'kaitai':
         module=importlib.import_module('satnogsdecoders.decoder.'+name)
         from kaitaistruct import KaitaiStruct
@@ -28,7 +40,12 @@ def parse(engine, name, frames):
         try:
             obj=decoder(bytes.fromhex(frame))
             yield dict(islice(measurements(obj),LIMIT))
-        except Exception:
+        except Exception as exc:
+            print(
+                f"Telemetry parser {engine}.{name}: "
+                f"{type(exc).__name__}",
+                file=sys.stderr,
+            )
             yield {}
 
 

@@ -2,6 +2,7 @@
 import json
 import logging
 from app.telemetry_fields import measurements
+from app.science_priority import load_catalog
 from pathlib import Path
 import re
 import subprocess
@@ -66,13 +67,24 @@ def enrich(messages, parser, norad=None):
     mapping=Path('/opt/ground-station-decoders/kaitai.json')
     if not mapping.is_file() or not (mapping.parent/"venv/bin/python").exists():
         mapping = mapping.parent/"generated/kaitai.json"
-    if norad and mapping.is_file():
+    if norad:
+        name = None
         try:
-            name=json.loads(mapping.read_text()).get(str(norad))
-            if name:
-                engines.append((str(mapping.parent/'venv/bin/python'),'kaitai',name))
-        except (OSError,ValueError):
-            logging.warning('Cannot read Kaitai mapping')
+            satellite = load_catalog().get(str(norad), {})
+            name = satellite.get("kaitai_parser")
+        except (OSError, ValueError, TypeError):
+            logging.warning("Cannot read science parser catalog")
+
+        if not name and mapping.is_file():
+            try:
+                name = json.loads(mapping.read_text()).get(str(norad))
+            except (OSError, ValueError):
+                logging.warning("Cannot read Kaitai mapping")
+
+        interpreter = mapping.parent / "venv/bin/python"
+
+        if name and interpreter.is_file():
+            engines.append((str(interpreter), "kaitai", name))
     for exe,engine,name in engines:
         for i in range(0,len(frames),64):
             batch=frames[i:i+64]
@@ -80,6 +92,11 @@ def enrich(messages, parser, norad=None):
                 run=subprocess.run([exe,'-I',str(worker),engine,name],
                     input=json.dumps([m['payload_hex'] for m in batch]),
                     timeout=20,capture_output=True,text=True,check=True)
+                if run.stderr.strip():
+                    logging.debug(
+                        "Telemetry parser diagnostics %s/%s: %s",
+                        engine, name, run.stderr.strip()[:1000]
+                    )
                 for msg,values in zip(batch,json.loads(run.stdout),strict=True):
                     if values:
                         meta=msg.setdefault('metadata',{})
