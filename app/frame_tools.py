@@ -122,6 +122,35 @@ def enrich(messages, parser, norad=None):
                 )
                 break
 
+    from app.erminaz_telemetry import (
+        NORAD_IDS as ERMINAZ_NORAD_IDS,
+        parse as parse_erminaz,
+    )
+
+    if norad in ERMINAZ_NORAD_IDS:
+        for msg in frames:
+            if msg.get("decode_status") != "decoded":
+                continue
+
+            meta = msg.setdefault("metadata", {})
+
+            if (
+                meta.get("verified") is False
+                or meta.get("crc_valid") is False
+                or meta.get("crc_ok") is False
+            ):
+                continue
+
+            try:
+                result = parse_erminaz(
+                    bytes.fromhex(msg["payload_hex"])
+                )
+            except (ValueError, TypeError):
+                continue
+
+            if result:
+                meta["application_telemetry"] = result
+
     for exe,engine,name in engines:
         for i in range(0,len(frames),64):
             batch=frames[i:i+64]
