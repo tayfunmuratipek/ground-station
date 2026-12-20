@@ -8,7 +8,7 @@ from app.science_priority import (
     protected_science_norad_ids,
     load_catalog,
 )
-from test_cas9_telemetry import frame
+from tests.test_cas9_telemetry import frame
 
 
 class Cas9IntegrationTests(unittest.TestCase):
