@@ -135,6 +135,13 @@ class RuntimePlanner:
 
         now = now.astimezone(timezone.utc)
 
+        if self.live_backlog is not None and self.estimate_doppler_bounds:
+            tracker = getattr(self.frequency_tracker, "satellite_tracker", None)
+            if getattr(tracker, "satellites", None) == {}:
+                # The catalog loads on the maintenance thread. Keep existing
+                # sessions runnable but do not reserve uncorrected windows.
+                return {"status": "awaiting_catalog", "candidate_count": 0, "session": None}
+
         horizon = now.timestamp() + (max(1230, self.lookahead_seconds)
                                      if self.live_backlog is not None else self.lookahead_seconds)
 

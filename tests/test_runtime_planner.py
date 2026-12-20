@@ -8,6 +8,17 @@ from app.runtime_planner import RuntimePlanner
 
 class TestRuntimePlanner(unittest.TestCase):
 
+    def test_wait_for_live_orbit_catalog_before_doppler(self):
+        tracker = Mock(satellites={})
+        planner = RuntimePlanner(frequency_tracker=FrequencyTracker(tracker),
+                                 estimate_doppler_bounds=True, live_backlog=lambda: 0)
+        with patch("app.runtime_planner.get_listening_tasks_in_window", return_value=[]) as tasks:
+            self.assertEqual(planner.build_plan()["status"], "awaiting_catalog")
+            tasks.assert_not_called()
+            tracker.satellites = {57166: object()}
+            self.assertNotEqual(planner.build_plan()["status"], "awaiting_catalog")
+            tasks.assert_called_once()
+
     def setUp(self):
         self.now = datetime(
             2026, 11, 30, 12, 0, 0,

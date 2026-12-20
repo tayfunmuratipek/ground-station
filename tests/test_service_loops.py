@@ -7,6 +7,19 @@ from app import main
 
 class TestServiceLoops(unittest.TestCase):
 
+    def test_recording_runtime_not_counted_as_wakeup_delay(self):
+        executor = Mock()
+        def execute():
+            if executor.execute_once.call_count == 2:
+                main.running = False
+            return {"status": "idle"}
+        executor.execute_once.side_effect = execute
+        with patch.object(main, "running", True), patch.object(main, "run_maintenance_loop"), \
+                patch.object(main, "time") as clock, patch.object(main.logging, "info") as info:
+            clock.monotonic.side_effect = [0, 0, 90, 90.25, 151]
+            main.run_service_loops(Mock(), Mock(), executor, Mock())
+        self.assertEqual(info.call_args.args[-2:], (250, 60750))
+
     def test_hardware_capture_requires_explicit_live_mode_and_executable(self):
         with patch("app.main.shutil.which", return_value=None) as which:
             self.assertIsNone(main.live_capture_source({"enabled": True}))

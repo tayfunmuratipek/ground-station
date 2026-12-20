@@ -378,7 +378,6 @@ def run_service_loops(tracker, scheduler, executor, decode_retry_worker):
             max_delay = max(max_delay, delay_seconds)
             checks += 1
             logging.debug("Capture check schedule delay: %.3fs", delay_seconds)
-            next_capture = now + CAPTURE_INTERVAL
             try:
                 result = executor.execute_once()
                 if result["status"] not in ("idle", "waiting"):
@@ -392,6 +391,9 @@ def run_service_loops(tracker, scheduler, executor, decode_retry_worker):
                 logging.exception("Capture executor check failed")
 
             completed = time.monotonic()
+            # A synchronous recording occupies the scheduler. Its duration
+            # belongs in runtime, not in the next wake-up delay.
+            next_capture = max(now + CAPTURE_INTERVAL, completed)
             max_runtime = max(max_runtime, completed - now)
             if completed >= next_timing_report:
                 logging.info(
