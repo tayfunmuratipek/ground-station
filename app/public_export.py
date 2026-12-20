@@ -2,7 +2,7 @@
 
 import argparse
 import base64
-from app.live_media import attachment
+from app.live_media import attachment, dark_weather_image
 from app.telemetry_fields import allowed, LIMIT
 from collections import defaultdict
 from contextlib import closing
@@ -123,7 +123,10 @@ def public_telemetry(row):
             {("satdump","LRPT"), ("sstv","SSTV")}):
         try:
             blob = json.loads(row["metadata"])["satellite_media"]
-            item = attachment(base64.b64decode(blob,validate=True))
+            data = base64.b64decode(blob,validate=True)
+            item = attachment(data)
+            if decoder == "satdump" and dark_weather_image(data):
+                return None
             if decoder != "gr-satellites" and item["label"] != "Image":
                 return None
             return {"type":"satellite_media","file":item}

@@ -32,6 +32,24 @@ class ChannelDecoder(GrSatellitesDecoder):
 
 
 class Meteor(ChannelDecoder):
+    def decode(self, iq_chunks, context):
+        from app.meteor_merge import attempt
+        recording, raw = self._get_recording_metadata(context)
+        self._validate_metadata(raw)
+        counts = {}
+        try:
+            products = attempt(recording, raw, context, counts)
+            if products:
+                context["_frame_counts"] = counts
+                return products
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            logging.getLogger(__name__).warning("LRPT merge unavailable: %s", exc)
+        products = super().decode(iq_chunks, context)
+        context.setdefault("_frame_counts", {}).update(counts)
+        if not products and counts.get("cadu_merged"):
+            context["_no_output"] = "Meteor CADU without supported image"
+        return products
+
     def process(self, iq, rate, start, context):
         from app.lrpt_strips import recover, narrow
         log = logging.getLogger(__name__)

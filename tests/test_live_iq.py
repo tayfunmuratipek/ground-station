@@ -380,7 +380,7 @@ class LiveIQTest(unittest.TestCase):
 
     def test_image_modes(self):
         from app.public_export import public_telemetry
-        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAAAAADRSSBWAAAAC0lEQVR4nGOsYAAAAPYAeuF8cZQAAAAASUVORK5CYII="
         for decoder, protocol in [("satdump","LRPT"),("sstv","SSTV")]:
             row = dict(decoder=decoder,protocol=protocol,metadata=json.dumps({"satellite_media":png}))
             self.assertEqual(public_telemetry(row)["file"]["label"],"Image")

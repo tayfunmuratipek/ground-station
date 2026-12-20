@@ -74,7 +74,7 @@ class Reception(unittest.TestCase):
             folder.mkdir(parents=True)
             (out/'frames.cadu').write_bytes(bytes(1024))
             (folder/'image.png').write_bytes(base64.b64decode(
-                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='))
+                'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAAAAADRSSBWAAAAC0lEQVR4nGOsYAAAAPYAeuF8cZQAAAAASUVORK5CYII='))
         with tempfile.TemporaryDirectory() as root, patch('subprocess.run',side_effect=satdump):
             result, = Meteor().process(Path(root)/'iq',240000,'now',{})
             self.assertEqual(result['metadata']['cadu_blocks'],1)

@@ -51,6 +51,24 @@ def product_type(data):
     return None
 
 
+def dark_weather_image(data):
+    """Reject nearly black products while retaining small, visible strips."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            if im.width * im.height > 32_000_000:
+                return True
+            im.thumbnail((1024, 1024))
+            gray = im.convert('L')
+            if 'A' in im.getbands() or 'transparency' in im.info:
+                gray = Image.composite(gray, Image.new('L', im.size), im.convert('RGBA').getchannel('A'))
+            hist = gray.histogram()
+            # Ignore blank scan lines and a handful of isolated hot pixels.
+            return sum(hist[19:]) * 100 < max(1, sum(hist[1:]))
+    except (ValueError, OSError, Image.DecompressionBombError):
+        return True
+
+
 def collect(directory, start, *, weather=False):
     if not directory.is_dir() or directory.is_symlink():
         return []
@@ -84,6 +102,8 @@ def collect(directory, start, *, weather=False):
             continue
         ext=product_type(data)
         if not ext:
+            continue
+        if weather and dark_weather_image(data):
             continue
         budget-=len(data)
         key=hashlib.sha256(data).hexdigest()
