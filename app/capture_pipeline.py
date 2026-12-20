@@ -217,6 +217,14 @@ class CapturePipeline:
             return
 
         self._recover_locked_iq()
+        if (isinstance(self.iq_storage, IQStorage)
+                and time.monotonic() >= getattr(self, "_next_partial_scan", 0)):
+            self._next_partial_scan = time.monotonic() + 120
+            try:
+                from app.iq_recovery_segments import recover_one_interrupted
+                recover_one_interrupted(self.iq_storage, stop_event)
+            except Exception:
+                logger.exception("Partial IQ sweep deferred")
         for segment in database.get_pending_decode_dispatches(limit=limit):
             if stop_event is not None and stop_event.is_set():
                 break

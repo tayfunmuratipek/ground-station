@@ -1,0 +1,238 @@
+"""Normalize experimental science telemetry without inventing calibration."""
+
+from app.science_calibration import (
+    measurement,
+    valid_number,
+    SCHEMA_VERSION,
+)
+
+VERSION = "0.1.0"
+
+SUPPORTED_DECODERS = frozenset({
+    "funcube_1",
+    "cas9_thermal",
+    "erminaz_science",
+    "sakhacube_gamma",
+})
+
+MAX_FIELDS = 512
+
+SAKHA_TEMPERATURES = {
+    "hv_temperature",
+    "amp_temperature",
+    "sipm_temperature",
+    "mcu_temperature",
+}
+
+
+def normalize(application):
+    if not isinstance(application, dict):
+        return None
+
+    decoder = application.get("decoder")
+
+    if decoder not in SUPPORTED_DECODERS:
+        return None
+
+    fields = application.get("numeric_fields")
+    result = []
+
+    quality = application.get(
+        "measurement_quality", "unknown"
+    )
+
+    if quality not in (
+        "unknown",
+        "candidate_valid",
+        "questionable",
+        "invalid",
+    ):
+        quality = "unknown"
+
+    if decoder == "funcube_1":
+        if not isinstance(fields, dict):
+            return None
+
+        for name, value in list(fields.items())[:MAX_FIELDS]:
+            if not isinstance(name, str):
+                continue
+
+            if not valid_number(value):
+                continue
+
+            if name.endswith("_temperature_c"):
+                result.append(measurement(
+                    name,
+                    value,
+                    category=(
+                        "thermal_experiment"
+                        if name.startswith(("black_", "silver_"))
+                        else "temperature"
+                    ),
+                    unit="degC",
+                    calibration_status="parser_defined",
+                    calibration_source="gr-satellites.funcube",
+                    quality_status=quality,
+                ))
+
+            elif name.startswith("sun_sensor_") and name.endswith("_raw"):
+                result.append(measurement(
+                    name,
+                    value,
+                    raw_value=value,
+                    category="light",
+                    calibration_status="raw",
+                    quality_status=quality,
+                ))
+
+    else:
+        if not isinstance(fields, list):
+            return None
+
+        lookup = {
+            field["name"]: field
+            for field in fields[:MAX_FIELDS]
+            if isinstance(field, dict)
+            and isinstance(field.get("name"), str)
+        }
+
+        for field in fields[:MAX_FIELDS]:
+            if not isinstance(field, dict):
+                continue
+
+            name = field.get("name")
+            value = field.get("value")
+
+            if not isinstance(name, str):
+                continue
+
+            if not valid_number(value):
+                continue
+
+            raw_value = None
+            raw_hex = field.get("raw_hex")
+            byte_offset = field.get("byte_offset")
+            unit = field.get("unit")
+            status = "unverified"
+            source = None
+            formula = None
+
+            if decoder == "cas9_thermal":
+                if name.startswith(
+                    "thermoelectric_generator_temperature_"
+                ):
+                    raw_value = value
+
+                elif name.startswith(
+                    "thermoelectric_generator_voltage_"
+                ):
+                    status = "parser_defined"
+                    source = "Kaitai cas9"
+                    formula = "byte_0 + byte_1 / 10"
+
+            elif decoder == "erminaz_science":
+                if not field.get("derived"):
+                    raw_value = value
+                    status = "raw"
+
+                elif name == "magnetic_field_magnitude_candidate":
+                    formula = "sqrt(x*x + y*y + z*z)"
+
+            elif decoder == "sakhacube_gamma":
+                if not field.get("derived"):
+                    raw_value = value
+                    status = "raw"
+
+                elif name in SAKHA_TEMPERATURES:
+                    original = lookup.get(name + "_raw", {})
+
+                    raw_value = original.get("value")
+                    raw_hex = original.get("raw_hex")
+                    byte_offset = original.get("byte_offset")
+
+                    if (
+                        valid_number(raw_value)
+                        and math_close(value, raw_value * 0.1)
+                    ):
+                        status = "parser_defined"
+                        source = "Kaitai SbcBeacon"
+                        formula = "raw * 0.1"
+                    else:
+                        continue
+
+                elif name == "gamma_count_rate_candidate":
+                    counts = lookup.get("counts", {}).get("value")
+                    live = lookup.get("live_ms", {}).get("value")
+                    interval = lookup.get("interval_ms", {}).get("value")
+
+                    if not all(
+                        valid_number(v)
+                        for v in (counts, live, interval)
+                    ):
+                        continue
+
+                    if (
+                        quality != "candidate_valid"
+                        or counts < 0
+                        or not 0 < live <= interval
+                    ):
+                        continue
+
+                    if not math_close(value, counts * 1000.0 / live):
+                        continue
+
+                    formula = "counts * 1000 / live_ms"
+
+            try:
+                item = measurement(
+                    name,
+                    value,
+                    raw_value=raw_value,
+                    raw_hex=raw_hex,
+                    byte_offset=byte_offset,
+                    unit=unit,
+                    category=field.get("category"),
+                    calibration_status=status,
+                    calibration_source=source,
+                    calibration_formula=formula,
+                    quality_status=quality,
+                )
+            except ValueError:
+                continue
+
+            if "band_active" in field:
+                item["band_active"] = bool(
+                    field["band_active"]
+                )
+
+            if decoder == "sakhacube_gamma":
+                item["byte_offset_origin"] = "gamma_body"
+
+            else:
+                item["byte_offset_origin"] = "frame"
+
+            result.append(item)
+
+    if not result:
+        return None
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "adapter_version": VERSION,
+        "decoder": decoder,
+        "decoder_version": application.get(
+            "decoder_version", application.get("version")
+        ),
+        "packet_type": application.get("packet_type"),
+        "measurement_count": len(result),
+        "science_verified": False,
+        "measurement_time_status": application.get(
+            "measurement_time_status", "unknown"
+        ),
+        "measurements": result,
+    }
+
+
+def math_close(a, b):
+    import math
+    return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)

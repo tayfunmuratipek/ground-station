@@ -223,12 +223,14 @@ class IQStorage:
         partial_iq_path = directory / f"{stem}.iq.partial"
         final_metadata_path = directory / f"{stem}.json"
         partial_metadata_path = directory / f"{stem}.json.partial"
+        recovery_manifest_path = directory / f"{stem}.recovery.json"
 
         paths = (
             final_iq_path,
             partial_iq_path,
             final_metadata_path,
             partial_metadata_path,
+            recovery_manifest_path,
         )
 
         if any(path.exists() for path in paths):
@@ -244,6 +246,15 @@ class IQStorage:
             iq_data, (bytes, bytearray, memoryview),
         ) else 0
         self._check_storage_capacity(expected_bytes, existing_bytes)
+
+        from app.iq_recovery_manifest import write_manifest
+
+        write_manifest(
+            recovery_manifest_path,
+            recording_id,
+            metadata,
+            started_at,
+        )
 
         try:
             with partial_iq_path.open("xb") as output:
@@ -283,6 +294,8 @@ class IQStorage:
                     self._check_storage_capacity(len(chunk), existing_bytes, file_size)
 
                     output.write(chunk)
+                    # Do not leave an accepted SDR block in Python buffering on process exit.
+                    output.flush()
                     digest.update(chunk)
                     file_size += len(chunk)
 
@@ -328,7 +341,15 @@ class IQStorage:
                     final_metadata_path,
                 )
             except Exception:
-                final_iq_path.unlink(missing_ok=True)
+                # Preserve captured samples if metadata finalization fails.
+                # The recovery manifest retains the original RF context.
+                try:
+                    if final_iq_path.exists() and not partial_iq_path.exists():
+                        os.rename(final_iq_path, partial_iq_path)
+                except OSError:
+                    # Preserve the final IQ file in place if rollback fails.
+                    # Never delete captured samples during error recovery.
+                    pass
                 raise
 
             recording = {
