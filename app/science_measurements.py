@@ -281,6 +281,23 @@ def math_close(a, b):
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
 
 
+def verified_measurement_time(application, received_at):
+    """Only explicit UTC instrument epochs with a traceable time reference qualify."""
+    from datetime import datetime, timezone
+    source = application.get("measurement_time_source")
+    if (application.get("measurement_time_status") != "verified"
+            or not isinstance(source, str) or not source.strip() or len(source) > 160):
+        return None
+    try:
+        measured = datetime.fromisoformat(application.get("measured_at"))
+        received = datetime.fromisoformat(received_at)
+        if measured.tzinfo is None or received.tzinfo is None or measured > received:
+            return None
+        return measured.astimezone(timezone.utc).isoformat()
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
 def attach_science(message):
     """Build internal measurements only from matching decoded instrument frames."""
     meta = dict(message["metadata"])
@@ -307,4 +324,10 @@ def attach_science(message):
         # A bad optional instrument field must not discard the received frame.
         return
     if report:
+        report["received_at"] = message.get("captured_at")
+        measured = verified_measurement_time(app, report["received_at"])
+        report["measured_at"] = measured
+        report["measurement_time_source"] = app.get("measurement_time_source") if measured else None
+        if not measured and report["measurement_time_status"] != "unknown":
+            report["measurement_time_status"] = "unverified"
         meta["science_measurements"] = report

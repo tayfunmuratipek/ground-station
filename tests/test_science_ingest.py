@@ -46,3 +46,19 @@ class ScienceIngest(unittest.TestCase):
             dict(name="baseline_cps", value=10), dict(name="band_1_counts", value=1, unit="Gy")])
         self.assertEqual([x["unit"] for x in normalize(app)["measurements"]],
                          ["count", "ms", "count/s"])
+
+    def test_explicit_measurement_time_only(self):
+        self.message["captured_at"] = "2026-12-20T22:00:00+00:00"
+        self.app.update(measurement_time_status="verified", measurement_time_source="UTC fixture")
+        for value in (None, 42, "not a time", "2026-12-20T19:00:00", "2026-12-20T23:00:00+00:00"):
+            self.app["measured_at"] = value
+            attach_science(self.message)
+            report = self.message["metadata"]["science_measurements"]
+            self.assertIsNone(report["measured_at"])
+            self.assertEqual(report["measurement_time_status"], "unverified")
+            self.assertEqual(report["received_at"], self.message["captured_at"])
+        self.app["measured_at"] = "2026-12-20T22:30:00+01:00"
+        attach_science(self.message)
+        report = self.message["metadata"]["science_measurements"]
+        self.assertEqual(report["measured_at"], "2026-12-20T21:30:00+00:00")
+        self.assertEqual(report["measurement_time_source"], "UTC fixture")
