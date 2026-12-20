@@ -363,6 +363,35 @@
           ]
         }
       ]
+    },
+    "66778": {
+      "name": "FORESAIL-1 PRIME",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 437125000,
+          "tolerance_hz": 15000,
+          "category": "magnetic_field",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "FSK",
+            "MSK",
+            "GMSK",
+            "SATYAML.FORESAIL-1"
+          ],
+          "baudrates": [
+            9600
+          ],
+          "parser": "foresail1p",
+          "parser_engine": "kaitai",
+          "parser_available_verified": true,
+          "science_payload_verified": false
+        }
+      ],
+      "kaitai_parser": "foresail1p",
+      "kaitai_import_verified": true,
+      "science_payload_verified": false
     }
   }
 }

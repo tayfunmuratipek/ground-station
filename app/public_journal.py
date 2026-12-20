@@ -95,7 +95,12 @@ def live_planner(*, audio_review_enabled=False):
     from app.special_decoders import register_special
     register_special(registry, audio_review_enabled=audio_review_enabled)
     register_orbcomm_decoder(registry, doppler_at=None)
-    register_gr_satellites_decoder(registry)
+    register_gr_satellites_decoder(
+        registry,
+        custom_profile_directory=str(
+            Path(__file__).resolve().parents[1] / "config" / "satyaml"
+        ),
+    )
     return RuntimePlanner(decoder_registry=registry)
 
 

@@ -114,6 +114,20 @@ def build_decoder_contexts(segment):
             ))
             continue
 
+        # FORESAIL-1 PRIME experimental receiver profile.
+        if norad_id == 66778 and low_hz == 437_125_000:
+            contexts.append(dict(
+                norad_id=norad_id,
+                satellite_name=str(satellite_name),
+                frequency_hz=low_hz,
+                modulation="FSK",
+                protocol="SATYAML.FORESAIL-1",
+                data_formats=[],
+                symbol_rate=9600,
+                transmitter_name=transmitter.get("transmitter_name"),
+            ))
+            continue
+
         nominal = orbcomm_frequency(norad_id, low_hz)
         if nominal is not None:
             low_hz = nominal
