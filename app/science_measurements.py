@@ -303,11 +303,32 @@ def attach_science(message):
     meta = dict(message["metadata"])
     meta.pop("science_measurements", None)
     message["metadata"] = meta
-    app = meta.get("application_telemetry")
+    instrument_fields = meta.pop("instrument_fields", {})
+    app = meta.get("application_telemetry", {})
     if not isinstance(app, dict) or message.get("decode_status") != "decoded":
         return
     if (app.get("identity_status") == "mismatch"
             or any(meta.get(k) == False for k in ("verified", "crc_valid", "crc_ok"))):
+        return
+    if not app and isinstance(instrument_fields, dict) and message.get("norad_id"):
+        from app.instrument_fields import extract
+        fields = {}
+        sources = meta.get("telemetry_sources")
+        if not isinstance(sources, list):
+            return
+        for source, values in list(instrument_fields.items())[:2]:
+            if not isinstance(source, str) or source not in sources:
+                continue
+            engine, _, parser = source.partition(".")
+            for item in extract(message["norad_id"], engine, parser, values):
+                fields.setdefault(item["name"], item)
+        if fields:
+            items = list(fields.values())[:MAX_FIELDS]
+            meta["science_measurements"] = dict(
+                schema_version=SCHEMA_VERSION, adapter_version=VERSION,
+                measurement_count=len(items), measurements=items, science_verified=False,
+                measured_at=None, measurement_time_status="unknown", measurement_time_source=None,
+                received_at=message.get("captured_at"))
         return
     owners = {
         "funcube_1": {39444},

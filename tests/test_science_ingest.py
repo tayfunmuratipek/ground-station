@@ -62,3 +62,49 @@ class ScienceIngest(unittest.TestCase):
         report = self.message["metadata"]["science_measurements"]
         self.assertEqual(report["measured_at"], "2026-12-20T21:30:00+00:00")
         self.assertEqual(report["measurement_time_source"], "UTC fixture")
+
+    def test_science_roundtrip_in_sqlite(self):
+        import json
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+        from app import database
+        from app.cas9_telemetry import parse
+        from tests.test_cas9_telemetry import frame
+        with tempfile.TemporaryDirectory() as d, patch.object(database, "DATABASE_PATH", Path(d)/"db"):
+            database.initialize_database()
+            self.message.update(captured_at="2026-12-20T22:00:00Z", decoder="gr-satellites",
+                                payload_hex=frame().hex(), metadata={"application_telemetry": parse(frame())})
+            database.save_message(self.message)
+            with database.get_connection() as db:
+                meta = json.loads(db.execute("select metadata from messages").fetchone()[0])
+            self.assertEqual(meta["science_measurements"]["measurement_count"], 4)
+            self.assertIsNone(meta["science_measurements"]["measured_at"])
+            self.assertEqual(meta["science_measurements"]["measurements"][3]["raw_value"], -12)
+
+    def test_kaitai_sensor_provenance(self):
+        msg = dict(norad_id=66778, decode_status="decoded", metadata={
+            "instrument_fields": {"kaitai.foresail1p": {"magnetometer_measurement_y": 13}},
+            "telemetry_sources": ["kaitai.foresail1p"]})
+        attach_science(msg)
+        self.assertEqual(msg["metadata"]["science_measurements"]["measurements"][0]["raw_value"], 13)
+
+    def test_science_frames_and_wrong_owners(self):
+        from tests.test_erminaz_telemetry import sensor_frame, parse
+        from tests.test_sakhacube_telemetry import gamma_body, parse_body
+        for n, packet in [(101098, parse(bytes(sensor_frame()))), (67290, parse_body(bytes(gamma_body())))]:
+            msg = dict(norad_id=n, decode_status="decoded", metadata={"application_telemetry": packet})
+            attach_science(msg)
+            items = msg["metadata"]["science_measurements"]["measurements"]
+            self.assertTrue(items)
+            self.assertFalse(any(item["science_verified"] for item in items))
+            msg["norad_id"] = 1
+            attach_science(msg)
+            self.assertNotIn("science_measurements", msg["metadata"])
+
+    def test_invalid_source_list(self):
+        msg = dict(norad_id=66778, decode_status="decoded", metadata={
+            "instrument_fields": {"kaitai.foresail1p": {"magnetometer_measurement_y": 13}},
+            "telemetry_sources": True})
+        attach_science(msg)
+        self.assertNotIn("science_measurements", msg["metadata"])
