@@ -392,6 +392,34 @@
       "kaitai_parser": "foresail1p",
       "kaitai_import_verified": true,
       "science_payload_verified": false
+    },
+    "50466": {
+      "name": "XW-3 (CAS-9)",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 435725000,
+          "tolerance_hz": 15000,
+          "category": "thermal_experiment",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "FSK",
+            "GMSK",
+            "GFSK"
+          ],
+          "baudrates": [
+            4800
+          ],
+          "parser": "cas9",
+          "parser_engine": "kaitai",
+          "parser_available_verified": true,
+          "science_payload_verified": false
+        }
+      ],
+      "kaitai_parser": "cas9",
+      "kaitai_import_verified": true,
+      "science_payload_verified": false
     }
   }
 }
