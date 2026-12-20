@@ -4,6 +4,8 @@ import logging
 import shutil
 from pathlib import Path
 from app import database
+from app.science_priority import protected_science_norad_ids
+
 
 log = logging.getLogger(__name__)
 
@@ -23,12 +25,24 @@ def outstanding():
 # Messages and receipts are the archive. Keep the samples while any consumer
 # still needs them, including the interval before the publisher enrolls a row.
 # Check both before detaching a path and on replay of the durable unlink queue.
-SAFE_JOBS = """
+LEGACY_PROTECTED_NORAD_IDS = frozenset({
+    57166, 59051, 55012, 39430, 44530, 40012, 46494,
+})
+
+PROTECTED_NORAD_IDS = (
+    LEGACY_PROTECTED_NORAD_IDS | protected_science_norad_ids()
+)
+
+PROTECTED_NORAD_SQL = ",".join(
+    str(norad) for norad in sorted(PROTECTED_NORAD_IDS)
+)
+
+SAFE_JOBS = f"""
       AND (julianday(s.ended_at) <= julianday('now','-24 hours')
            OR (NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
-                           AND (lower(j.decoder_name)='satdump' OR j.norad_id IN (57166,59051,55012,39430,44530, 40012, 46494)))
+                           AND (lower(j.decoder_name)='satdump' OR j.norad_id IN ({PROTECTED_NORAD_SQL})))
                AND NOT EXISTS (SELECT 1 FROM json_each(s.metadata,'$.tasks') task
-                               WHERE cast(json_extract(task.value,'$.norad_id') AS INTEGER) IN (57166,59051,55012,39430,44530, 40012, 46494))
+                               WHERE cast(json_extract(task.value,'$.norad_id') AS INTEGER) IN ({PROTECTED_NORAD_SQL}))
                AND coalesce(json_extract(s.metadata,'$.continuous_lrpt'),0)=0))
       AND NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
           AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL

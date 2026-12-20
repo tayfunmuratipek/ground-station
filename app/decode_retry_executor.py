@@ -16,7 +16,7 @@ class DecodeRetryExecutor:
     Job ownership is acquired atomically by DecoderPipeline.
     """
 
-    def __init__(self, decoder_pipeline, batch_size=20, *, recover_dispatches=None, live_priority=False, cleanup=None, ready=None):
+    def __init__(self, decoder_pipeline, batch_size=20, *, recover_dispatches=None, live_priority=False, cleanup=None, ready=None, science_first=False):
         if decoder_pipeline is None:
             raise ValueError("Decoder pipeline is required")
 
@@ -31,6 +31,8 @@ class DecodeRetryExecutor:
         self.cleanup = cleanup
         self.ready = ready
         self._prefer_telemetry = True
+        self.science_first = science_first
+        self._science_turn = 0
         self.recover_dispatches = recover_dispatches
 
     def execute_once(self, stop_event=None):
@@ -47,6 +49,19 @@ class DecodeRetryExecutor:
         if self.ready is not None and not self.ready():
             # Doppler needs a loaded orbit catalog. Do not spend a retry on startup.
             jobs = []
+        elif self.live_priority and self.science_first:
+            prefer_science = self._science_turn < 3
+
+            jobs = database.get_retryable_decode_jobs(
+                limit=1,
+                prefer_science=prefer_science,
+            )
+
+            if jobs:
+                self._science_turn = (self._science_turn + 1) % 4
+            else:
+                self._science_turn = 0
+
         elif self.live_priority:
             # Reconsider fresh telemetry after each job. Reserve alternate
             # turns for the oldest eligible job, including due retries.

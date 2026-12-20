@@ -3595,9 +3595,15 @@ def meteor_capture_guard(now=None):
         """, (now.isoformat(),) * 4).fetchone()[0])
 
 
-def get_retryable_decode_jobs(now=None, limit=20, *, prefer_telemetry=False):
+def get_retryable_decode_jobs(
+    now=None, limit=20, *,
+    prefer_telemetry=False,
+    prefer_science=False,
+):
     if now is None:
         now = datetime.now(timezone.utc).isoformat()
+
+    limit = max(1, int(limit))
 
     with get_connection() as connection:
         rows = connection.execute(
@@ -3615,24 +3621,31 @@ def get_retryable_decode_jobs(now=None, limit=20, *, prefer_telemetry=False):
                     )
               )
             ORDER BY CASE
-                       WHEN status = 'pending'
-                            AND decoder_name = 'satdump' THEN 0
-                       WHEN decoder_name = 'satdump' THEN 1
-                       WHEN ? AND status = 'pending'
-                            AND decoder_name = 'orbcomm' THEN 2
-                       ELSE 3 END,
-                     created_at ASC, id ASC
-            LIMIT ?
-            """,
+                WHEN status = 'pending'
+                     AND decoder_name = 'satdump' THEN 0
+                WHEN decoder_name = 'satdump' THEN 1
+                WHEN ? AND status = 'pending'
+                     AND decoder_name = 'orbcomm' THEN 2
+                ELSE 3 END,
+                created_at ASC, id ASC
+            """ + ("" if prefer_science else " LIMIT ?"),
             (
                 MAX_DECODE_ATTEMPTS,
                 str(now),
-                int(prefer_telemetry),
-                max(1, int(limit)),
-            ),
+                int(prefer_telemetry and not prefer_science),
+            ) + (() if prefer_science else (limit,)),
         ).fetchall()
 
-    return [dict(row) for row in rows]
+    jobs = [dict(row) for row in rows]
+
+    if prefer_science:
+        from app.science_priority import decode_job_priority
+
+        # Stable sorting preserves existing ordering for equal scores.
+        jobs.sort(key=decode_job_priority, reverse=True)
+
+    return jobs[:limit]
+
 
 _legacy_frame_keys = ContextVar("legacy_frame_keys", default=(frozenset(), None))
 

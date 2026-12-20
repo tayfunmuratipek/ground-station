@@ -154,3 +154,85 @@ def science_priority(task, *, event_active=False):
         return BEACON_SCORE
 
     return DEFAULT_SCORE
+
+
+def decode_job_priority(job):
+    """Score an individual decode job using its actual signal context."""
+    decoder = str(job.get("decoder_name") or "").lower()
+
+    if decoder == "satdump":
+        return METEOR_SCORE
+
+    if decoder == "orbcomm":
+        return ORBCOMM_SCORE
+
+    context = job.get("decode_context") or {}
+
+    if isinstance(context, str):
+        try:
+            context = json.loads(context)
+        except (TypeError, ValueError):
+            context = {}
+
+    if not isinstance(context, dict):
+        context = {}
+
+    nested_context = context.get("context")
+
+    if isinstance(nested_context, dict):
+        context = {
+            **context,
+            **nested_context,
+        }
+
+    formats = context.get("data_formats") or []
+
+    if isinstance(formats, str):
+        formats = [formats]
+
+    if not isinstance(formats, (list, tuple, set)):
+        formats = []
+
+    modes = [
+        context.get("modulation"),
+        context.get("protocol"),
+        *formats,
+    ]
+
+    if decoder == "cw":
+        modes.append("CW")
+
+    if decoder == "lora":
+        modes.append("LORA")
+
+    if decoder == "sstv":
+        modes.append("SSTV")
+
+    return science_priority({
+        "norad_id": job.get("norad_id") or context.get("norad_id"),
+        "satellite_name": context.get("satellite_name"),
+        "center_frequency_hz": context.get("frequency_hz"),
+        "modes": [mode for mode in modes if mode],
+    })
+
+
+def protected_science_norad_ids():
+    """Return satellites eligible for scientific IQ preservation."""
+    protected = set()
+
+    for norad, satellite in load_catalog().items():
+        if satellite.get("enabled", True) is False:
+            continue
+
+        for channel in satellite.get("channels", []):
+            if channel.get("enabled", True) is False:
+                continue
+
+            if channel.get("status") == "event_required":
+                continue
+
+            if channel.get("score", 0) >= 60:
+                protected.add(int(norad))
+                break
+
+    return frozenset(protected)

@@ -262,6 +262,7 @@ def start_ground_station():
         batch_size=20,
         ready=(lambda: bool(tracker.satellites) and not meteor_capture_guard()) if source_factory else None,
         live_priority=source_factory is not None,
+        science_first=config["sdr"].get("science_first", False) is True,
         cleanup=partial(reclaim, iq_storage.base_dir, review=True,
                         min_free_bytes=iq_storage.min_free_bytes) if source_factory else None,
         recover_dispatches=capture_pipeline.recover_pending_decode_dispatches,
