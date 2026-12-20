@@ -85,7 +85,8 @@ class IQChannelizer:
         self.taps = taps / taps.sum()
 
     def convert_chunks(self, chunks):
-        history = np.zeros(len(self.taps) - 1, dtype=np.complex128)
+        history = np.zeros(len(self.taps) - 1, dtype=np.complex64)
+        indices = np.empty(0, dtype=np.int64)
         processed = 0
         cycles_per_sample = self.offset_hz / self.sample_rate_hz
         fft_size = 0
@@ -94,21 +95,29 @@ class IQChannelizer:
         # zero therefore retains the original recording's start time.
         for chunk in chain(chunks, (None,)):
             if chunk is None:
-                samples = np.zeros(self.delay, dtype=np.complex128)
+                samples = np.zeros(self.delay, dtype=np.complex64)
             else:
                 values = np.frombuffer(chunk, dtype=np.int8).reshape(-1, 2)
                 if not len(values):
                     continue
-                samples = values[:, 0] + 1j * values[:, 1]
-                indices = np.arange(len(samples))
+                samples = np.empty(len(values), dtype=np.complex128)
+                samples.real = values[:, 0]
+                samples.imag = values[:, 1]
+                if len(indices) != len(samples):
+                    indices = np.arange(len(samples))
                 phase = (processed * cycles_per_sample) % 1 + cycles_per_sample * indices
                 if self.doppler_track is not None:
                     seconds = (processed + indices) / self.sample_rate_hz
                     phase += self.doppler_track.phase_cycles(seconds)
-                radians = -2*np.pi*(phase % 1)
-                samples *= np.cos(radians) + 1j*np.sin(radians)
+                # Wrap negative and positive cycles without per-sample fmod.
+                phase -= np.floor(phase)
+                phase *= -2 * np.pi
+                rotor = np.empty_like(samples)
+                np.cos(phase, out=rotor.real)
+                np.sin(phase, out=rotor.imag)
+                samples *= rotor
 
-            block = np.concatenate((history, samples))
+            block = np.concatenate((history, samples), dtype=np.complex64)
             required_size = 1 << (len(block) - 1).bit_length()
             if fft_size != required_size:
                 fft_size = required_size
@@ -117,14 +126,9 @@ class IQChannelizer:
                     n=fft_size,
                     workers=1,
                 )
-            filtered = scipy_fft.ifft(
-                scipy_fft.fft(
-                    block.astype(np.complex64),
-                    n=fft_size,
-                    workers=1,
-                ) * response,
-                workers=1,
-            )
+            spectrum = scipy_fft.fft(block, n=fft_size, workers=1)
+            spectrum *= response
+            filtered = scipy_fft.ifft(spectrum, workers=1, overwrite_x=True)
             first = max(self.delay - processed, (self.delay - processed) % self.decimation)
             selected = filtered[len(history) + first:len(block):self.decimation]
             if len(selected):
@@ -133,7 +137,7 @@ class IQChannelizer:
                 output[:, 1] = np.clip(np.rint(selected.imag), -128, 127)
                 yield output.tobytes()
 
-            history = block[-len(history):]
+            history = block[-len(history):].copy()
             processed += len(samples)
 
 
