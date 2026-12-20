@@ -151,6 +151,34 @@ def enrich(messages, parser, norad=None):
             if result:
                 meta["application_telemetry"] = result
 
+    from app.sakhacube_telemetry import (
+        NORAD_ID as SAKHACUBE_NORAD_ID,
+        parse as parse_sakhacube,
+    )
+
+    if norad == SAKHACUBE_NORAD_ID:
+        for msg in frames:
+            if msg.get("decode_status") != "decoded":
+                continue
+
+            meta = msg.setdefault("metadata", {})
+
+            if any(
+                meta.get(key) == False
+                for key in ("verified", "crc_valid", "crc_ok")
+            ):
+                continue
+
+            try:
+                result = parse_sakhacube(
+                    bytes.fromhex(msg.get("payload_hex") or "")
+                )
+            except (ValueError, TypeError):
+                continue
+
+            if result:
+                meta["application_telemetry"] = result
+
     for exe,engine,name in engines:
         for i in range(0,len(frames),64):
             batch=frames[i:i+64]
