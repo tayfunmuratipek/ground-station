@@ -279,3 +279,52 @@ def finalize_recovery_segment(storage, segment_id, iq_path, manifest_path, *, da
               info.get("device_name"), info.get("gain_db"), rec["iq_file_path"],
               rec["file_size_bytes"], json.dumps(meta, sort_keys=True), segment_id))
     return True
+
+
+def recover_one_interrupted(storage, stop_event=None):
+    """Bound each worker sweep to one copy and avoid busy receiver windows."""
+    import logging
+    from app.iq_recovery_manifest import read_manifest
+
+    if database.meteor_capture_guard():
+        return False
+    with database.get_connection() as db:
+        busy = db.execute("""
+            SELECT 1 FROM capture_sessions WHERE status='capturing'
+              OR (status IN ('planned','waiting') AND
+                  julianday(planned_start_at)<=julianday('now','+180 seconds')
+                  AND julianday(planned_end_at)>julianday('now'))
+            LIMIT 1
+        """).fetchone()
+        if busy:
+            return False
+        done = {r[0] for r in db.execute("""
+            SELECT json_extract(metadata,'$.recovery_original_recording_id')
+            FROM capture_segments WHERE json_extract(metadata,'$.recovery_state')='finalized'
+        """)}
+
+    for path in storage.base_dir.rglob("capture_*.recovery.json"):
+        if stop_event is not None and stop_event.is_set():
+            break
+        stem = path.name.removesuffix(".recovery.json")
+        rid = stem.removeprefix("capture_")
+        if rid in done or rid.endswith("_recovered") or path.is_symlink():
+            continue
+        if path.with_name(stem + ".json").exists():
+            continue
+        iq = path.with_name(stem + ".iq.partial")
+        if not iq.exists():
+            iq = path.with_name(stem + ".iq")
+        if not iq.is_file() or iq.is_symlink() or not iq.stat().st_size:
+            continue
+        try:
+            manifest = read_manifest(path)
+            data = manifest["metadata"]
+            if (manifest["recording_id"] != rid or not data.get("transmitters")
+                    or not data.get("capture_session_key") or data.get("recovered_partial")):
+                continue
+            sid = reserve_recovery_segment(data["capture_segment_id"], rid)
+            return finalize_recovery_segment(storage, sid, iq, path)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("IQ recovery deferred for %s: %s", rid, exc)
+    return False

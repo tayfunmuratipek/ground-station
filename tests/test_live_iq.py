@@ -35,6 +35,15 @@ class LiveIQTest(unittest.TestCase):
             db.execute("UPDATE capture_segments SET status='completed',iq_file_path=?,file_size_bytes=2,metadata=?",
                        (str(self.iq),json.dumps({'iq_sha256':'test'})))
 
+    def test_recovery_copy_survives_completed_job(self):
+        jid = database.create_decode_job(self.sid, 'session', 123, 'gr-satellites')
+        database.claim_decode_job(jid)
+        database.finish_decode_job(jid, 'partial')
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_segments SET metadata=json_set(metadata,'$.recovery_state','finalized')")
+        self.assertEqual(reclaim(self.root), 0)
+        self.assertTrue(self.iq.exists())
+
     def test_incomplete_dispatch_and_retries_block_cleanup(self):
         with database.get_connection() as db:
             db.execute("UPDATE capture_segments SET metadata=json_set(metadata,'$.decode_dispatch_pending',1)")

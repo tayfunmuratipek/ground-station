@@ -422,5 +422,32 @@ class RecoverySegmentTests(unittest.TestCase):
         self.assertEqual(database.get_capture_segment(self.sid)["metadata"]["recovery_state"], "reserved")
 
 
+    def test_worker_recovers_and_dispatches_only_once(self):
+        from app.capture_pipeline import CapturePipeline
+        from unittest.mock import Mock
+        self.interrupted()
+        decoder = Mock()
+        decoder.process_recording.return_value = {"status": "pending"}
+        pipeline = CapturePipeline(iq_storage=self.storage, decoder_pipeline=decoder)
+        context = dict(norad_id=57166, satellite_name="METEOR-M2 3")
+        with patch("app.capture_pipeline.build_decoder_contexts", return_value=[context]):
+            pipeline.recover_pending_decode_dispatches()
+            pipeline._next_partial_scan = 0
+            pipeline.recover_pending_decode_dispatches()
+        decoder.process_recording.assert_called_once()
+        opts = decoder.process_recording.call_args.kwargs
+        self.assertTrue(opts["enqueue_only"])
+        self.assertEqual(opts["context"]["capture_segment_id"], self.sid)
+        self.assertNotEqual(opts["iq_file_path"], str(self.iq))
+        self.assertTrue(self.iq.exists())
+
+    def test_busy_receiver_defers_copy(self):
+        from app.iq_recovery_segments import recover_one_interrupted
+        self.interrupted()
+        self.prepare(key="busy", terminal=False)
+        self.assertFalse(recover_one_interrupted(self.storage))
+        self.assertFalse(database.get_pending_decode_dispatches())
+
+
 if __name__ == "__main__":
     unittest.main()

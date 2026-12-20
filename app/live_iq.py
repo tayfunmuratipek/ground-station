@@ -65,6 +65,7 @@ READY = """
     SELECT s.id,s.iq_file_path,s.file_size_bytes,s.metadata
     FROM capture_segments s JOIN capture_sessions c ON c.session_key=s.capture_session_key
     WHERE s.status='completed'
+      AND json_extract(s.metadata,'$.recovery_state') IS NULL
       AND json_extract(s.metadata,'$.decode_dispatch_error') IS NULL
       AND (EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
                    AND j.status IN ('decoded','partial','failed') AND j.attempt_count>0
@@ -206,6 +207,7 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
             WHERE s.status='completed' AND s.iq_file_path IS NULL
               AND json_extract(s.metadata,'$.iq_reclaimed_at') IS NOT NULL
               AND coalesce(json_extract(s.metadata,'$.decode_dispatch_pending'),0)=0
+              AND json_extract(s.metadata,'$.recovery_state') IS NULL
               AND json_extract(s.metadata,'$.decode_dispatch_error') IS NULL
               AND NOT EXISTS (SELECT 1 FROM capture_segments other WHERE other.iq_file_path=q.path)
         """ + SAFE_JOBS + """

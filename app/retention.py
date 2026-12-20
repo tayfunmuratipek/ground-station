@@ -64,6 +64,7 @@ def _safe_sessions_cte():
                 WHERE seg.capture_session_key = cs.session_key
                   AND (
                       seg.status = 'recording'
+                      OR json_extract(seg.metadata, '$.recovery_state') IS NOT NULL
                       OR (
                           seg.status = 'completed'
                           AND COALESCE(json_extract(seg.metadata, '$.capture_mode'), '') != 'dry_run'
