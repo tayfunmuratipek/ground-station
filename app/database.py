@@ -3789,6 +3789,22 @@ def save_message(message):
 
         connection.commit()
 
+        if normalized.get("norad_id") == 39444:
+            try:
+                from app.funcube_recovery import recover_saved_message
+
+                recover_saved_message(connection, normalized)
+                connection.commit()
+
+            except Exception:
+                connection.rollback()
+
+                import logging
+
+                logging.exception(
+                    "FUNcube Whole Orbit recovery failed"
+                )
+
         if normalized["dedupe_key"] is not None:
             existing = connection.execute(
                 """

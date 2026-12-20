@@ -442,6 +442,9 @@ def public_analysis(meta):
             "identity_status", "science_payload_verified",
             "records",
             "numeric_fields",
+            "calibration_source",
+            "measurement_time_status",
+            "chunk_index",
         )
 
         result["application_telemetry"] = {
@@ -450,12 +453,59 @@ def public_analysis(meta):
             if key in application and application[key] is not None
         }
 
+    assembly = meta.get("funcube_whole_orbit")
+
+    if (
+        isinstance(assembly, dict)
+        and assembly.get("decoder") == "funcube_1"
+        and assembly.get("packet_type") == "WO-ASSEMBLED"
+        and assembly.get("science_payload_verified") is False
+        and isinstance(assembly.get("records"), list)
+        and type(assembly.get("record_count")) is int
+        and 0 <= assembly["record_count"] <= 104
+        and len(assembly["records"]) == assembly["record_count"]
+    ):
+        allowed = (
+            "decoder", "decoder_version",
+            "packet_type", "interpretation_status",
+            "sequence_candidate",
+            "chunk_count", "expected_chunks",
+            "record_count", "expected_records",
+            "recovered_cross_frame_records",
+            "complete", "records",
+            "measurement_time_status",
+            "science_payload_verified",
+            "calibration_source",
+            "source_message_ids",
+            "first_reception_at",
+            "last_reception_at",
+            "assembly_scope",
+        )
+
+        result["funcube_whole_orbit"] = {
+            key: assembly[key]
+            for key in allowed
+            if key in assembly
+        }
+
     return result
 
 
 def merge_reception_metadata(existing, fresh):
     """Fill missing reception fields without replacing recorded evidence."""
     result = dict(existing)
+
+    # Whole Orbit is derived data, not immutable reception evidence.
+    # Its absence from fresh FUNcube metadata invalidates old assemblies.
+    application = fresh.get("application_telemetry")
+
+    if (
+        isinstance(application, dict)
+        and application.get("decoder") == "funcube_1"
+        and "funcube_whole_orbit" not in fresh
+    ):
+        result.pop("funcube_whole_orbit", None)
+
 
     def missing(value):
         return value is None or value in (
@@ -466,7 +516,11 @@ def merge_reception_metadata(existing, fresh):
         if key in ("id", "received_at"):
             continue
 
-        if key in ("protocol_analysis", "application_telemetry"):
+        if key in (
+            "protocol_analysis",
+            "application_telemetry",
+            "funcube_whole_orbit",
+        ):
             result[key] = value
             continue
 
