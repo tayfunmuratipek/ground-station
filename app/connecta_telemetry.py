@@ -33,7 +33,7 @@ def parse_short(data):
 
     result = {
         "decoder": "connecta_t1_2",
-        "decoder_version": "0.2.0",
+        "decoder_version": "0.3.0",
         "interpretation_status": "experimental",
         "application_bytes": length,
         "packet_type": f"CONNECTA-{length}",
@@ -108,7 +108,46 @@ def parse_short(data):
     return result
 
 
+def parse_text(data):
+    if not 8 <= len(data) <= 256:
+        return None
+
+    text = data.rstrip(bytes([0]))
+
+    if not text or any(b < 32 or b > 126 for b in text):
+        return None
+
+    if not any(
+        65 <= b <= 90 or 97 <= b <= 122
+        for b in text
+    ):
+        return None
+
+    return {
+        "decoder": "connecta_t1_2",
+        "decoder_version": "0.3.0",
+        "interpretation_status": "text_decoded",
+        "application_bytes": len(data),
+        "packet_type": "CONNECTA-TEXT",
+        "decoded_text": text.decode("ascii"),
+        "science_payload_verified": False,
+    }
+
+
+def counter_field(data, offset, name):
+    return {
+        "name": name,
+        "offset": offset,
+        "raw_hex": data[offset:offset+4].hex().upper(),
+        "value": uint32(data, offset),
+    }
+
+
 def parse(data):
+    text = parse_text(data)
+    if text is not None:
+        return text
+
     if len(data) in (19, 25, 26, 40):
         return parse_short(data)
 
@@ -136,7 +175,7 @@ def parse(data):
 
     result = {
         "decoder": "connecta_t1_2",
-        "decoder_version": "0.2.0",
+        "decoder_version": "0.3.0",
         "interpretation_status": "experimental",
         "application_bytes": len(data),
         "sequence_candidate": uint16(data, 4),
@@ -149,7 +188,35 @@ def parse(data):
         result["timestamp_candidate"] = timestamp(data, 46)
         result["event_timestamp_candidate"] = timestamp(data, 50)
 
+        result["numeric_fields"] = [
+            counter_field(data, 22, "Counter A candidate"),
+            counter_field(data, 26, "Counter B candidate"),
+        ]
+
     elif subtype == 1:
         result["timestamp_candidate"] = timestamp(data, 18)
+
+        uptime = uint32(data, 22)
+
+        result["uptime_seconds_candidate"] = uptime
+
+        result["numeric_fields"] = [
+            counter_field(data, 22, "Uptime candidate (seconds)")
+        ]
+
+        if result["timestamp_candidate"]:
+            start = uint32(data, 18) - uptime
+
+            if 1577836800 <= start <= 1893456000:
+                result["boot_timestamp_candidate"] = (
+                    datetime.fromtimestamp(
+                        start, timezone.utc
+                    ).isoformat()
+                )
+
+    elif subtype == 2:
+        result["numeric_fields"] = [
+            counter_field(data, 30, "Counter candidate")
+        ]
 
     return result

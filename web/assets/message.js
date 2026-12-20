@@ -425,7 +425,12 @@ function applicationTelemetryPanel(message) {
     ['Subtype candidate', app.subtype_candidate],
     ['Raw identifier', app.identifier_raw],
     ['Timestamp candidate (UTC)', app.timestamp_candidate],
-    ['Event timestamp candidate (UTC)', app.event_timestamp_candidate]
+    ['Event timestamp candidate (UTC)', app.event_timestamp_candidate],
+    ['Uptime candidate (seconds)', app.uptime_seconds_candidate],
+    ['Uptime candidate (days)', app.uptime_seconds_candidate != null
+      ? (app.uptime_seconds_candidate / 86400).toFixed(3) : null],
+    ['Boot timestamp candidate (UTC)', app.boot_timestamp_candidate],
+    ['Decoded text', app.decoded_text]
   ];
 
   return `
