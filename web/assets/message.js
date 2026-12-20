@@ -826,6 +826,21 @@ function renderMessage(message, previewIndex) {
   `;
 }
 
+async function visibleReadings(items) {
+  if (!items.some(m => m.protocol === 'LRPT' && m.media?.length)) return items;
+  const hidden = new Set(await json('assets/dark-lrpt.json'));
+  return items.flatMap(m => {
+    if (m.protocol !== 'LRPT' || !Array.isArray(m.media) || !m.media.length) return [m];
+    const media = m.media.filter(file => !hidden.has(file.path));
+    if (!media.length && m.telemetry?.type === 'satellite_media') return [];
+    return [{...m, media}];
+  });
+}
+
+function noVisibleImages() {
+  $('detail-content').innerHTML = '<div class="panel empty">No usable image was recovered from this reception.</div>';
+}
+
 async function renderPass(params) {
   const match = g => g.identity===params.get('pass') &&
     g.start===Number(params.get('start')) && g.items.some(m=>m.id===params.get('id'));
@@ -833,7 +848,13 @@ async function renderPass(params) {
   const group = feed?.latest_passes?.find(match) ||
     (await json('data/public/passes.json')).passes.find(match);
   if (!group) return false;
-  const items = group.items;
+  // Match the original ID before filtering so old pass links still resolve.
+  const items = await visibleReadings(group.items);
+  if (!items.length) {
+    $('message-subtitle').textContent = group.name;
+    noVisibleImages();
+    return true;
+  }
   document.title = group.name+' · Ground Station';
   $('message-subtitle').textContent = group.name+' · '+items.length+
     (items.length===1?' message':' messages')+' · '+date(items.at(-1).received_at);
@@ -881,7 +902,13 @@ async function renderPass(params) {
 
   try {
     if (params.has('pass') && await renderPass(params)) return;
-    const message = await findMessage(id, params.get('page'));
+    const original = await findMessage(id, params.get('page'));
+    const [message] = original ? await visibleReadings([original]) : [];
+    if (original && !message) {
+      $('message-subtitle').textContent = original.satellite?.name || 'Meteor LRPT';
+      noVisibleImages();
+      return;
+    }
 
     if (!message) {
       throw Error('Message not found');
