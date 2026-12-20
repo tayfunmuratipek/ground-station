@@ -6,7 +6,7 @@ import math
 from app.decoder_registry import DecoderDefinition
 
 
-# Only 137.800 MHz has a station ephemeris reference. Others are candidates.
+# Scheduled spacecraft are candidates, not verified transmitter identities.
 # FM112 and FM116 can share this channel, so publication uses the RF ID.
 TESTED_CHANNELS = {
     40086: (137250000,),
@@ -41,6 +41,9 @@ FRAME_BITS = 96
 def find_frames(bits, order):
     import numpy as np
 
+    short = np.zeros(256, dtype=bool)
+    short[list(HEADERS)] = True
+    short[0x1F] = False
     for bit_offset in range(8):
         packed = np.packbits(bits[bit_offset:], bitorder=order)
         for length in (12, 24):
@@ -48,7 +51,7 @@ def find_frames(bits, order):
                 continue
             windows = np.lib.stride_tricks.sliding_window_view(packed, length)
             mask = windows[:, 0] == 0x1F if length == 24 else (
-                np.isin(windows[:, 0], HEADERS) & (windows[:, 0] != 0x1F)
+                short[windows[:, 0]]
             )
             indices = np.flatnonzero(mask)
             candidates = windows[indices].astype(np.uint32)
@@ -60,7 +63,7 @@ def find_frames(bits, order):
                 yield bit_offset + index * 8, windows[index].tobytes()
 
 
-def decode(samples, input_rate):
+def decode(samples, input_rate, *, fast=False):
     import numpy as np
 
     spectrum = np.fft.fft(samples)
@@ -70,14 +73,15 @@ def decode(samples, input_rate):
     best = []
     winning_parameters = None
     carrier_trials = (0, *(sign * offset for offset in range(500, 4001, 500) for sign in (-1, 1)))
+    if fast:
+        carrier_trials = (0, -1500, 1500, -3000, 3000)
+    transition = np.clip((5_200 - abs(bins)) / 1_600, 0.0, 1.0)
     for carrier in carrier_trials:
         carrier_bin = round(carrier / spacing)
-        relative = bins
-        transition = np.clip((5_200 - abs(relative)) / 1_600, 0.0, 1.0)
         filtered = np.roll(spectrum, -carrier_bin) * transition
         resized = np.concatenate((filtered[:output_length // 2], filtered[-output_length // 2:]))
         baseband = np.fft.ifft(resized)
-        for phase in range(RATE // BAUD):
+        for phase in (range(0, 10, 2) if fast else range(RATE // BAUD)):
             symbols = baseband[phase::RATE // BAUD]
             differential = symbols[1:] * np.conj(symbols[:-1])
             bits = differential.imag > 0
@@ -99,6 +103,8 @@ def decode(samples, input_rate):
 def orbit_fields(frame):
     if len(frame) != 24 or frame[0] != 0x1F:
         return None
+    if sum(frame) % 256 or sum(i*b for i, b in enumerate(frame)) % 256:
+        return None
     data = frame[2:22][::-1].hex()
     week = int(data[:4], 16)
     seconds = int(data[4:10], 16)
@@ -111,6 +117,9 @@ def orbit_fields(frame):
     vz, vy, vx = [(2 * n / 1048576 - 1) * 7700 for n in values[:3]]
     z, y, x = [(2 * n / 1048576 - 1) * 8378155 for n in values[3:]]
 
+    # Conservative radial velocity bound for the near-circular constellation.
+    if abs(x*vx + y*vy + z*vz) > 1000 * math.hypot(x, y, z):
+        return None
     radius = math.hypot(x, y)
     a, e2 = 6378137.0, 0.0066943799901413165
     latitude = math.atan2(z, radius * (1 - e2))
@@ -141,8 +150,8 @@ def orbit_summary(fields):
     )
 
 
-def orbit_messages(samples, sample_rate, started_at):
-    frames, _ = decode(samples, sample_rate)
+def orbit_messages(samples, sample_rate, started_at, *, fast=False):
+    frames, _ = decode(samples, sample_rate, fast=fast)
     if len(frames) < 3:
         return []
     sync_ids = {frame[3] for _, frame in frames if frame[0] == 0x65}
@@ -190,10 +199,41 @@ class OrbcommDecoder:
             rate, frequency - float(metadata["center_frequency_hz"]), 16_000,
             factor, doppler_track=track,
         )
-        blocks = (chunk[offset:offset + 65536] for chunk in chunks
+        from app.orbcomm_recovery import recover
+        from app.orbcomm_validation import merge
+        import time
+
+        counts = context.setdefault("_frame_counts", {})
+        start_clock = time.monotonic()
+        size = recording["file_size_bytes"]
+        raw = bytearray()
+
+        def tee():
+            for chunk in chunks:
+                if size <= 32*1024**2 and duration <= 65 and len(raw)+len(chunk) <= size:
+                    raw.extend(chunk)
+                yield chunk
+
+        blocks = (chunk[offset:offset + 65536] for chunk in tee()
                   for offset in range(0, len(chunk), 65536))
         data = np.frombuffer(b"".join(channel.convert_chunks(blocks)), dtype=np.int8).reshape(-1, 2)
-        return orbit_messages(data[:, 0] + 1j * data[:, 1], channel.output_rate_hz, started)
+        baseline = orbit_messages(data[:, 0] + 1j * data[:, 1], channel.output_rate_hz, started)
+        counts["baseline"] = len(baseline)
+        elapsed = time.monotonic()-start_clock
+        profiles = [("tracked", baseline)]
+        busy = context.get("orbcomm_busy", False)
+        # Limit extra wall time using this machine's measured baseline and IQ duration.
+        budget = min(5 if busy else 15, duration-elapsed, max(3, elapsed*.6))
+        if len(raw) == size and channel.output_rate_hz <= 96000 and budget > 0:
+            spec = dict(rate=rate, offset=channel.offset_hz, factor=factor,
+                        started=started.isoformat(), track=track, limit=1 if busy else 12)
+            profiles.extend(recover(raw, spec, budget, counts))
+        else:
+            counts["recovery_skipped"] = 1
+        counts.setdefault("recovery_trials", 0)
+        result = merge(profiles, counts)
+        counts["accepted"] = len(result)
+        return result
 
 
 def register_orbcomm_decoder(registry, *, doppler_at):

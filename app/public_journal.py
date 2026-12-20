@@ -240,7 +240,8 @@ def snapshot(path, now, receiver, planner=None):
         ctx = json.loads(row["ctx"] or "{}")
         counts = json.loads(row["frame_counts"] or "{}")
         safe_counts = {k:v for k,v in counts.items() if k in (
-            "kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow"
+            "kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow",
+            "baseline","recovery_trials","recovery_error","recovery_timeout","recovery_skipped","conflicts"
         ) and type(v) is int and v >= 0}
         work.append(dict(counts=safe_counts,id=row["id"], session=row["sid"], segment=row["capture_segment_id"],
                          norad=row["norad_id"], name=str(ctx.get("satellite_name") or "Unidentified")[:80],

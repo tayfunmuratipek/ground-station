@@ -804,6 +804,17 @@ class DecoderPipeline:
                 "input_mode": "stream",
             }
 
+            if definition.name == "orbcomm":
+                import sqlite3
+                try:
+                    with database.get_connection() as db:
+                        db.execute("PRAGMA busy_timeout=100")
+                        decoder_context["orbcomm_busy"] = db.execute(
+                            "SELECT 1 FROM decode_jobs WHERE status='pending' LIMIT 1 OFFSET 19"
+                        ).fetchone() is not None
+                except sqlite3.Error:
+                    decoder_context["orbcomm_busy"] = True
+
             try:
                 iq_chunks = self.iq_storage.read_recording_chunks(
                     recording["iq_file_path"],

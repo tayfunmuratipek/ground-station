@@ -533,6 +533,12 @@ def initialize_database():
             ON messages(dedupe_key)
         """)
 
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_orbcomm_epoch
+            ON messages(lower(substr(payload_hex,3,2)), lower(substr(payload_hex,35,10)))
+            WHERE decoder='orbcomm' AND decode_status='decoded'
+        """)
+
         if "capture_segment_id" not in message_columns:
             connection.execute("""
                 ALTER TABLE messages
@@ -3648,11 +3654,21 @@ def save_message(message):
     from app.message_archive import normalize_message
 
     normalized = normalize_message(message)
+    payload = normalized["payload_hex"] or ""
+    orbit = (normalized["decoder"] == "orbcomm" and normalized["decode_status"] == "decoded"
+             and (len(payload) == 48 or normalized["message_type"] == "orbcomm_ephemeris"))
+    if orbit:
+        from app.orbcomm_decoder import orbit_fields
+        fields = orbit_fields(bytes.fromhex(payload))
+        if fields is None:
+            raise ValueError("Invalid ORBCOMM ephemeris")
+        payload = bytes.fromhex(payload).hex()
+        normalized["metadata"] = {**normalized["metadata"], "orbcomm_ephemeris": fields}
 
     with get_connection() as connection:
         claim = _decode_claim.get()
         legacy_keys, timestamp = _legacy_frame_keys.get()
-        if claim is not None or legacy_keys:
+        if claim is not None or legacy_keys or orbit:
             connection.execute("BEGIN IMMEDIATE")
         if claim is not None:
             owner = connection.execute("""
@@ -3661,6 +3677,23 @@ def save_message(message):
             """, claim).fetchone()
             if owner is None:
                 raise DecodeClaimLostError(f"Decode job {claim[0]} lost attempt {claim[1]}")
+
+        if orbit:
+            # RF byte and little-endian GPS time. The write lock also covers old
+            # imports whose dedupe keys depend on recording and decoder version.
+            existing_id = None
+            for row in connection.execute("""
+                SELECT id, payload_hex FROM messages
+                WHERE decoder='orbcomm' AND decode_status='decoded'
+                  AND lower(substr(payload_hex,3,2))=?
+                  AND lower(substr(payload_hex,35,10))=?
+                  AND length(payload_hex)=48
+            """, (payload[2:4], payload[34:44])):
+                if row["payload_hex"].lower() != payload:
+                    raise ValueError("Conflicting ORBCOMM ephemeris")
+                existing_id = row["id"]
+            if existing_id is not None:
+                return existing_id
 
         if legacy_keys and normalized["dedupe_key"] is not None:
             existing = connection.execute(
