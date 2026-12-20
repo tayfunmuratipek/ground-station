@@ -2,6 +2,31 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "rf:0X2E",
+      "start": 1797739020,
+      "end": 1797739603,
+      "name": "ORBCOMM (RF ID 0x2E)",
+      "items": [
+        {
+          "id": "msg-4572",
+          "received_at": "2026-12-20T03:59:53.443366+00:00",
+          "archive_page": "2026-12-20/page-001-229997f6fe4a049291d830056b32fc8bad2d71e4577de498055321bb9ca9ba72.json",
+          "frequency_hz": 137662500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 20.26628°, -17.56596°. Altitude: 697.5 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2E",
+            "latitude_deg": 20.26628,
+            "longitude_deg": -17.56596,
+            "altitude_km": 697.45,
+            "speed_km_s": 7.1658
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:59051",
       "start": 1797735505,
       "end": 1797735910,

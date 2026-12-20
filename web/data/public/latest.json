@@ -1,8 +1,23 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-20T03:58:24+00:00",
-  "total_messages": 341,
+  "updated_at": "2026-12-20T04:04:24+00:00",
+  "total_messages": 342,
   "receptions": [
+    {
+      "id": "msg-4572",
+      "received_at": "2026-12-20T03:59:53.443366+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x2E)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137662500.0,
+      "modulation": "SDPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-4523",
       "received_at": "2026-12-20T02:58:27.895801+00:00",
@@ -665,21 +680,51 @@
       "modulation": "OQPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-4115",
-      "received_at": "2026-12-19T20:58:43.423454+00:00",
-      "satellite": {
-        "name": "METEOR-M2 3",
-        "norad_id": 57166
-      },
-      "frequency_hz": 137900000.0,
-      "modulation": "OQPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-4572",
+      "received_at": "2026-12-20T03:59:53.443366+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x2E)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137662500.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x2E",
+        "latitude_deg": 20.26628,
+        "longitude_deg": -17.56596,
+        "altitude_km": 697.45,
+        "speed_km_s": 7.1658
+      },
+      "satellite_position": {
+        "latitude": 20.26628,
+        "longitude": -17.56596,
+        "altitude_km": 697.45,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 20.26628°, -17.56596°. Altitude: 697.5 km. Earth-fixed speed: 7.166 km/s.",
+      "payload_hex": "1F2E6C0B4E6261B4532AA77C967B5D84D039380092092DDC",
+      "capture_mode": "live",
+      "pass_window": [
+        1797739020,
+        1797739603
+      ],
+      "archive_page": "2026-12-20/page-001-229997f6fe4a049291d830056b32fc8bad2d71e4577de498055321bb9ca9ba72.json"
+    },
     {
       "id": "msg-4532",
       "received_at": "2026-12-20T02:58:27.895801+00:00",
@@ -2457,40 +2502,35 @@
         1797714463
       ],
       "archive_page": "2026-12-19/page-001-8e0b5e55849d7f5ebd571ac1b1e6fa7da5fd5b43ab8e1c3feca3f0b701f29afe.json"
-    },
-    {
-      "id": "msg-4113",
-      "received_at": "2026-12-19T20:58:43.423454+00:00",
-      "satellite": {
-        "name": "METEOR-M2 3",
-        "norad_id": 57166
-      },
-      "frequency_hz": 137900000.0,
-      "modulation": "OQPSK",
-      "protocol": "LRPT",
-      "decoder_name": "satdump",
-      "decoder_version": "1",
-      "telemetry": {
-        "type": "satellite_media"
-      },
-      "media": [
-        {
-          "path": "media/17d8511851c785480de02324fb373e41fe0e85c03668adff638b90d242e6d59c.png",
-          "label": "Image",
-          "size_bytes": 70622
-        }
-      ],
-      "decoded_message": "Image received from satellite (70622 bytes).",
-      "capture_mode": "live",
-      "pass_window": [
-        1797713918,
-        1797714463
-      ],
-      "archive_page": "2026-12-19/page-001-8e0b5e55849d7f5ebd571ac1b1e6fa7da5fd5b43ab8e1c3feca3f0b701f29afe.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "rf:0X2E",
+      "start": 1797739020,
+      "end": 1797739603,
+      "name": "ORBCOMM (RF ID 0x2E)",
+      "items": [
+        {
+          "id": "msg-4572",
+          "received_at": "2026-12-20T03:59:53.443366+00:00",
+          "archive_page": "2026-12-20/page-001-229997f6fe4a049291d830056b32fc8bad2d71e4577de498055321bb9ca9ba72.json",
+          "frequency_hz": 137662500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 20.26628°, -17.56596°. Altitude: 697.5 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2E",
+            "latitude_deg": 20.26628,
+            "longitude_deg": -17.56596,
+            "altitude_km": 697.45,
+            "speed_km_s": 7.1658
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:59051",
       "start": 1797735505,
@@ -4117,25 +4157,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:42794",
-      "start": 1797699200,
-      "end": 1797699675,
-      "name": "DSAT",
-      "items": [
-        {
-          "id": "msg-3944",
-          "received_at": "2026-12-19T16:56:33.833000+00:00",
-          "archive_page": "2026-12-19/page-001-2c1da738848ab30ce2b869e71d10fcf4adcfa2e74e98bcca36b34b2030b7fa91.json",
-          "frequency_hz": 437505000.0,
-          "protocol": "SATYAML.U482C",
-          "decoded_message": "81174fad0dff82",
-          "decoder_name": "gr-satellites"
-        }
-      ]
     }
   ],
-  "total_passes": 38,
+  "total_passes": 39,
   "total_satellites": 18
 }
