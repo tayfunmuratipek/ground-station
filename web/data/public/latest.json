@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-20T02:50:24+00:00",
-  "total_messages": 328,
+  "updated_at": "2026-12-20T02:54:24+00:00",
+  "total_messages": 329,
   "receptions": [
+    {
+      "id": "msg-4498",
+      "received_at": "2026-12-19T23:03:12.126441+00:00",
+      "satellite": {
+        "name": "KOWSAR 1.5",
+        "norad_id": 67264
+      },
+      "frequency_hz": 436100000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-4494",
       "received_at": "2026-12-19T23:02:17.037077+00:00",
@@ -677,24 +689,41 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-3990",
-      "received_at": "2026-12-19T19:39:17.412597+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x1C)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-4498",
+      "received_at": "2026-12-19T23:03:12.126441+00:00",
+      "satellite": {
+        "name": "KOWSAR 1.5",
+        "norad_id": 67264
+      },
+      "frequency_hz": 436100000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 8,
+        "length": 87,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 87,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF8 · 125 kHz · 87 bytes · CRC verified.",
+      "payload_hex": "54494E594753F20606601143011222524788066018570191090000880660185701910900008806601857026D2D090088066018570191090000880660185701910900008806601857026D2D09008806601857026D2D0900",
+      "capture_mode": "live",
+      "pass_window": [
+        1797721244,
+        1797721668
+      ],
+      "archive_page": "2026-12-19/page-001-8de0e193bd6c0d1d48ad6e010ee9e1bb79283bf4f083a008224866fe32aa10d9.json"
+    },
     {
       "id": "msg-4494",
       "received_at": "2026-12-19T23:02:17.037077+00:00",
@@ -2514,48 +2543,6 @@
         1797709355
       ],
       "archive_page": "2026-12-19/page-001-48c8ad5548c710564fcfbc21626093fb6df8503e8025c3f0128945e324db58ff.json"
-    },
-    {
-      "id": "msg-3990",
-      "received_at": "2026-12-19T19:39:17.412597+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x1C)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x1C",
-        "latitude_deg": 19.81008,
-        "longitude_deg": -18.8142,
-        "altitude_km": 693.844,
-        "speed_km_s": 7.1697
-      },
-      "satellite_position": {
-        "latitude": 19.81008,
-        "longitude": -18.8142,
-        "altitude_km": 693.844,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 19.81008°, -18.81420°. Altitude: 693.8 km. Earth-fixed speed: 7.170 km/s.",
-      "payload_hex": "1F1C0B04DE345F88461A25B66A499CF32E65FD089109C648",
-      "capture_mode": "live",
-      "pass_window": [
-        1797708822,
-        1797709355
-      ],
-      "archive_page": "2026-12-19/page-001-48c8ad5548c710564fcfbc21626093fb6df8503e8025c3f0128945e324db58ff.json"
     }
   ],
   "demo": false,
@@ -2566,6 +2553,21 @@
       "end": 1797721668,
       "name": "KOWSAR 1.5",
       "items": [
+        {
+          "id": "msg-4498",
+          "received_at": "2026-12-19T23:03:12.126441+00:00",
+          "archive_page": "2026-12-19/page-001-8de0e193bd6c0d1d48ad6e010ee9e1bb79283bf4f083a008224866fe32aa10d9.json",
+          "frequency_hz": 436100000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF8 · 125 kHz · 87 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 8,
+            "length": 87,
+            "bandwidth_hz": 125000
+          }
+        },
         {
           "id": "msg-4494",
           "received_at": "2026-12-19T23:02:17.037077+00:00",
