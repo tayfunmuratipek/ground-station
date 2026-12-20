@@ -119,15 +119,29 @@ def normalize(application):
             source = None
             formula = None
 
+            if raw_hex is not None:
+                from app.science_calibration import valid_hex
+                if not valid_hex(raw_hex):
+                    continue
             if decoder == "cas9_thermal":
                 if name.startswith(
                     "thermoelectric_generator_temperature_"
                 ):
+                    if raw_hex is not None and (
+                            not isinstance(raw_hex, str) or len(raw_hex) != 2
+                            or int.from_bytes(bytes.fromhex(raw_hex), "big", signed=True) != value):
+                        continue
                     raw_value = value
 
                 elif name.startswith(
                     "thermoelectric_generator_voltage_"
                 ):
+                    if raw_hex is not None:
+                        if not isinstance(raw_hex, str) or len(raw_hex) != 4:
+                            continue
+                        raw = bytes.fromhex(raw_hex)
+                        if len(raw) != 2 or raw[1] > 9 or not math_close(value, raw[0] + raw[1] / 10):
+                            continue
                     status = "parser_defined"
                     source = "Kaitai cas9"
                     formula = "byte_0 + byte_1 / 10"
@@ -242,3 +256,32 @@ def normalize(application):
 def math_close(a, b):
     import math
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+
+
+def attach_science(message):
+    """Build internal measurements only from matching decoded instrument frames."""
+    meta = dict(message["metadata"])
+    meta.pop("science_measurements", None)
+    message["metadata"] = meta
+    app = meta.get("application_telemetry")
+    if not isinstance(app, dict) or message.get("decode_status") != "decoded":
+        return
+    if (app.get("identity_status") == "mismatch"
+            or any(meta.get(k) == False for k in ("verified", "crc_valid", "crc_ok"))):
+        return
+    owners = {
+        "funcube_1": {39444},
+        "cas9_thermal": {50466},
+        "erminaz_science": {101098, 101095, 101094},
+        "sakhacube_gamma": {67290},
+    }
+    decoder = app.get("decoder")
+    if not isinstance(decoder, str) or message.get("norad_id") not in owners.get(decoder, ()):
+        return
+    try:
+        report = normalize(app)
+    except (ValueError, TypeError, ArithmeticError):
+        # A bad optional instrument field must not discard the received frame.
+        return
+    if report:
+        meta["science_measurements"] = report
