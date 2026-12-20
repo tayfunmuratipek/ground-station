@@ -35,6 +35,18 @@ SAFE_JOBS = """
                OR lower(coalesce(j.last_error,'')) LIKE '%locked%'))
 """
 
+# A disabled audio job may be retired without an attempt. Never use
+# an empty job list, a pending dispatch or a database lock as evidence.
+TERMINAL_UNSUPPORTED = """
+    (EXISTS (SELECT 1 FROM decode_jobs u WHERE u.capture_segment_id=s.id)
+     AND NOT EXISTS (SELECT 1 FROM decode_jobs u WHERE u.capture_segment_id=s.id
+          AND (u.status IS NOT 'unsupported' OR u.completed_at IS NULL
+               OR u.next_retry_at IS NOT NULL OR lower(coalesce(u.last_error,'')) LIKE '%locked%'))
+     AND NOT EXISTS (SELECT 1 FROM messages m LEFT JOIN public_publish_queue q ON q.message_id=m.id
+          LEFT JOIN public_publish_batches b ON b.id=q.batch_id
+          WHERE m.capture_segment_id=s.id AND m.decode_status='decoded' AND b.confirmed_at IS NULL))
+"""
+
 READY = """
     SELECT s.id,s.iq_file_path,s.file_size_bytes,s.metadata
     FROM capture_segments s JOIN capture_sessions c ON c.session_key=s.capture_session_key
@@ -43,6 +55,7 @@ READY = """
       AND (EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
                    AND j.status IN ('decoded','partial','failed') AND j.attempt_count>0
                    AND j.completed_at IS NOT NULL AND lower(coalesce(j.last_error,'')) NOT LIKE '%locked%')
+           OR """ + TERMINAL_UNSUPPORTED + """
            OR EXISTS (SELECT 1 FROM messages m WHERE m.capture_segment_id=s.id
                       AND m.decode_status='decoded'))
       AND s.iq_file_path IS NOT NULL
@@ -185,6 +198,7 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
               AND (EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
                            AND j.status IN ('decoded','partial','failed') AND j.attempt_count>0
                            AND j.completed_at IS NOT NULL AND lower(coalesce(j.last_error,'')) NOT LIKE '%locked%')
+                   OR """ + TERMINAL_UNSUPPORTED + """
                    OR EXISTS (SELECT 1 FROM messages m WHERE m.capture_segment_id=s.id
                               AND m.decode_status='decoded'))
         """).fetchall()

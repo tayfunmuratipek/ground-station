@@ -386,3 +386,30 @@ class LiveIQTest(unittest.TestCase):
             self.assertEqual(public_telemetry(row)["file"]["label"],"Image")
             row["metadata"] = json.dumps({"satellite_media":png[:-4]})
             self.assertIsNone(public_telemetry(row))
+
+
+class TerminalReview(unittest.TestCase):
+    setUp = LiveIQTest.setUp
+
+    def test_retired_audio_and_pending_dispatch(self):
+        jid = database.create_decode_job(self.sid, 'session', 123, 'audio')
+        database.skip_live_audio_reviews()
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_segments SET metadata=json_set(metadata,'$.decode_dispatch_pending',1)")
+        self.assertEqual(reclaim(self.root),0)
+        database.record_decode_dispatch_result(self.sid)
+        with database.get_connection() as db:
+            db.execute("UPDATE decode_jobs SET last_error='database is locked' WHERE id=?",(jid,))
+        self.assertEqual(reclaim(self.root),0)
+        with database.get_connection() as db:
+            db.execute("UPDATE decode_jobs SET last_error=NULL WHERE id=?",(jid,))
+        self.assertEqual(reclaim(self.root),1)
+        self.assertFalse(self.iq.exists())
+
+    def test_no_jobs_or_pending_sibling(self):
+        self.assertEqual(reclaim(self.root),0)
+        database.create_decode_job(self.sid,'session',123,'audio')
+        database.skip_live_audio_reviews()
+        database.create_decode_job(self.sid,'session',123,'cw')
+        self.assertEqual(reclaim(self.root),0)
+        self.assertTrue(self.iq.exists())
