@@ -226,6 +226,30 @@ class TestGrSatellitesDecoder(unittest.TestCase):
             self.context["iq_recording"]["metadata"],
         )
 
+    def test_timeout_keeps_only_complete_frames(self):
+        from app.gr_satellites_decoder import GrSatellitesTimeout
+        frame = self.make_kiss_frame(0, b"abc")
+
+        def stop(**kwargs):
+            kwargs["kiss_path"].write_bytes(frame + frame[:-1])
+            raise GrSatellitesTimeout("timed out")
+
+        with patch.object(self.decoder, "_run_gr_satellites", side_effect=stop):
+            result = self.decoder.decode(iter([bytes(24)]), self.context)
+        self.assertEqual([x["payload_hex"].lower() for x in result], ["616263"])
+        self.assertTrue(result[0]["metadata"]["decoder_timed_out"])
+
+    def test_timeout_with_only_incomplete_frame_stays_failed(self):
+        from app.gr_satellites_decoder import GrSatellitesTimeout
+
+        def stop(**kwargs):
+            kwargs["kiss_path"].write_bytes(self.make_kiss_frame(0, b"abc")[:-1])
+            raise GrSatellitesTimeout("timed out")
+
+        with patch.object(self.decoder, "_run_gr_satellites", side_effect=stop):
+            with self.assertRaises(GrSatellitesTimeout):
+                self.decoder.decode(iter([bytes(24)]), self.context)
+
     def test_successful_decode(self):
         iq_data = bytes([
             100, 0,

@@ -17,6 +17,7 @@ def reason(error):
         return None
     text = error.lower()
     for fragment, label in (
+        ("audio review disabled by configuration", "Audio review disabled"),
         ("unverified audio", "WAV saved locally for review"),
         ("silent audio", "Silent audio channel"),
         ("ax25 address", "Invalid AX.25 address or structure"),
@@ -111,6 +112,8 @@ def decoder_metrics(work, generated):
             stats.setdefault("Other",dict(decoded=0, partial=0, failed=0, unsupported=0,
                                           open=0, reasons=Counter()))
             name = "Other"
+        if job.get("error") == "Audio review disabled":
+            continue
         state = job["status"]
         if state in ("processing","pending") or job["retry"]:
             stats[name]["open"] += 1
@@ -240,7 +243,7 @@ def snapshot(path, now, receiver, planner=None):
         ctx = json.loads(row["ctx"] or "{}")
         counts = json.loads(row["frame_counts"] or "{}")
         safe_counts = {k:v for k,v in counts.items() if k in (
-            "kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow","cadu_direct","direct_added","direct_rejected","cadu_merged",
+            "timed_out","recovered_before_timeout","kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow","cadu_direct","direct_added","direct_rejected","cadu_merged",
             "baseline","recovery_trials","recovery_error","recovery_timeout","recovery_skipped","conflicts"
         ) and type(v) is int and v >= 0}
         work.append(dict(counts=safe_counts,id=row["id"], session=row["sid"], segment=row["capture_segment_id"],

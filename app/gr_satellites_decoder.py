@@ -504,15 +504,23 @@ class GrSatellitesDecoder:
                     path = work_dir / "selected.yml"
                     path.write_text(yaml.safe_dump(selected, sort_keys=False))
                     satellite = str(path.resolve())
-                self._run_gr_satellites(
-                    norad_id=satellite,
-                    sample_rate_hz=normalized_metadata["sample_rate_hz"],
-                    started_at=normalized_metadata["started_at"],
-                    input_path=converted_path,
-                    kiss_path=kiss_path,
-                )
+                timeout_error = None
+                try:
+                    self._run_gr_satellites(
+                        norad_id=satellite,
+                        sample_rate_hz=normalized_metadata["sample_rate_hz"],
+                        started_at=normalized_metadata["started_at"],
+                        input_path=converted_path,
+                        kiss_path=kiss_path,
+                    )
+                except GrSatellitesTimeout as exc:
+                    # The child has exited. KISSParser only yields terminated
+                    # frames. Never collect potentially incomplete media.
+                    if not kiss_path.is_file() or kiss_path.is_symlink():
+                        raise
+                    timeout_error = exc
 
-                products = collect(work_dir / "products", metadata["started_at"])
+                products = [] if timeout_error else collect(work_dir / "products", metadata["started_at"])
                 if products and not kiss_path.exists():
                     return products
                 if not kiss_path.exists():
@@ -524,6 +532,10 @@ class GrSatellitesDecoder:
                 counts = context["_frame_counts"] = {"samples": input_bytes // 4}
                 messages = self._parse_messages(kiss_path, recording, metadata, normalized_metadata, counts)
                 counts["kiss"] = len(messages)
+                if timeout_error:
+                    counts["timed_out"] = 1
+                    if not messages:
+                        raise timeout_error
                 if channel_context.get("protocol") == "AX25":
                     valid = []
                     for message in messages:
@@ -537,7 +549,7 @@ class GrSatellitesDecoder:
                             message["message_type"] = "aprs_telemetry"
                         valid.append(message)
                     counts["ax25_rejected"] = len(messages) - len(valid)
-                    if not valid and profile and quality != "quiet" and getattr(self, "enable_direwolf", False):
+                    if not timeout_error and not valid and profile and quality != "quiet" and getattr(self, "enable_direwolf", False):
                         for frame in frame_tools.direwolf(converted_path, normalized_metadata["sample_rate_hz"],
                                                            context, self.timeout_seconds):
                             counts["direwolf"] = counts.get("direwolf",0) + 1
@@ -555,11 +567,17 @@ class GrSatellitesDecoder:
                     if context.get("_fallback_engine"):
                         counts.setdefault("direwolf",0)
                         counts["direwolf_rejected"] = counts["direwolf"] - len(valid)
-                    if not valid and profile and quality != "quiet" and getattr(self,"enable_direwolf",False):
+                    if not timeout_error and not valid and profile and quality != "quiet" and getattr(self,"enable_direwolf",False):
                         from app.extra_radio import afsk_fallback
                         valid = afsk_fallback(converted_path,normalized_metadata["sample_rate_hz"],
                                               context,normalized_metadata["started_at"])
                     messages = valid
+                if timeout_error:
+                    if not messages:
+                        raise timeout_error
+                    counts["recovered_before_timeout"] = len(messages)
+                    for message in messages:
+                        message["metadata"]["decoder_timed_out"] = True
                 counts["accepted"] = len(messages)
                 if not messages and not products:
                     if counts["kiss"] or counts.get("direwolf"):

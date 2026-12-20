@@ -138,7 +138,7 @@ function build(){
       lines:[outputLine(r),'Received '+stamp(r.time)+' · Decoded '+stamp(r.decoded)+' · Pages confirmed '+stamp(r.confirmed),
       'Session #'+r.session+' · IQ #'+r.segment]})),
     errors:[...history.filter(s=>s.error||Object.keys(s.issues).length||['failed','expired','cancelled'].includes(s.status)),
-      ...jobs.filter(j=>['failed','unsupported'].includes(j.status))].sort((a,b)=>b.start-a.start)};
+      ...jobs.filter(j=>!j.retry && j.error!=='Audio review disabled' && ['failed','unsupported'].includes(j.status))].sort((a,b)=>b.start-a.start)};
   timeline();
   tabs();
 }
