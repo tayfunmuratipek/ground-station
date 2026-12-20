@@ -2,6 +2,48 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "rf:0X1C",
+      "start": 1797760173,
+      "end": 1797760746,
+      "name": "ORBCOMM (RF ID 0x1C)",
+      "items": [
+        {
+          "id": "msg-5002",
+          "received_at": "2026-12-20T09:52:05.459893+00:00",
+          "archive_page": "2026-12-20/page-001-5683ed516b321244ade1b5bddb25b27e4146f98b0646ee0c8aaff8fc9aae5180.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 18.83038°, -17.43965°. Altitude: 696.5 km. Earth-fixed speed: 7.167 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 18.83038,
+            "longitude_deg": -17.43965,
+            "altitude_km": 696.462,
+            "speed_km_s": 7.1668
+          }
+        },
+        {
+          "id": "msg-5001",
+          "received_at": "2026-12-20T09:52:01.459893+00:00",
+          "archive_page": "2026-12-20/page-001-5683ed516b321244ade1b5bddb25b27e4146f98b0646ee0c8aaff8fc9aae5180.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 18.70319°, -17.56567°. Altitude: 696.5 km. Earth-fixed speed: 7.167 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 18.70319,
+            "longitude_deg": -17.56567,
+            "altitude_km": 696.451,
+            "speed_km_s": 7.1669
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X26",
       "start": 1797751381,
       "end": 1797751920,
