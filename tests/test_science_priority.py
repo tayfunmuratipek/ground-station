@@ -17,7 +17,7 @@ class SciencePriorityTests(unittest.TestCase):
         }
 
     def test_catalog_loads(self):
-        self.assertEqual(len(load_catalog()), 16)
+        self.assertEqual(len(load_catalog()), 17)
 
     def test_meteor_m2_3(self):
         self.assertEqual(

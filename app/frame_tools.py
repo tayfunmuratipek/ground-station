@@ -3,6 +3,7 @@ import json
 import logging
 from app.telemetry_fields import measurements
 from app.science_priority import load_catalog
+from app.cas9_telemetry import NORAD_ID as CAS9_NORAD_ID, parse as parse_cas9
 from pathlib import Path
 import re
 import subprocess
@@ -171,6 +172,29 @@ def enrich(messages, parser, norad=None):
 
             try:
                 result = parse_sakhacube(
+                    bytes.fromhex(msg.get("payload_hex") or "")
+                )
+            except (ValueError, TypeError):
+                continue
+
+            if result:
+                meta["application_telemetry"] = result
+
+    if norad == CAS9_NORAD_ID:
+        for msg in frames:
+            if msg.get("decode_status") != "decoded":
+                continue
+
+            meta = msg.setdefault("metadata", {})
+
+            if any(
+                meta.get(key) == False
+                for key in ("verified", "crc_valid", "crc_ok")
+            ):
+                continue
+
+            try:
+                result = parse_cas9(
                     bytes.fromhex(msg.get("payload_hex") or "")
                 )
             except (ValueError, TypeError):
