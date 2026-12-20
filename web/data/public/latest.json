@@ -1,8 +1,38 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-20T07:37:25+00:00",
-  "total_messages": 378,
+  "updated_at": "2026-12-20T07:40:24+00:00",
+  "total_messages": 380,
   "receptions": [
+    {
+      "id": "msg-4841",
+      "received_at": "2026-12-20T07:30:02.481233+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x26)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137460000.0,
+      "modulation": "SDPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-4840",
+      "received_at": "2026-12-20T07:29:58.481233+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x26)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137460000.0,
+      "modulation": "SDPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-4838",
       "received_at": "2026-12-20T07:29:06.460355+00:00",
@@ -683,33 +713,93 @@
       "modulation": "LORA",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-4566",
-      "received_at": "2026-12-19T23:55:55.060497+00:00",
-      "satellite": {
-        "name": "FOSSASAT-2E18 (TAT-A)",
-        "norad_id": 62686
-      },
-      "frequency_hz": 401700000.0,
-      "modulation": "LORA",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-4498",
-      "received_at": "2026-12-19T23:03:12.126441+00:00",
-      "satellite": {
-        "name": "KOWSAR 1.5",
-        "norad_id": 67264
-      },
-      "frequency_hz": 436100000.0,
-      "modulation": "LORA",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-4841",
+      "received_at": "2026-12-20T07:30:02.481233+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x26)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137460000.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x26",
+        "latitude_deg": 16.35476,
+        "longitude_deg": -15.15128,
+        "altitude_km": 697.289,
+        "speed_km_s": 7.1662
+      },
+      "satellite_position": {
+        "latitude": 16.35476,
+        "longitude": -15.15128,
+        "altitude_km": 697.289,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 16.35476°, -15.15128°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
+      "payload_hex": "1F2644423EE26431E499DAACB972CCA72B7B690092097ABB",
+      "capture_mode": "live",
+      "pass_window": [
+        1797751381,
+        1797751920
+      ],
+      "archive_page": "2026-12-20/page-001-5a05c0cce88b23d89969713e71fd97d773ebd0930d72d10dbc635c53810c6b2a.json"
+    },
+    {
+      "id": "msg-4840",
+      "received_at": "2026-12-20T07:29:58.481233+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x26)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137460000.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x26",
+        "latitude_deg": 16.52683,
+        "longitude_deg": -15.3147,
+        "altitude_km": 697.315,
+        "speed_km_s": 7.1662
+      },
+      "satellite_position": {
+        "latitude": 16.52683,
+        "longitude": -15.3147,
+        "altitude_km": 697.315,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 16.52683°, -15.31470°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
+      "payload_hex": "1F269E3F4E9F6426E9094DAD04711CCE2B77690092091D59",
+      "capture_mode": "live",
+      "pass_window": [
+        1797751381,
+        1797751920
+      ],
+      "archive_page": "2026-12-20/page-001-5a05c0cce88b23d89969713e71fd97d773ebd0930d72d10dbc635c53810c6b2a.json"
+    },
     {
       "id": "msg-4838",
       "received_at": "2026-12-20T07:29:06.460355+00:00",
@@ -2564,70 +2654,6 @@
         1797724834
       ],
       "archive_page": "2026-12-19/page-001-afcb1bfcefe7e3867c32f47932908f4064eb6fc188c537e15ba6a8485816d07b.json"
-    },
-    {
-      "id": "msg-4565",
-      "received_at": "2026-12-19T23:55:55.060497+00:00",
-      "satellite": {
-        "name": "FOSSASAT-2E18 (TAT-A)",
-        "norad_id": 62686
-      },
-      "frequency_hz": 401700000.0,
-      "modulation": "LORA",
-      "protocol": "LORA",
-      "decoder_name": "lora",
-      "decoder_version": "1",
-      "telemetry": {
-        "type": "lora_frame",
-        "sf": 11,
-        "length": 16,
-        "bandwidth_hz": 125000
-      },
-      "packet_length_bytes": 16,
-      "crc_valid": true,
-      "rf": {
-        "bandwidth_hz": 125000
-      },
-      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
-      "payload_hex": "464F303138048919276BFFFFC9090000",
-      "capture_mode": "live",
-      "pass_window": [
-        1797724444,
-        1797724834
-      ],
-      "archive_page": "2026-12-19/page-001-afcb1bfcefe7e3867c32f47932908f4064eb6fc188c537e15ba6a8485816d07b.json"
-    },
-    {
-      "id": "msg-4498",
-      "received_at": "2026-12-19T23:03:12.126441+00:00",
-      "satellite": {
-        "name": "KOWSAR 1.5",
-        "norad_id": 67264
-      },
-      "frequency_hz": 436100000.0,
-      "modulation": "LORA",
-      "protocol": "LORA",
-      "decoder_name": "lora",
-      "decoder_version": "1",
-      "telemetry": {
-        "type": "lora_frame",
-        "sf": 8,
-        "length": 87,
-        "bandwidth_hz": 125000
-      },
-      "packet_length_bytes": 87,
-      "crc_valid": true,
-      "rf": {
-        "bandwidth_hz": 125000
-      },
-      "decoded_message": "LoRa SF8 · 125 kHz · 87 bytes · CRC verified.",
-      "payload_hex": "54494E594753F20606601143011222524788066018570191090000880660185701910900008806601857026D2D090088066018570191090000880660185701910900008806601857026D2D09008806601857026D2D0900",
-      "capture_mode": "live",
-      "pass_window": [
-        1797721244,
-        1797721668
-      ],
-      "archive_page": "2026-12-19/page-001-8de0e193bd6c0d1d48ad6e010ee9e1bb79283bf4f083a008224866fe32aa10d9.json"
     }
   ],
   "demo": false,
@@ -2638,6 +2664,40 @@
       "end": 1797751920,
       "name": "ORBCOMM (RF ID 0x26)",
       "items": [
+        {
+          "id": "msg-4841",
+          "received_at": "2026-12-20T07:30:02.481233+00:00",
+          "archive_page": "2026-12-20/page-001-5a05c0cce88b23d89969713e71fd97d773ebd0930d72d10dbc635c53810c6b2a.json",
+          "frequency_hz": 137460000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 16.35476°, -15.15128°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x26",
+            "latitude_deg": 16.35476,
+            "longitude_deg": -15.15128,
+            "altitude_km": 697.289,
+            "speed_km_s": 7.1662
+          }
+        },
+        {
+          "id": "msg-4840",
+          "received_at": "2026-12-20T07:29:58.481233+00:00",
+          "archive_page": "2026-12-20/page-001-5a05c0cce88b23d89969713e71fd97d773ebd0930d72d10dbc635c53810c6b2a.json",
+          "frequency_hz": 137460000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 16.52683°, -15.31470°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x26",
+            "latitude_deg": 16.52683,
+            "longitude_deg": -15.3147,
+            "altitude_km": 697.315,
+            "speed_km_s": 7.1662
+          }
+        },
         {
           "id": "msg-4838",
           "received_at": "2026-12-20T07:29:06.460355+00:00",

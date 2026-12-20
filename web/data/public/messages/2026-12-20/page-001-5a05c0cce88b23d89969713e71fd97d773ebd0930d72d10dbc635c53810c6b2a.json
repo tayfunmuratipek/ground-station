@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-20",
+  "messages": [
+    {
+      "id": "msg-4840",
+      "received_at": "2026-12-20T07:29:58.481233+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x26)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137460000.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x26",
+        "latitude_deg": 16.52683,
+        "longitude_deg": -15.3147,
+        "altitude_km": 697.315,
+        "speed_km_s": 7.1662
+      },
+      "satellite_position": {
+        "latitude": 16.52683,
+        "longitude": -15.3147,
+        "altitude_km": 697.315,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 16.52683°, -15.31470°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
+      "payload_hex": "1F269E3F4E9F6426E9094DAD04711CCE2B77690092091D59",
+      "capture_mode": "live",
+      "pass_window": [
+        1797751381,
+        1797751920
+      ]
+    },
+    {
+      "id": "msg-4841",
+      "received_at": "2026-12-20T07:30:02.481233+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x26)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137460000.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x26",
+        "latitude_deg": 16.35476,
+        "longitude_deg": -15.15128,
+        "altitude_km": 697.289,
+        "speed_km_s": 7.1662
+      },
+      "satellite_position": {
+        "latitude": 16.35476,
+        "longitude": -15.15128,
+        "altitude_km": 697.289,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 16.35476°, -15.15128°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
+      "payload_hex": "1F2644423EE26431E499DAACB972CCA72B7B690092097ABB",
+      "capture_mode": "live",
+      "pass_window": [
+        1797751381,
+        1797751920
+      ]
+    }
+  ]
+}
