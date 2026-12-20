@@ -53,6 +53,7 @@ class FinalPublicationVerificationTests(unittest.TestCase):
     def connect(self):
         con = sqlite3.connect(self.path)
         con.row_factory = sqlite3.Row
+        self.addCleanup(con.close)
         return con
 
     def add_message(

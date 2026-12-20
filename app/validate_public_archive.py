@@ -13,6 +13,101 @@ MEDIA_PATH = re.compile(r"media/([a-f0-9]{64})(\.[a-z0-9]+)")
 LEGACY_DAY = re.compile(r"\d{4}-\d{2}-\d{2}\.json")
 
 
+def verify_publication_history(public, indexed_messages):
+    registry_path = public / "retractions.json"
+    publications = public / "publications"
+
+    withdrawn = {}
+
+    if registry_path.exists():
+        registry = read_json(registry_path)
+
+        if (
+            not isinstance(registry, dict)
+            or registry.get("schema_version") != 1
+            or not isinstance(registry.get("messages"), dict)
+        ):
+            raise ValueError("Invalid retraction registry")
+
+        withdrawn = registry["messages"]
+
+        for mid, entry in withdrawn.items():
+            if (
+                not re.fullmatch(r"(?:msg-[0-9]+|orbcomm-[0-9]{14})", mid)
+                or not isinstance(entry, dict)
+                or not isinstance(entry.get("reason"), str)
+                or not entry["reason"].strip()
+                or not isinstance(entry.get("withdrawn_at"), str)
+                or not entry["withdrawn_at"].strip()
+            ):
+                raise ValueError(f"Invalid retraction entry: {mid}")
+
+            if mid in indexed_messages:
+                raise ValueError(f"Withdrawn message still indexed: {mid}")
+
+            if (public / "metadata" / f"{mid}.json").exists():
+                raise ValueError(f"Withdrawn message metadata exists: {mid}")
+
+    if not publications.exists():
+        if withdrawn:
+            raise ValueError("Retractions exist without publication history")
+        return
+
+    receipts = {}
+
+    for file in sorted(publications.glob("*.json")):
+        receipt = read_json(file)
+
+        if (
+            not isinstance(receipt, dict)
+            or receipt.get("schema_version") != 1
+            or receipt.get("batch_id") != file.stem
+            or not isinstance(receipt.get("messages"), dict)
+        ):
+            raise ValueError(f"Invalid publication receipt: {file.name}")
+
+        for mid, page in receipt["messages"].items():
+            if not re.fullmatch(r"(?:msg-[0-9]+|orbcomm-[0-9]{14})", mid):
+                raise ValueError(f"Invalid receipt message ID: {mid}")
+
+            if not isinstance(page, str) or not re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}/page-[0-9]+-[a-f0-9]{64}[.]json",
+                page,
+            ):
+                raise ValueError(f"Invalid historical page: {page}")
+
+            if mid in receipts:
+                raise ValueError(f"Duplicate publication receipt ID: {mid}")
+
+            receipts[mid] = page
+
+    if not set(withdrawn).issubset(receipts):
+        raise ValueError("Retraction without historical receipt")
+
+    affected_pages = {
+        receipts[mid] for mid in withdrawn
+    }
+
+    for mid, original_page in receipts.items():
+        if mid in withdrawn:
+            continue
+
+        current_page = indexed_messages.get(mid)
+
+        if current_page is None:
+            raise ValueError(f"Published message missing without retraction: {mid}")
+
+        if current_page != original_page:
+            if original_page not in affected_pages:
+                raise ValueError(f"Unexplained archive relocation: {mid}")
+
+            if current_page.split("/")[0] != original_page.split("/")[0]:
+                raise ValueError(f"Relocated message changed archive date: {mid}")
+
+    if set(indexed_messages) - set(receipts):
+        raise ValueError("Indexed messages missing publication receipts")
+
+
 def verify_public_archive(public):
     public = Path(public).resolve(strict=True)
     archive = public / "messages"
@@ -111,6 +206,8 @@ def verify_public_archive(public):
             tiff_needing_preview.discard(original)
     if tiff_needing_preview:
         raise ValueError(f"Missing TIFF previews: {', '.join(sorted(tiff_needing_preview))}")
+    verify_publication_history(public, indexed_messages)
+
     return len(index), len(indexed_messages), len(verified_media)
 
 
