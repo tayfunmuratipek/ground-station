@@ -133,6 +133,9 @@ class DecoderPipeline:
         message = enrich_message(message)
         message = enrich_fossasat(message)
         normalized = normalize_message(message)
+
+        from app.message_verification import enrich_message as verify_message
+        normalized = verify_message(normalized)
         if identity is None:
             return self.message_saver(normalized)
 
