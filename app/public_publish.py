@@ -376,6 +376,42 @@ class PublicationQueue:
             if active is not None:
                 return active if active["next_attempt"] <= now else None
 
+            # Revalidate unassigned messages against current metadata.
+            # Assigned batches may already have a remote publication receipt.
+            from app.message_verification import classify
+
+            candidates = connection.execute("""
+                SELECT q.message_id, m.decode_status, m.protocol, m.metadata
+                FROM public_publish_queue q
+                LEFT JOIN messages m ON m.id = q.message_id
+                WHERE q.batch_id IS NULL
+            """).fetchall()
+
+            rejected = []
+
+            for row in candidates:
+                candidate = dict(row)
+
+                try:
+                    metadata = json.loads(candidate["metadata"] or "{}")
+
+                    if not isinstance(metadata, dict):
+                        raise ValueError("Invalid message metadata")
+
+                    candidate["metadata"] = metadata
+
+                    if classify(candidate)["publication_status"] == "technical_only":
+                        rejected.append((row["message_id"],))
+
+                except (ValueError, TypeError, AttributeError):
+                    rejected.append((row["message_id"],))
+
+            if rejected:
+                connection.executemany("""
+                    DELETE FROM public_publish_queue
+                    WHERE message_id = ? AND batch_id IS NULL
+                """, rejected)
+
             pending = connection.execute("""
                 SELECT message_id FROM public_publish_queue WHERE batch_id IS NULL
                 ORDER BY message_id LIMIT ?
