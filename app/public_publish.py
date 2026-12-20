@@ -108,6 +108,30 @@ def dashboard_passes(previous, added, *, limit=10):
 
 def merge_batch(public, batch_id, messages):
     """Add sealed pages and keep existing page URLs valid."""
+    registry_path = public / "retractions.json"
+
+    if registry_path.is_file():
+        registry = read_json(registry_path)
+
+        if registry.get("schema_version") != 1:
+            raise ValueError("Invalid retraction registry version")
+
+        withdrawn = registry.get("messages")
+
+        if not isinstance(withdrawn, dict):
+            raise ValueError("Invalid retraction registry")
+
+        conflicts = sorted({
+            message["id"] for message in messages
+            if message["id"] in withdrawn
+        })
+
+        if conflicts:
+            raise ValueError(
+                "Withdrawn messages cannot be republished: "
+                + ", ".join(conflicts)
+            )
+
     archive = public / "messages"
     index_path = archive / "index.json"
     feed_path = public / "latest.json"
