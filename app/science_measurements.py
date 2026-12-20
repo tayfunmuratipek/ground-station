@@ -6,7 +6,9 @@ from app.science_calibration import (
     SCHEMA_VERSION,
 )
 
-VERSION = "0.1.0"
+from app.science_provenance import provenance
+
+VERSION = "0.2.0"
 
 SUPPORTED_DECODERS = frozenset({
     "funcube_1",
@@ -216,13 +218,17 @@ def normalize(application):
     if not result:
         return None
 
+    decoder_version = application.get("decoder_version", application.get("version"))
+    for item in result:
+        origin = provenance(decoder, item, decoder_version)
+        if origin is not None:
+            item["provenance"] = origin
+
     return {
         "schema_version": SCHEMA_VERSION,
         "adapter_version": VERSION,
         "decoder": decoder,
-        "decoder_version": application.get(
-            "decoder_version", application.get("version")
-        ),
+        "decoder_version": decoder_version,
         "packet_type": application.get("packet_type"),
         "measurement_count": len(result),
         "science_verified": False,
