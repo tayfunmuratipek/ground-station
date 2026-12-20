@@ -130,7 +130,7 @@ class IQProcessInterruptionTests(unittest.TestCase):
                     + bytes([3, 4]) * 32768
                 )
 
-                self.assertGreater(len(payload), 0)
+                self.assertEqual(len(payload), len(expected))
 
                 self.assertEqual(
                     payload,

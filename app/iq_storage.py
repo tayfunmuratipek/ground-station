@@ -294,6 +294,8 @@ class IQStorage:
                     self._check_storage_capacity(len(chunk), existing_bytes, file_size)
 
                     output.write(chunk)
+                    # Do not leave an accepted SDR block in Python buffering on process exit.
+                    output.flush()
                     digest.update(chunk)
                     file_size += len(chunk)
 
