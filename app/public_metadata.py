@@ -435,6 +435,8 @@ def public_analysis(meta):
             "identifier_raw", "timestamp_candidate",
             "event_timestamp_candidate",
             "packet_type", "record_count", "channel_count",
+            "payload_identity", "candidate_norad_id",
+            "identity_status", "science_payload_verified",
             "records",
             "numeric_fields",
         )

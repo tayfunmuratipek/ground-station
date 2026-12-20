@@ -128,8 +128,10 @@ class DecoderPipeline:
         self, message, decoder_timestamp, identity, occurrences, legacy_keys,
     ):
         from app.kowsar_telemetry import enrich_message
+        from app.fossasat_telemetry import enrich_message as enrich_fossasat
 
         message = enrich_message(message)
+        message = enrich_fossasat(message)
         normalized = normalize_message(message)
         if identity is None:
             return self.message_saver(normalized)
