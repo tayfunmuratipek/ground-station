@@ -248,7 +248,51 @@ class PublicationQueue:
 
     @staticmethod
     def _enqueue(connection, rows, *, live=False):
+        from app.message_verification import classify
+
         for row in rows:
+            candidate = dict(row)
+
+            if "decode_status" not in candidate or "metadata" not in candidate:
+                original = connection.execute(
+                    """
+                    SELECT decode_status, metadata
+                    FROM messages
+                    WHERE id = ?
+                    """,
+                    (candidate["id"],),
+                ).fetchone()
+
+                if original is None:
+                    continue
+
+                candidate["decode_status"] = original["decode_status"]
+                candidate["metadata"] = original["metadata"]
+
+            metadata = candidate.get("metadata") or {}
+
+            if isinstance(metadata, str):
+                try:
+                    metadata = json.loads(metadata)
+                except (ValueError, TypeError):
+                    continue
+
+            if not isinstance(metadata, dict):
+                continue
+
+            candidate["metadata"] = metadata
+
+            verification = metadata.get("verification") or {}
+
+            if (
+                isinstance(verification, dict)
+                and verification.get("publication_status") == "technical_only"
+            ):
+                continue
+
+            if classify(candidate)["publication_status"] == "technical_only":
+                continue
+
             message = public_message(row, live)
             if live:
                 payload = row["payload_hex"]
@@ -301,6 +345,10 @@ class PublicationQueue:
                 WHERE m.decode_status = 'decoded'
                   AND json_extract(c.metadata, '$.capture_mode') = 'live'
                   AND json_extract(m.metadata, '$.crc_valid') IS NOT 0
+                  AND json_extract(m.metadata, '$.crc_ok') IS NOT 0
+                  AND json_extract(m.metadata, '$.protocol_analysis.structure_valid') IS NOT 0
+                  AND COALESCE(json_extract(m.metadata, '$.application_telemetry.identity_status'), '') != 'mismatch'
+                  AND COALESCE(json_extract(m.metadata, '$.verification.publication_status'), '') != 'technical_only'
                   AND json_extract(m.metadata, '$.verified') IS NOT 0
                   AND NOT EXISTS (
                       SELECT 1 FROM public_publish_queue q

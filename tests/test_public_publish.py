@@ -145,6 +145,109 @@ class TestPublicPublish(unittest.TestCase):
         self.assertEqual(git(source, "status", "--short"), "")
 
 
+
+    def test_manual_publication_rejects_invalid_messages(self):
+        rejected = (
+            {"crc_valid": False},
+            {"crc_ok": False},
+            {"crc_valid": True, "crc_ok": False},
+            {"verified": False},
+            {"protocol_analysis": {"structure_valid": False}},
+            {"protocol_analysis": {"structure_valid": 0}},
+            {"application_telemetry": {"identity_status": "mismatch"}},
+            {"verification": {"publication_status": "technical_only"}},
+        )
+
+        for index, metadata in enumerate(rejected):
+            with self.subTest(metadata=metadata):
+                message_id = database.save_message({
+                    "norad_id": 41557,
+                    "satellite_name": "NuSat 1",
+                    "captured_at": f"2026-12-07T11:00:{index:02d}Z",
+                    "decode_status": "decoded",
+                    "payload_hex": "ABCD",
+                    "metadata": metadata,
+                })
+
+                self.queue.enqueue([message_id])
+
+        self.assertEqual(self.queue.status()["queued"], 0)
+
+    def test_manual_publication_accepts_unknown_crc(self):
+        message_id = self.save_message("2026-12-07T12:00:00Z")
+
+        self.queue.enqueue([message_id])
+
+        self.assertEqual(self.queue.status()["queued"], 1)
+
+    def test_manual_publication_rejects_failed_decode(self):
+        message_id = self.save_message(
+            "2026-12-07T12:01:00Z",
+            status="failed",
+        )
+
+        with self.assertRaisesRegex(
+            ValueError, "Missing or undecoded message IDs"
+        ):
+            self.queue.enqueue([message_id])
+
+        self.assertEqual(self.queue.status()["queued"], 0)
+
+    def test_auto_publication_rejects_invalid_messages(self):
+        self.queue.enroll_new()
+
+        database.create_capture_session({
+            "start_at": "2026-12-07T13:00:00Z",
+            "end_at": "2026-12-07T13:05:00Z",
+            "center_frequency_hz": 437000000,
+            "low_hz": 436980000,
+            "high_hz": 437020000,
+            "bandwidth_hz": 40000,
+            "capture_mode": "live",
+        }, "verification-session")
+
+        cases = (
+            {"crc_valid": False},
+            {"crc_ok": False},
+            {"verified": False},
+            {"protocol_analysis": {"structure_valid": False}},
+            {"application_telemetry": {"identity_status": "mismatch"}},
+            {"verification": {"publication_status": "technical_only"}},
+            {},
+        )
+
+        accepted_id = None
+
+        for index, metadata in enumerate(cases):
+            message_id = database.save_message({
+                "norad_id": 41557,
+                "satellite_name": "NuSat 1",
+                "captured_at": f"2026-12-07T13:01:{index:02d}Z",
+                "frequency_hz": 437000000,
+                "decoder": "gr-satellites",
+                "decode_status": "decoded",
+                "capture_session_key": "verification-session",
+                "payload_hex": "ABCD",
+                "metadata": metadata,
+            })
+
+            if not metadata:
+                accepted_id = message_id
+
+        self.queue.enroll_new()
+
+        batch = self.queue.next_batch(10)
+
+        self.assertIsNotNone(batch)
+
+        messages = self.queue.messages(batch["id"])
+
+        self.assertEqual(
+            [message["id"] for message in messages],
+            [f"msg-{accepted_id}"],
+        )
+
+
 class DashboardPassTests(unittest.TestCase):
     def test_group_before_truncating_and_keep_transmitters_separate(self):
         from app.public_publish import dashboard_passes
