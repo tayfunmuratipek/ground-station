@@ -777,6 +777,7 @@ def register_gr_satellites_decoder(
             67290,   # SAKHACUBE-CHOLBON
             59112,   # SONATE-2
             61781,   # ASRTU-1
+            61784,   # SAMSAT-IONOSPHERE
         }
 
         carriers = dict(carriers)
