@@ -37,6 +37,7 @@ class RtlSdrIQSource:
         sample_rate_hz=2_000_000,
         device_index=0,
         gain_db=None,
+        meteor_gain_db=None,
         ppm=0,
         chunk_samples=131_072,
         startup_grace_seconds=5,
@@ -50,6 +51,9 @@ class RtlSdrIQSource:
         self.center_frequency_hz = round(float(center_frequency_hz))
         self.sample_rate_hz = int(sample_rate_hz)
         self.device_index = int(device_index)
+        if (meteor_gain_db is not None and norad_id in (57166, 59051)
+                and 137000000 <= self.center_frequency_hz <= 138000000):
+            gain_db = None if meteor_gain_db == "auto" else meteor_gain_db
         self.gain_db = float(gain_db) if gain_db is not None else None
         self.ppm = int(ppm)
         self.chunk_samples = int(chunk_samples)
@@ -80,6 +84,7 @@ class RtlSdrIQSource:
             "sample_format": "ci8_interleaved",
             "device_name": self.device_name,
             "source_type": "rtl_sdr",
+            "requested_gain_db": self.gain_db,
         }
 
     def _command(self, sample_count):

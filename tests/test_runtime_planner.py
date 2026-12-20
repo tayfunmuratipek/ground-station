@@ -657,7 +657,7 @@ class TestRuntimePlanner(unittest.TestCase):
         self.assertEqual(session["tasks"][0]["norad_id"], 55012)
         self.assertEqual(
             session["end_at"],
-            (self.now + timedelta(seconds=100)).isoformat()
+            (self.now + timedelta(seconds=60)).isoformat()
         )
 
 

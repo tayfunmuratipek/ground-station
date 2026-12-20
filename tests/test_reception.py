@@ -97,7 +97,7 @@ class Reception(unittest.TestCase):
         self.assertFalse(planner._has_compatible_decoder(task(59051,137900000,0)))
         with patch('app.runtime_planner.get_active_capture_task_keys',return_value=set()), patch(
             'app.runtime_planner.get_listening_tasks_in_window',return_value=[task(1,435000000,0),weather]):
-            self.assertEqual(planner.build_plan(now)['session']['duration_seconds'],80)
+            self.assertEqual(planner.build_plan(now)['session']['duration_seconds'],40)
             self.assertTrue(planner.build_plan(now+timedelta(seconds=90))['session']['continuous_lrpt'])
 
     def test_cubebug_dispatch_depends_on_installation(self):

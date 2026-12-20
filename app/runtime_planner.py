@@ -193,7 +193,7 @@ class RuntimePlanner:
                     0 < (parse(t["set_at"]) - max(now, parse(t["rise_at"]))).total_seconds() <= 1200]
                 compatible_count = len(compatible)
                 priority_reservations = [
-                    (parse(t["rise_at"]) - timedelta(seconds=20), priority_rank(t))
+                    (parse(t["rise_at"]) - timedelta(seconds=60 if priority_rank(t) == 2 else 20), priority_rank(t))
                     for t in compatible
                     if is_priority(t) and parse(t["rise_at"]) > now
                 ]

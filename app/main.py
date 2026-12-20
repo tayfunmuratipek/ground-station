@@ -11,6 +11,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from app.capture_segment_manager import CaptureSegmentManager
 from app.database import (
+    meteor_capture_guard,
     initialize_database,
     configure_database,
     recover_interrupted_capture_sessions,
@@ -124,6 +125,12 @@ def live_capture_source(sdr):
     if not math.isfinite(startup_grace) or startup_grace < 0:
         raise ValueError("SDR startup grace must be finite and nonnegative")
     gain = sdr.get("gain_db")
+    # Keep explicit station gain. Try a fixed value only for automatic LRPT.
+    meteor_gain = sdr.get("meteor_gain_db", 28.0 if gain in (None, "auto") else gain)
+    if meteor_gain not in (None, "auto"):
+        meteor_gain = float(meteor_gain)
+        if not math.isfinite(meteor_gain) or not 0 < meteor_gain <= 49.6:
+            raise ValueError("Invalid Meteor tuner gain")
     return partial(
         RtlSdrIQSource,
         executable=executable,
@@ -132,6 +139,7 @@ def live_capture_source(sdr):
         usb_power_recovery=sdr.get("usb_power_recovery") is True,
         device_index=sdr.get("device_index", 0),
         gain_db=None if gain == "auto" else gain,
+        meteor_gain_db=meteor_gain,
         ppm=sdr.get("ppm", 0),
         stop_event=capture_stop,
     )
@@ -248,7 +256,7 @@ def start_ground_station():
     decode_retry_executor = DecodeRetryExecutor(
         decoder_pipeline=decoder_pipeline,
         batch_size=20,
-        ready=(lambda: bool(tracker.satellites)) if source_factory else None,
+        ready=(lambda: bool(tracker.satellites) and not meteor_capture_guard()) if source_factory else None,
         live_priority=source_factory is not None,
         cleanup=partial(reclaim, iq_storage.base_dir, review=True,
                         min_free_bytes=iq_storage.min_free_bytes) if source_factory else None,

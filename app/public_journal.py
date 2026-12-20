@@ -243,7 +243,7 @@ def snapshot(path, now, receiver, planner=None):
         ctx = json.loads(row["ctx"] or "{}")
         counts = json.loads(row["frame_counts"] or "{}")
         safe_counts = {k:v for k,v in counts.items() if k in (
-            "timed_out","recovered_before_timeout","kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow","cadu_direct","direct_added","direct_rejected","cadu_merged",
+            "timed_out","recovered_before_timeout","kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow","rail_ppm","peak_rail_ppm","gain_tenths_db","cadu_direct","direct_added","direct_rejected","cadu_merged",
             "baseline","recovery_trials","recovery_error","recovery_timeout","recovery_skipped","conflicts"
         ) and type(v) is int and v >= 0}
         work.append(dict(counts=safe_counts,id=row["id"], session=row["sid"], segment=row["capture_segment_id"],

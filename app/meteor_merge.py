@@ -127,6 +127,18 @@ def attempt(recording, raw, context, counts):
     src = Path(recording['iq_file_path'])
     if src.stat().st_size != size:
         return []
+    # Sample signed I/Q rails throughout the pass, without another full read.
+    import numpy as np
+    raw_iq = np.memmap(src, dtype=np.int8, mode="r")
+    levels = []
+    for pos in np.linspace(0, size-32768, 64, dtype=int):
+        values = raw_iq[pos:pos+32768]
+        levels.append(np.mean((values == -128) | (values == 127)))
+    counts["rail_ppm"] = round(float(np.mean(levels))*1e6)
+    counts["peak_rail_ppm"] = round(float(max(levels))*1e6)
+    if raw.get("requested_gain_db") is not None:
+        counts["gain_tenths_db"] = round(float(raw["requested_gain_db"])*10)
+    del values, raw_iq
     pool = {}
     deadline = time.monotonic()+360
     with tempfile.TemporaryDirectory(dir=SCRATCH, prefix='gs-lrpt-') as name:

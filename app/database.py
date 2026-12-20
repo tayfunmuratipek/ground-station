@@ -3573,6 +3573,28 @@ def skip_live_audio_reviews():
         """, (now, now)).rowcount
 
 
+def meteor_capture_guard(now=None):
+    """Leave CPU and disk bandwidth to live LRPT, including USB startup."""
+    now = now or datetime.now(timezone.utc)
+    with get_connection() as connection:
+        return bool(connection.execute("""
+            SELECT EXISTS (
+                SELECT 1 FROM listening_tasks
+                WHERE norad_id IN (57166,59051) AND status='pending'
+                  AND center_frequency_hz BETWEEN 137000000 AND 138000000
+                  AND julianday(rise_at) <= julianday(?, '+180 seconds')
+                  AND julianday(set_at) > julianday(?)
+            ) OR EXISTS (
+                SELECT 1 FROM capture_sessions
+                WHERE status IN ('waiting','capturing')
+                  AND julianday(planned_start_at) <= julianday(?, '+180 seconds')
+                  AND julianday(planned_end_at) > julianday(?)
+                  AND json_extract(CASE WHEN json_valid(metadata) THEN metadata END,
+                                   '$.continuous_lrpt')=1
+            )
+        """, (now.isoformat(),) * 4).fetchone()[0])
+
+
 def get_retryable_decode_jobs(now=None, limit=20, *, prefer_telemetry=False):
     if now is None:
         now = datetime.now(timezone.utc).isoformat()
@@ -3595,9 +3617,10 @@ def get_retryable_decode_jobs(now=None, limit=20, *, prefer_telemetry=False):
             ORDER BY CASE
                        WHEN status = 'pending'
                             AND decoder_name = 'satdump' THEN 0
+                       WHEN decoder_name = 'satdump' THEN 1
                        WHEN ? AND status = 'pending'
-                            AND decoder_name = 'orbcomm' THEN 1
-                       ELSE 2 END,
+                            AND decoder_name = 'orbcomm' THEN 2
+                       ELSE 3 END,
                      created_at ASC, id ASC
             LIMIT ?
             """,

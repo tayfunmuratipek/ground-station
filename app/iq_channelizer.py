@@ -85,6 +85,16 @@ class IQChannelizer:
         self.taps = taps / taps.sum()
 
     def convert_chunks(self, chunks):
+        if (self.sample_rate_hz >= 1_000_000 and self.decimation >= 8
+                and len(self.taps) <= self.decimation * 32):
+            from app.iq_fast import library, convert
+            lib = library()
+            if lib is not None:
+                yield from convert(self, chunks, lib)
+                return
+        yield from self._fft_chunks(chunks)
+
+    def _fft_chunks(self, chunks):
         history = np.zeros(len(self.taps) - 1, dtype=np.complex64)
         indices = np.empty(0, dtype=np.int64)
         processed = 0
