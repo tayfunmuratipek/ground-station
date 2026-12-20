@@ -1,0 +1,40 @@
+{
+  "id": "msg-4498",
+  "received_at": "2026-12-19T23:03:12.126441+00:00",
+  "satellite": {
+    "cospar_id": "2025-313S",
+    "orbit_type": "LEO",
+    "type": "Earth observation / IoT communications",
+    "operator": "SpaceOMID",
+    "metadata_sources": [
+      "https://www.nanosats.eu/sat/kosar-1-5",
+      "https://space.skyrocket.de/doc_sdat/kowsar.htm",
+      "https://db.satnogs.org/satellite/67264/"
+    ]
+  },
+  "satellite_position": {
+    "latitude": 24.5422,
+    "longitude": -11.8289,
+    "altitude_km": 489.862,
+    "azimuth_deg": 136.36,
+    "elevation_deg": 39.14,
+    "distance_km": 737.619,
+    "timestamp": "2026-12-19T23:03:12.126441+00:00",
+    "orbital_elements_epoch": "2026-12-19T10:20:27.367584+00:00",
+    "source": "SGP4 estimate / active.csv"
+  },
+  "rf": {
+    "doppler_hz": 6950.38,
+    "doppler_source": "SGP4 prediction",
+    "bandwidth_hz": 125000.0,
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 436274883.0,
+    "capture_bandwidth_hz": 2000000.0
+  },
+  "packet_length_bytes": 87,
+  "crc_valid": true,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station",
+  "decoder_version": "1"
+}

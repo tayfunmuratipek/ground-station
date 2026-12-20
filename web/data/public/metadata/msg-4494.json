@@ -1,0 +1,113 @@
+{
+  "id": "msg-4494",
+  "received_at": "2026-12-19T23:02:17.037077+00:00",
+  "satellite": {
+    "cospar_id": "2025-313S",
+    "orbit_type": "LEO",
+    "type": "Earth observation / IoT communications",
+    "operator": "SpaceOMID",
+    "metadata_sources": [
+      "https://www.nanosats.eu/sat/kosar-1-5",
+      "https://space.skyrocket.de/doc_sdat/kowsar.htm",
+      "https://db.satnogs.org/satellite/67264/"
+    ]
+  },
+  "satellite_position": {
+    "latitude": 21.055,
+    "longitude": -11.0694,
+    "altitude_km": 490.034,
+    "azimuth_deg": 149.31,
+    "elevation_deg": 23.74,
+    "distance_km": 1048.396,
+    "timestamp": "2026-12-19T23:02:17.037077+00:00",
+    "orbital_elements_epoch": "2026-12-19T10:20:27.367584+00:00",
+    "source": "SGP4 estimate / active.csv"
+  },
+  "rf": {
+    "doppler_hz": 9085.16,
+    "doppler_source": "SGP4 prediction",
+    "bandwidth_hz": 125000.0,
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 436274883.0,
+    "capture_bandwidth_hz": 2000000.0
+  },
+  "packet_length_bytes": 107,
+  "crc_valid": true,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station",
+  "decoder_version": "1",
+  "application_telemetry": {
+    "decoder": "kowsar_tinygs_f2",
+    "decoder_version": "0.1.0",
+    "interpretation_status": "experimental",
+    "application_bytes": 107,
+    "packet_type": "0xF2",
+    "record_count": 10,
+    "channel_count": 10,
+    "records": [
+      {
+        "channel": "2E/01",
+        "raw_hex": "00000000",
+        "repeated": false
+      },
+      {
+        "channel": "2E/02",
+        "raw_hex": "00000000",
+        "repeated": false
+      },
+      {
+        "channel": "2E/03",
+        "raw_hex": "00000000",
+        "repeated": false
+      },
+      {
+        "channel": "2E/04",
+        "raw_hex": "00000000",
+        "repeated": false
+      },
+      {
+        "channel": "15/01",
+        "raw_hex": "B627E13E",
+        "repeated": false,
+        "value_candidate": 0.4397560954093933,
+        "encoding_candidate": "float32_le"
+      },
+      {
+        "channel": "15/02",
+        "raw_hex": "1C09D33E",
+        "repeated": false,
+        "value_candidate": 0.4121788740158081,
+        "encoding_candidate": "float32_le"
+      },
+      {
+        "channel": "15/03",
+        "raw_hex": "3E7912BE",
+        "repeated": false,
+        "value_candidate": -0.14304062724113464,
+        "encoding_candidate": "float32_le"
+      },
+      {
+        "channel": "30/01",
+        "raw_hex": "00000000",
+        "repeated": false,
+        "value_candidate": 0,
+        "encoding_candidate": "undetermined"
+      },
+      {
+        "channel": "30/02",
+        "raw_hex": "00000000",
+        "repeated": false,
+        "value_candidate": 0,
+        "encoding_candidate": "undetermined"
+      },
+      {
+        "channel": "31/01",
+        "raw_hex": "02000000",
+        "repeated": false,
+        "value_candidate": 2,
+        "encoding_candidate": "uint32_le"
+      }
+    ]
+  }
+}
