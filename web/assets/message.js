@@ -248,11 +248,11 @@ function formatTinyGSValue(rawHex, encoding, repeated = false) {
   return value + (repeated ? ' (repeated)' : '');
 }
 
-function kowsarPanel(m) {
+function kowsarPanel(m, compact = false) {
   const app = m.application_telemetry;
 
   if (app?.decoder === 'kowsar_tinygs_f2' &&
-      Array.isArray(app.records)) return '';
+      Array.isArray(app.records) && app.records.length) return compact ? applicationTelemetryPanel(m) : '';
 
   const t = m.telemetry;
   if (m.satellite?.norad_id !== 67264 || m.crc_valid !== true ||
@@ -262,23 +262,24 @@ function kowsarPanel(m) {
       !/^54494e594753f2[0-9a-f]{160}$/i.test(m.payload_hex)) return '';
   const seen = new Map(), records = [];
   for (const word of m.payload_hex.toUpperCase().slice(14).match(/.{20}/g)) {
-    if (!/^060660(15430[123]|30430[12]|314301|114301)/.test(word)) return '';
+    const extended = /^88066018570[12]/.test(word);
+    if (!extended && !/^060660(15430[123]|30430[12]|314301|114301)/.test(word)) return '';
     const key = word.slice(6,8)+' / '+word.slice(10,12);
     const value = word.slice(12);
     const group = word.slice(6, 8);
     const encoding =
       group === '15' || group === '11' ? 'float32_le' :
-      group === '31' ? 'uint32_le' :
+      extended || group === '31' ? 'uint32_le' :
       'undetermined';
 
     records.push(row(
       'Channel ' + key,
-      formatTinyGSValue(value, encoding, seen.get(key) === value)
+      formatTinyGSValue(value, encoding, seen.get(key) === value) + (extended ? ' · raw ' + value : '')
     ));
     seen.set(key,value);
   }
   return '<h3>TinyGS · F2</h3><p>8 records across '+seen.size+
-    ' channels. Values are shown in transmission order. Sensor names and units are unconfirmed.</p>'+
+    ' channels. Values are shown in transmission order. Sensor names, units and numeric encodings are unconfirmed.</p>'+
     '<dl class="details telemetry-grid">'+records.join('')+'</dl>';
 }
 
@@ -466,7 +467,7 @@ function applicationTelemetryPanel(message) {
               r.raw_hex,
               r.encoding_candidate,
               r.repeated
-            )
+            ) + (r.record_prefix === '8806601857' ? ' · raw ' + r.raw_hex : '')
           )).join('')}
         </dl>` : ''}
     </div>`;
@@ -881,7 +882,7 @@ async function renderPass(params) {
         const m = await findMessage(item.id,item.archive_page);
         if (!m || m.received_at !== item.received_at) return;
         await addPayload(m);
-        detail.querySelector('.decoded-message').insertAdjacentHTML('afterend',kowsarPanel(m));
+        detail.querySelector('.decoded-message').insertAdjacentHTML('afterend',kowsarPanel(m, true));
       } catch { delete detail.dataset.loaded; }
     }
     detail.addEventListener('toggle',show);

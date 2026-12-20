@@ -23,10 +23,10 @@ def parse(payload):
     for offset in range(7, len(payload), 10):
         record = payload[offset:offset + 10]
 
-        if record[:3] != bytes.fromhex("060660"):
-            return None
-
-        if record[4] != 0x43:
+        # msg-4498 combines the old 43 layout with two 57 subchannels.
+        legacy = record[:3] == bytes.fromhex("060660") and record[4] == 0x43
+        extended = record[:5] == bytes.fromhex("8806601857") and record[5] in (1, 2)
+        if not (legacy or extended):
             return None
 
         group = record[3]
@@ -46,7 +46,11 @@ def parse(payload):
 
         seen.add(identity)
 
-        if group in (0x15, 0x11):
+        if extended:
+            item["value_candidate"] = int.from_bytes(raw, "little")
+            item["encoding_candidate"] = "uint32_le"
+            item["record_prefix"] = "8806601857"
+        elif group in (0x15, 0x11):
             value = struct.unpack("<f", raw)[0]
 
             if math.isfinite(value):
@@ -68,7 +72,7 @@ def parse(payload):
 
     return {
         "decoder": "kowsar_tinygs_f2",
-        "decoder_version": "0.1.0",
+        "decoder_version": "0.2.0",
         "interpretation_status": "experimental",
         "application_bytes": len(payload),
         "packet_type": "0xF2",
