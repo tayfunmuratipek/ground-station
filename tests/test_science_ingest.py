@@ -33,3 +33,16 @@ class ScienceIngest(unittest.TestCase):
             self.app["numeric_fields"][0]["raw_hex"] = raw
             self.app["numeric_fields"][1]["raw_hex"] = "04"
             self.assertIsNone(normalize(self.app))
+
+    def test_no_assumed_volts_or_unknown_units(self):
+        self.app["numeric_fields"][0]["unit"] = "V"
+        fields = normalize(self.app)["measurements"]
+        self.assertIsNone(fields[0]["unit"])
+        self.assertEqual(fields[0]["unit_status"], "unknown")
+
+    def test_units_and_conflicts(self):
+        app = dict(decoder="sakhacube_gamma", numeric_fields=[
+            dict(name="counts", value=5), dict(name="live_ms", value=1),
+            dict(name="baseline_cps", value=10), dict(name="band_1_counts", value=1, unit="Gy")])
+        self.assertEqual([x["unit"] for x in normalize(app)["measurements"]],
+                         ["count", "ms", "count/s"])

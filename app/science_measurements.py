@@ -1,6 +1,7 @@
 """Normalize experimental science telemetry without inventing calibration."""
 
 from app.science_calibration import (
+    valid_hex,
     measurement,
     valid_number,
     SCHEMA_VERSION,
@@ -25,6 +26,25 @@ SAKHA_TEMPERATURES = {
     "sipm_temperature",
     "mcu_temperature",
 }
+
+
+def canonical_unit(decoder, name):
+    """Only assign units supported by the instrument parser."""
+    if decoder == "funcube_1" and name.endswith("_temperature_c"):
+        return "degC"
+    if decoder == "erminaz_science" and name == "radiation_counts":
+        return "count"
+    if decoder == "sakhacube_gamma":
+        if name in SAKHA_TEMPERATURES:
+            return "degC"
+        if name in ("interval_ms", "live_ms", "product_age_ms"):
+            return "ms"
+        if name in ("baseline_cps", "gamma_count_rate_candidate"):
+            return "count/s"
+        if name in ("counts", "triggers", "below_threshold", "pileup", "tlm_total_counts") or name in {
+                f"band_{i}_counts" for i in range(8)}:
+            return "count"
+    return None
 
 
 def normalize(application):
@@ -114,13 +134,15 @@ def normalize(application):
             raw_value = None
             raw_hex = field.get("raw_hex")
             byte_offset = field.get("byte_offset")
-            unit = field.get("unit")
+            unit = canonical_unit(decoder, name)
+            supplied = field.get("unit")
+            if supplied is not None and unit is not None and supplied != unit:
+                continue
             status = "unverified"
             source = None
             formula = None
 
             if raw_hex is not None:
-                from app.science_calibration import valid_hex
                 if not valid_hex(raw_hex):
                     continue
             if decoder == "cas9_thermal":
@@ -234,6 +256,7 @@ def normalize(application):
 
     decoder_version = application.get("decoder_version", application.get("version"))
     for item in result:
+        item["unit_status"] = "parser_defined" if item["unit"] else "unknown"
         origin = provenance(decoder, item, decoder_version)
         if origin is not None:
             item["provenance"] = origin
