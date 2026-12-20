@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-20T11:47:24+00:00",
-  "total_messages": 403,
+  "updated_at": "2026-12-20T18:28:04+00:00",
+  "total_messages": 404,
   "receptions": [
     {
       "id": "msg-5150",
@@ -30,6 +30,18 @@
       },
       "frequency_hz": 137662500.0,
       "modulation": "SDPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-5181",
+      "received_at": "2026-12-20T11:34:06.720202+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E24",
+        "norad_id": 66780
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
       "decoded": true,
       "status": "decoded"
     },
@@ -725,21 +737,6 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-4584",
-      "received_at": "2026-12-20T04:01:53.440567+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2E)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
@@ -826,6 +823,38 @@
         1797767198
       ],
       "archive_page": "2026-12-20/page-001-656110d6a488be62ba16b2557f33cca40abd897e4da6f4f89741f03f311a47af.json"
+    },
+    {
+      "id": "msg-5181",
+      "received_at": "2026-12-20T11:34:06.720202+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E24",
+        "norad_id": 66780
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 16,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 16,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+      "payload_hex": "464F303138044ABD276BFFFFC9090000",
+      "capture_mode": "live",
+      "pass_window": [
+        1797766099,
+        1797766540
+      ],
+      "archive_page": "2026-12-20/page-001-02be71faf3adc0ea52eb30101eff33da409a59e66d7b90576724741cfef12f88.json"
     },
     {
       "id": "msg-5138",
@@ -2749,48 +2778,6 @@
         1797739603
       ],
       "archive_page": "2026-12-20/page-001-382df274b85254c5cc81e8fa763c324d0615d733ea0ef69080a3662827521124.json"
-    },
-    {
-      "id": "msg-4584",
-      "received_at": "2026-12-20T04:01:53.440567+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2E)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2E",
-        "latitude_deg": 25.20457,
-        "longitude_deg": -12.2185,
-        "altitude_km": 697.956,
-        "speed_km_s": 7.165
-      },
-      "satellite_position": {
-        "latitude": 25.20457,
-        "longitude": -12.2185,
-        "altitude_km": 697.956,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 25.20457°, -12.21850°. Altitude: 698.0 km. Earth-fixed speed: 7.165 km/s.",
-      "payload_hex": "1F2E6CFA8D496B8FDCBA1E7083BA6D62CAB1380092090FF0",
-      "capture_mode": "live",
-      "pass_window": [
-        1797739020,
-        1797739603
-      ],
-      "archive_page": "2026-12-20/page-001-382df274b85254c5cc81e8fa763c324d0615d733ea0ef69080a3662827521124.json"
     }
   ],
   "demo": false,
@@ -2833,6 +2820,29 @@
             "longitude_deg": -3.60039,
             "altitude_km": 697.848,
             "speed_km_s": 7.1651
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:66780",
+      "start": 1797766099,
+      "end": 1797766540,
+      "name": "FOSSASAT-2E24",
+      "items": [
+        {
+          "id": "msg-5181",
+          "received_at": "2026-12-20T11:34:06.720202+00:00",
+          "archive_page": "2026-12-20/page-001-02be71faf3adc0ea52eb30101eff33da409a59e66d7b90576724741cfef12f88.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
           }
         }
       ]
@@ -4062,31 +4072,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:64536",
-      "start": 1797731237,
-      "end": 1797731678,
-      "name": "FOSSASAT-2E21",
-      "items": [
-        {
-          "id": "msg-4671",
-          "received_at": "2026-12-20T01:50:29.711296+00:00",
-          "archive_page": "2026-12-20/page-001-8a150d8189c5f0dcd58f0d74c3058edbf16842f5fd1d750842249840cd892479.json",
-          "frequency_hz": 401700000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF11 · 125 kHz · 99 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 11,
-            "length": 99,
-            "bandwidth_hz": 125000
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 48,
-  "total_satellites": 22
+  "total_passes": 49,
+  "total_satellites": 23
 }
