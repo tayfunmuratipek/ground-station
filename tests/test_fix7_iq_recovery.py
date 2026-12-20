@@ -140,6 +140,178 @@ class TestFix7IQRecovery(unittest.TestCase):
         self.assertEqual(history["iq_file_path"], segment["iq_file_path"])
         self.assertEqual(history["iq_sha256"], segment["metadata"]["iq_sha256"])
 
+
+    def prepare_interrupted_retry(self, key):
+        self.capture_entry(key, planned=True)
+
+        segment, = database.get_capture_segments(key)
+
+        self.pipeline.segment_manager.start_segment(
+            segment["id"],
+            started_at=self.now.isoformat(),
+            sample_rate_hz=2000000,
+            center_frequency_hz=145800000,
+            device_name="Synthetic SDR",
+            gain_db=30.0,
+            recording_id="original-recording",
+        )
+
+        self.assertEqual(
+            database.recover_interrupted_capture_sessions(
+                now=self.now + timedelta(seconds=1)
+            ),
+            1,
+        )
+
+        failed = database.get_capture_segment(segment["id"])
+
+        self.assertEqual(failed["status"], "failed")
+        self.assertIsNone(failed["iq_file_path"])
+
+        retry_at = datetime.fromisoformat(
+            database.get_capture_session(key)["next_retry_at"]
+        )
+
+        self.assertTrue(
+            database.claim_capture_retry(key, now=retry_at)
+        )
+
+        reset = database.get_capture_segment(segment["id"])
+
+        return failed, reset, retry_at
+
+    def test_retry_preserves_identity_without_iq_path(self):
+        failed, reset, _ = self.prepare_interrupted_retry(
+            "null-iq-identity"
+        )
+
+        history, = reset["metadata"]["previous_iq_attempts"]
+
+        self.assertEqual(
+            history["recording_id"],
+            "original-recording",
+        )
+
+        self.assertIsNone(history["iq_file_path"])
+        self.assertEqual(reset["status"], "planned")
+
+    def test_retry_preserves_original_recording_times(self):
+        failed, reset, _ = self.prepare_interrupted_retry(
+            "null-iq-times"
+        )
+
+        history, = reset["metadata"]["previous_iq_attempts"]
+
+        self.assertEqual(history["started_at"], failed["started_at"])
+        self.assertEqual(history["ended_at"], failed["ended_at"])
+
+        self.assertIsNone(reset["started_at"])
+        self.assertIsNone(reset["ended_at"])
+
+    def test_retry_preserves_original_rf_parameters(self):
+        failed, reset, _ = self.prepare_interrupted_retry(
+            "null-iq-rf"
+        )
+
+        history, = reset["metadata"]["previous_iq_attempts"]
+
+        for field in (
+            "sample_rate_hz",
+            "center_frequency_hz",
+            "device_name",
+            "gain_db",
+            "error_message",
+        ):
+            self.assertEqual(history[field], failed[field])
+
+    def test_retry_clears_previous_recording_ownership(self):
+        _, reset, _ = self.prepare_interrupted_retry(
+            "null-iq-ownership"
+        )
+
+        for field in (
+            "recording_id",
+            "iq_sha256",
+            "iq_metadata_file_path",
+            "iq_verified",
+            "decode_dispatch_pending",
+        ):
+            self.assertNotIn(field, reset["metadata"])
+
+    def test_new_recording_preserves_previous_identity(self):
+        _, reset, retry_at = self.prepare_interrupted_retry(
+            "null-iq-new-recording"
+        )
+
+        original_history = reset["metadata"]["previous_iq_attempts"]
+
+        started = self.pipeline.segment_manager.start_segment(
+            reset["id"],
+            started_at=retry_at.isoformat(),
+            recording_id="second-recording",
+        )
+
+        self.assertTrue(started)
+
+        actual = database.get_capture_segment(reset["id"])
+
+        self.assertEqual(
+            actual["metadata"]["recording_id"],
+            "second-recording",
+        )
+
+        self.assertEqual(
+            actual["metadata"]["previous_iq_attempts"],
+            original_history,
+        )
+
+    def test_retry_claim_is_idempotent_for_history(self):
+        _, reset, retry_at = self.prepare_interrupted_retry(
+            "null-iq-idempotent"
+        )
+
+        self.assertFalse(
+            database.claim_capture_retry(
+                "null-iq-idempotent",
+                now=retry_at,
+            )
+        )
+
+        actual = database.get_capture_segment(reset["id"])
+
+        self.assertEqual(
+            len(actual["metadata"]["previous_iq_attempts"]),
+            1,
+        )
+
+    def test_old_recording_cannot_fail_new_recording(self):
+        _, reset, retry_at = self.prepare_interrupted_retry(
+            "null-iq-stale-owner"
+        )
+
+        self.pipeline.segment_manager.start_segment(
+            reset["id"],
+            started_at=retry_at.isoformat(),
+            recording_id="second-recording",
+        )
+
+        result = self.pipeline.segment_manager.fail_segment(
+            reset["id"],
+            error="Stale recording failure",
+            recording_id="original-recording",
+        )
+
+        self.assertFalse(result)
+
+        actual = database.get_capture_segment(reset["id"])
+
+        self.assertEqual(actual["status"], "recording")
+
+        self.assertEqual(
+            actual["metadata"]["recording_id"],
+            "second-recording",
+        )
+
     def test_empty_iq_is_rejected_by_both_capture_entry_points(self):
         self.pipeline.source_factory = EmptyIQSource
         for planned in (False, True):

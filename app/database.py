@@ -1994,6 +1994,9 @@ def expire_capture_sessions(now=None):
                 error_message = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE status = 'planned'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
               AND capture_session_key IN (
                   SELECT session_key
                   FROM capture_sessions
@@ -2052,6 +2055,9 @@ def reconcile_capture_segments(now=None):
                 error_message = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE status = 'planned'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
               AND capture_session_key IN (
                   SELECT session_key
                   FROM capture_sessions
@@ -2078,6 +2084,9 @@ def reconcile_capture_segments(now=None):
                 error_message = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE status = 'recording'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
               AND capture_session_key IN (
                   SELECT session_key
                   FROM capture_sessions
@@ -2463,6 +2472,9 @@ def get_interrupted_iq_attempts():
             SELECT id, capture_session_key, metadata
             FROM capture_segments
             WHERE status = 'recording'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
               AND json_type(metadata, '$.recording_id') = 'text'
         """).fetchall()
 
@@ -2530,6 +2542,9 @@ def recover_interrupted_capture_sessions(now=None):
                     updated_at = CURRENT_TIMESTAMP
                 WHERE capture_session_key = ?
                  AND status = 'recording'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
             """, (
                 now_iso,
                 now_iso,
@@ -2565,6 +2580,9 @@ def recover_interrupted_capture_sessions(now=None):
                         updated_at = CURRENT_TIMESTAMP
                     WHERE capture_session_key = ?
                       AND status = 'planned'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
                 """, (
                     now_iso,
                     "Capture interrupted by application restart; no retry available.",
@@ -2643,6 +2661,9 @@ def claim_capture_retry(session_key, now=None):
             FROM capture_segments
             WHERE capture_session_key = ?
               AND status = 'failed'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
             ORDER BY segment_index ASC
         """, (str(session_key),)).fetchall()
 
@@ -2675,6 +2696,9 @@ def claim_capture_retry(session_key, now=None):
             FROM capture_segments
             WHERE capture_session_key = ?
               AND status = 'planned'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
               AND julianday(
                   json_extract(metadata, '$.planned_end_at')
               ) > julianday(?)
@@ -2714,6 +2738,9 @@ def claim_capture_retry(session_key, now=None):
                             updated_at = CURRENT_TIMESTAMP
                         WHERE id = ?
                           AND status = 'failed'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
                     """, (
                         now_iso,
                         "Capture segment time window expired before retry could start.",
@@ -2757,8 +2784,10 @@ def claim_capture_retry(session_key, now=None):
                 SET status = 'planned',
                     started_at = NULL,
                     ended_at = NULL,
-                    metadata = CASE
-                        WHEN iq_file_path IS NULL THEN metadata
+                    metadata = json_remove(CASE
+                        WHEN iq_file_path IS NULL
+                             AND json_extract(metadata, '$.recording_id') IS NULL
+                        THEN metadata
                         ELSE json_insert(
                             json_insert(metadata, '$.previous_iq_attempts', json('[]')),
                             '$.previous_iq_attempts[#]',
@@ -2766,6 +2795,13 @@ def claim_capture_retry(session_key, now=None):
                                 'recording_id', json_extract(metadata, '$.recording_id'),
                                 'iq_file_path', iq_file_path,
                                 'file_size_bytes', file_size_bytes,
+                                'started_at', started_at,
+                                'ended_at', ended_at,
+                                'sample_rate_hz', sample_rate_hz,
+                                'center_frequency_hz', center_frequency_hz,
+                                'device_name', device_name,
+                                'gain_db', gain_db,
+                                'error_message', error_message,
                                 'iq_sha256', json_extract(metadata, '$.iq_sha256'),
                                 'iq_metadata_file_path',
                                     json_extract(metadata, '$.iq_metadata_file_path'),
@@ -2773,12 +2809,21 @@ def claim_capture_retry(session_key, now=None):
                             )
                         )
                     END,
+                        '$.recording_id',
+                        '$.iq_sha256',
+                        '$.iq_metadata_file_path',
+                        '$.iq_verified',
+                        '$.decode_dispatch_pending'
+                    ),
                     iq_file_path = NULL,
                     file_size_bytes = NULL,
                     error_message = NULL,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
                   AND status = 'failed'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
             """, (segment_id,))
 
         for segment_id in expired_segments:
@@ -2790,6 +2835,9 @@ def claim_capture_retry(session_key, now=None):
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
                   AND status = 'failed'
+                  AND json_extract(
+                      metadata, '$.recovery_state'
+                  ) IS NULL
             """, (
                 now_iso,
                 "Capture segment time window expired before retry could start.",
@@ -3004,6 +3052,10 @@ def update_capture_segment_status(
         current_status = row["status"]
 
         current_metadata = json.loads(row["metadata"] or "{}")
+
+        if current_metadata.get("recovery_state") is not None:
+            return False
+
         if recording_id is not None and status != "recording":
             owns_recording = (
                 current_status == "recording"

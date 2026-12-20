@@ -296,7 +296,7 @@ class TestIQStorage(unittest.TestCase):
 
     @patch("app.iq_storage.os.replace")
     @patch("app.iq_storage.shutil.disk_usage")
-    def test_metadata_rename_failure_removes_final_iq(
+    def test_metadata_rename_failure_preserves_partial_iq(
         self,
         disk_usage,
         mocked_replace,
@@ -322,6 +322,122 @@ class TestIQStorage(unittest.TestCase):
             Path(self.temp_dir.name).rglob("*.iq")
         )
         self.assertFalse(final_iq_files)
+
+        root = Path(self.temp_dir.name)
+
+        partial_files = list(
+            root.rglob("capture_metadataerror001.iq.partial")
+        )
+
+        self.assertEqual(len(partial_files), 1)
+        self.assertEqual(
+            partial_files[0].read_bytes(),
+            b"test-data",
+        )
+
+        manifests = list(
+            root.rglob("capture_metadataerror001.recovery.json")
+        )
+
+        self.assertEqual(len(manifests), 1)
+
+        from app.iq_recovery_manifest import read_manifest
+
+        manifest = read_manifest(manifests[0])
+
+        self.assertEqual(
+            manifest["recording_id"],
+            "metadataerror001",
+        )
+
+        self.assertFalse(manifest["iq_verified"])
+
+        partial_metadata = list(
+            root.rglob("capture_metadataerror001.json.partial")
+        )
+
+        self.assertEqual(len(partial_metadata), 1)
+
+        import json
+        import hashlib
+
+        metadata = json.loads(
+            partial_metadata[0].read_text()
+        )
+
+        self.assertEqual(
+            metadata["sha256"],
+            hashlib.sha256(b"test-data").hexdigest(),
+        )
+
+        self.assertEqual(
+            metadata["file_size_bytes"],
+            len(b"test-data"),
+        )
+
+
+
+    @patch("app.iq_storage.os.rename")
+    @patch("app.iq_storage.os.replace")
+    @patch("app.iq_storage.shutil.disk_usage")
+    def test_metadata_and_rollback_failure_preserves_iq(
+        self, disk_usage, mocked_replace, mocked_rename
+    ):
+        import os
+        import hashlib
+        import json
+
+        disk_usage.return_value = self.mock_disk_usage()
+
+        def replace_side_effect(source, destination):
+            if str(destination).endswith(".json"):
+                raise OSError("Original metadata failure")
+
+            # Publish the IQ without using the mocked rename.
+            os.link(source, destination)
+            os.unlink(source)
+
+        mocked_replace.side_effect = replace_side_effect
+        mocked_rename.side_effect = OSError("Secondary rollback failure")
+
+        with self.assertRaisesRegex(
+            OSError, "Original metadata failure"
+        ):
+            self.storage.write_recording(
+                b"test-data",
+                self.metadata,
+                recording_id="doublefailure001",
+            )
+
+        root = Path(self.temp_dir.name)
+
+        files = list(
+            root.rglob("capture_doublefailure001.iq")
+        )
+
+        self.assertEqual(len(files), 1)
+        self.assertEqual(files[0].read_bytes(), b"test-data")
+
+        manifests = list(
+            root.rglob("capture_doublefailure001.recovery.json")
+        )
+
+        self.assertEqual(len(manifests), 1)
+
+        metadata_files = list(
+            root.rglob("capture_doublefailure001.json.partial")
+        )
+
+        self.assertEqual(len(metadata_files), 1)
+
+        metadata = json.loads(metadata_files[0].read_text())
+
+        self.assertEqual(
+            metadata["sha256"],
+            hashlib.sha256(b"test-data").hexdigest(),
+        )
+
+        mocked_rename.assert_called_once()
 
     @patch("app.iq_storage.shutil.disk_usage")
     def test_read_recording_metadata(self, disk_usage):
