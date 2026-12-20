@@ -36,5 +36,79 @@
   "receiver": "RTL-SDR Blog V4L",
   "iq_verified": true,
   "station_name": "Canary Islands Ground Station",
-  "decoder_version": "1"
+  "decoder_version": "1",
+  "application_telemetry": {
+    "decoder": "kowsar_tinygs_f2",
+    "decoder_version": "0.2.0",
+    "interpretation_status": "experimental",
+    "application_bytes": 87,
+    "packet_type": "0xF2",
+    "record_count": 8,
+    "channel_count": 3,
+    "records": [
+      {
+        "channel": "11/01",
+        "raw_hex": "12225247",
+        "repeated": false,
+        "value_candidate": 53794.0703125,
+        "encoding_candidate": "float32_le"
+      },
+      {
+        "channel": "18/01",
+        "raw_hex": "91090000",
+        "repeated": false,
+        "value_candidate": 2449,
+        "encoding_candidate": "uint32_le",
+        "record_prefix": "8806601857"
+      },
+      {
+        "channel": "18/01",
+        "raw_hex": "91090000",
+        "repeated": true,
+        "value_candidate": 2449,
+        "encoding_candidate": "uint32_le",
+        "record_prefix": "8806601857"
+      },
+      {
+        "channel": "18/02",
+        "raw_hex": "6D2D0900",
+        "repeated": false,
+        "value_candidate": 601453,
+        "encoding_candidate": "uint32_le",
+        "record_prefix": "8806601857"
+      },
+      {
+        "channel": "18/01",
+        "raw_hex": "91090000",
+        "repeated": true,
+        "value_candidate": 2449,
+        "encoding_candidate": "uint32_le",
+        "record_prefix": "8806601857"
+      },
+      {
+        "channel": "18/01",
+        "raw_hex": "91090000",
+        "repeated": true,
+        "value_candidate": 2449,
+        "encoding_candidate": "uint32_le",
+        "record_prefix": "8806601857"
+      },
+      {
+        "channel": "18/02",
+        "raw_hex": "6D2D0900",
+        "repeated": true,
+        "value_candidate": 601453,
+        "encoding_candidate": "uint32_le",
+        "record_prefix": "8806601857"
+      },
+      {
+        "channel": "18/02",
+        "raw_hex": "6D2D0900",
+        "repeated": true,
+        "value_candidate": 601453,
+        "encoding_candidate": "uint32_le",
+        "record_prefix": "8806601857"
+      }
+    ]
+  }
 }
