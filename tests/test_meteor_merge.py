@@ -60,3 +60,32 @@ class TestMeteorMerge(unittest.TestCase):
             self.assertEqual(Meteor().decode(chunks,ctx),["tracked"])
             fallback.assert_called_once_with(chunks,ctx)
             self.assertEqual(next(chunks),b'abc')
+
+
+class DirectTrial(unittest.TestCase):
+    def test_signed_offset_merge_and_fallback(self):
+        import subprocess
+        import time
+        from app.meteor_merge import supplement_raw
+
+        def frame(i):
+            return bytes.fromhex("1acffc1d4005") + i.to_bytes(3, "big") + bytes(1015)
+
+        for mode in ("good", "timeout", "conflict"):
+            with tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                pool = {(frame(1)[4:6], 1): frame(1)}
+
+                def run(cmd, **kwargs):
+                    self.assertEqual(cmd[cmd.index("--freq_shift")+1], "-393750")
+                    self.assertIn("cs8", cmd)
+                    self.assertLessEqual(kwargs["timeout"], 150)
+                    if mode == "timeout":
+                        raise subprocess.TimeoutExpired(cmd, 20)
+                    first = bytearray(frame(1))
+                    first[55] = int(mode == "conflict")
+                    (root/"direct"/"data.cadu").write_bytes(first+frame(2))
+
+                with patch("app.meteor_merge.subprocess.run", side_effect=run):
+                    supplement_raw(root/"raw.iq", root, 393750, pool, 400, time.monotonic()+80, {})
+                self.assertEqual(ordered(pool,400), [frame(1),frame(2)] if mode=="good" else [frame(1)])

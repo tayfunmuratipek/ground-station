@@ -86,6 +86,34 @@ def invoke(source, out, timeout, alpha=None):
                        timeout=timeout, check=True)
 
 
+def supplement_raw(src, work, offset, pool, seconds, deadline, counts):
+    """Let SatDump do the initial downconversion on the original signed IQ."""
+    remaining = deadline - time.monotonic()
+    if remaining < 20:
+        return
+    out = work/'direct'
+    out.mkdir()
+    cmd = [SATDUMP, 'meteor_m2-x_lrpt', 'baseband', str(src.resolve()), str(out.resolve()),
+           '--samplerate', '2000000', '--baseband_format', 'cs8',
+           '--freq_shift', str(-int(offset)), '--dc_block', 'true',
+           '--rs_usecheck', 'true', '--fill_missing', 'false']
+    candidate = pool.copy()
+    try:
+        subprocess.run(cmd, cwd=out, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+                       timeout=min(150, remaining), check=True)
+        counts['cadu_direct'] = sum(ingest(candidate, path) for path in out.glob('*.cadu'))
+    except (OSError, subprocess.SubprocessError) as exc:
+        LOG.warning('Direct LRPT trial unavailable: %s', exc)
+        return
+    # Ignore an inconsistent supplementary trial without damaging the control.
+    if any(v is not None and candidate[k] is None for k, v in pool.items()):
+        counts['direct_rejected'] = 1
+        return
+    if len(ordered(candidate, seconds)) > len(ordered(pool, seconds)):
+        counts['direct_added'] = len(candidate) - len(pool)
+        pool.update(candidate)
+
+
 def attempt(recording, raw, context, counts):
     if (context.get('protocol') != 'LRPT' or float(context['frequency_hz']) != 137900000
             or raw['sample_rate_hz'] != 2000000 or raw.get('sample_format') != 'ci8_interleaved'
@@ -120,6 +148,7 @@ def attempt(recording, raw, context, counts):
                 counts['vcid5_'+str(hz)] = n
                 if not pool and hz == -750:
                     break
+        supplement_raw(src, work, offset, pool, size/4000000, deadline, counts)
         frames = ordered(pool, size/4000000)
         if not frames:
             return []

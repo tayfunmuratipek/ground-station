@@ -223,10 +223,14 @@ class OrbcommDecoder:
         profiles = [("tracked", baseline)]
         busy = context.get("orbcomm_busy", False)
         # Limit extra wall time using this machine's measured baseline and IQ duration.
-        budget = min(5 if busy else 15, duration-elapsed, max(3, elapsed*.6))
+        budget = min(6 if busy else 15, duration-elapsed, max(6, elapsed*.6))
+        # On Pi 4 startup + the first stationary trial exceeded three seconds.
+        # Allow a short isolated recording one trial even with slow startup.
+        if not busy and 8 <= duration <= 12:
+            budget = max(8, budget)
         if len(raw) == size and channel.output_rate_hz <= 96000 and budget > 0:
             spec = dict(rate=rate, offset=channel.offset_hz, factor=factor,
-                        started=started.isoformat(), track=track, limit=1 if busy else 12)
+                        started=started.isoformat(), track=track, limit=1 if busy or duration <= 12 else 12)
             profiles.extend(recover(raw, spec, budget, counts))
         else:
             counts["recovery_skipped"] = 1
