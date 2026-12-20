@@ -2,6 +2,29 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:67264",
+      "start": 1797721244,
+      "end": 1797721668,
+      "name": "KOWSAR 1.5",
+      "items": [
+        {
+          "id": "msg-4494",
+          "received_at": "2026-12-19T23:02:17.037077+00:00",
+          "archive_page": "2026-12-19/page-001-4ecc11bfb9b43fe509e64ab92da3515849334d855e6d5d46ea88cc52765288f9.json",
+          "frequency_hz": 436100000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF8 · 125 kHz · 107 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 8,
+            "length": 107,
+            "bandwidth_hz": 125000
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2F",
       "start": 1797716917,
       "end": 1797717473,
