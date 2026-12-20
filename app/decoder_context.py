@@ -170,6 +170,8 @@ def build_decoder_contexts(segment):
 def installed_contexts(contexts, registry):
     """Filter catalog alternatives against the actual installation before opening IQ."""
     from app.transmitter_match import match
+    if registry.get("audio") is None:
+        contexts = [ctx for ctx in contexts if ctx["protocol"] != "AUDIO"]
     gr = registry.get("gr-satellites")
     if gr is None or gr.waveforms is None:
         return contexts

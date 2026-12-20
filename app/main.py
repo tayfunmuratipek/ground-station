@@ -15,6 +15,7 @@ from app.database import (
     configure_database,
     recover_interrupted_capture_sessions,
     recover_interrupted_decode_jobs,
+    skip_live_audio_reviews,
 )
 from app.satellite_tracker import SatelliteTracker
 from app.frequency_tracker import FrequencyTracker
@@ -204,7 +205,8 @@ def start_ground_station():
 
     decoder_registry = DecoderRegistry()
     from app.special_decoders import register_special
-    register_special(decoder_registry, tracker.get_doppler)
+    audio_enabled = sdr.get("audio_review_enabled") is True
+    register_special(decoder_registry, tracker.get_doppler, audio_review_enabled=audio_enabled)
     register_orbcomm_decoder(decoder_registry, doppler_at=tracker.get_doppler)
     register_gr_satellites_decoder(
         decoder_registry,
@@ -252,6 +254,9 @@ def start_ground_station():
                         min_free_bytes=iq_storage.min_free_bytes) if source_factory else None,
         recover_dispatches=capture_pipeline.recover_pending_decode_dispatches,
     )
+
+    if source_factory is not None and not audio_enabled:
+        logging.info("Audio review disabled, skipped %d queued jobs", skip_live_audio_reviews())
 
     decode_retry_worker = DecodeRetryWorker(
         executor=decode_retry_executor,

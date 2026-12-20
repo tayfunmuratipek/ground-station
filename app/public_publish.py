@@ -571,9 +571,16 @@ def publish_cycle(queue, cache, read, args):
     status, detail = receiver_status(args.station_config)
     now = datetime.now(timezone.utc)
     if result == "idle or waiting for retry":
-        from app.public_journal import snapshot
+        from app.public_journal import live_planner, snapshot
         try:
-            publish_journal(cache, snapshot(queue.path, now, status))
+            try:
+                sdr = read_json(args.station_config)["sdr"]
+            except (OSError, ValueError, TypeError, KeyError):
+                sdr = {}
+            if not isinstance(sdr, dict):
+                sdr = {}
+            planner = live_planner(audio_review_enabled=sdr.get("audio_review_enabled") is True)
+            publish_journal(cache, snapshot(queue.path, now, status, planner=planner))
         except (sqlite3.Error, OSError, ValueError, subprocess.SubprocessError) as error:
             if not args.watch:
                 raise

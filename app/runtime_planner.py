@@ -88,6 +88,8 @@ class RuntimePlanner:
         } for transmitter in task.get("transmitters", [])]
 
         for context in build_decoder_contexts({"transmitters": transmitters}):
+            if context["protocol"] == "AUDIO" and self.decoder_registry.get("audio") is None:
+                continue
             try:
                 build_signal_key(
                     context, data_formats=context["data_formats"],

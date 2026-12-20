@@ -3549,6 +3549,24 @@ def recover_stale_decode_jobs(now=None, timeout_seconds=1200):
 
         return cursor.rowcount
 
+def skip_live_audio_reviews():
+    """Retire only unstarted or retryable live WAV jobs before starting workers."""
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as connection:
+        return connection.execute("""
+            UPDATE decode_jobs
+               SET status='unsupported', next_retry_at=NULL, completed_at=?, updated_at=?,
+                   last_error=CASE WHEN lower(coalesce(last_error,'')) LIKE '%locked%'
+                                   THEN last_error ELSE 'Audio review disabled by configuration' END
+             WHERE decoder_name='audio'
+               AND (status='pending' OR (status='failed' AND next_retry_at IS NOT NULL))
+               AND capture_session_key IN (
+                   SELECT session_key FROM capture_sessions
+                    WHERE json_extract(CASE WHEN json_valid(metadata) THEN metadata END,
+                                       '$.capture_mode')='live')
+        """, (now, now)).rowcount
+
+
 def get_retryable_decode_jobs(now=None, limit=20, *, prefer_telemetry=False):
     if now is None:
         now = datetime.now(timezone.utc).isoformat()

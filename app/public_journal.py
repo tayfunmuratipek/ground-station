@@ -85,14 +85,14 @@ def target(row):
 
 
 @lru_cache(maxsize=1)
-def live_planner():
+def live_planner(*, audio_review_enabled=False):
     from app.decoder_registry import DecoderRegistry
     from app.gr_satellites_decoder import register_gr_satellites_decoder
     from app.orbcomm_decoder import register_orbcomm_decoder
     from app.runtime_planner import RuntimePlanner
     registry = DecoderRegistry()
     from app.special_decoders import register_special
-    register_special(registry)
+    register_special(registry, audio_review_enabled=audio_review_enabled)
     register_orbcomm_decoder(registry, doppler_at=None)
     register_gr_satellites_decoder(registry)
     return RuntimePlanner(decoder_registry=registry)

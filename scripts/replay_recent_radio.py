@@ -17,12 +17,14 @@ from app.satellite_tracker import SatelliteTracker
 
 def main():
     config=Path("/opt/ground-station/config/station.json")
-    paths=json.loads(config.read_text())["storage"]
+    settings=json.loads(config.read_text())
+    paths=settings["storage"]
     cache=Path(paths.get("satellites_dir") or paths.get("satellites") or "/var/lib/ground-station/satellites")
     tracker=SatelliteTracker(config_path=str(config),cache_dir=str(cache))
     storage=IQStorage(base_dir=paths["raw_dir"])
     registry=DecoderRegistry()
-    register_special(registry,tracker.get_doppler)
+    register_special(registry,tracker.get_doppler,
+                     audio_review_enabled=settings.get("sdr", {}).get("audio_review_enabled") is True)
     register_gr_satellites_decoder(registry,doppler_at=tracker.get_doppler,timeout_seconds=90)
     db=sqlite3.connect("file:/var/lib/ground-station/database/groundstation.db?mode=ro",uri=True,timeout=10)
     rows=db.execute("""SELECT s.id,s.iq_file_path,s.capture_session_key, s.metadata

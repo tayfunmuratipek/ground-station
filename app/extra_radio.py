@@ -121,10 +121,12 @@ class Packet(ChannelDecoder):
         return messages or afsk_fallback(pcm,rate,context,start)
 
 
-def register_extra(registry, doppler_at):
-    registry.register(DecoderDefinition("audio",protocols={"AUDIO"},
-        modulations={"FM","NFM","USB","LSB","SSB"}, available=True,
-        decoder=Audio(doppler_at=doppler_at), metadata={"version":"1"}))
+def register_extra(registry, doppler_at, *, audio_review_enabled=False):
+    if audio_review_enabled is True:
+        registry.register(DecoderDefinition(
+            "audio", protocols={"AUDIO"},
+            modulations={"FM", "NFM", "USB", "LSB", "SSB"}, available=True,
+            decoder=Audio(doppler_at=doppler_at), metadata={"version": "1"}))
     for engine, modes, rates in [("direwolf", {"AFSK","FSK","GFSK","GMSK","MSK"},{1200,9600}),
                                   ("multimon-ng",{"AFSK"},{2400})]:
         registry.register(DecoderDefinition(engine, protocols={"AX25"}, modulations=modes,
