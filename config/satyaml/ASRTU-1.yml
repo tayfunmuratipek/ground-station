@@ -1,0 +1,15 @@
+name: ASRTU-1
+norad: 61781
+data:
+  Raw CCSDS: unknown
+transmitters:
+  9k6 BPSK downlink:
+    frequency: 435400000.0
+    modulation: BPSK
+    baudrate: 9600
+    framing: CCSDS Concatenated
+    precoding: differential
+    RS basis: conventional
+    frame size: 223
+    data:
+    - Raw CCSDS

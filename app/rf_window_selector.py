@@ -12,10 +12,12 @@ class RFWindowSelector:
         bandwidth_hz=DEFAULT_BANDWIDTH_HZ,
         lookahead_seconds=60,
         guard_hz=0,
+        priority_function=None,
     ):
         self.bandwidth_hz = int(bandwidth_hz)
         self.lookahead_seconds = int(lookahead_seconds)
         self.guard_hz = float(guard_hz)
+        self.priority_function = priority_function
 
         if self.bandwidth_hz <= 0:
             raise ValueError("Bandwidth must be positive")
@@ -73,6 +75,11 @@ class RFWindowSelector:
                 "_rise": rise,
                 "_set": set_time,
                 "_score": self._task_score(task, rise, set_time, now),
+                "_priority": (
+                    self.priority_function(task)
+                    if self.priority_function is not None
+                    else 0
+                ),
             })
 
         if not candidates:
@@ -87,6 +94,7 @@ class RFWindowSelector:
         )
 
         best = None
+        best_rank = None
 
         half_bandwidth = self.bandwidth_hz / 2
         # A task fits for left edges in [high - bandwidth, low].
@@ -133,7 +141,13 @@ class RFWindowSelector:
 
             score = round(sum(task["_score"] for task in selected), 3)
 
-            if best is None or score > best["score"]:
+            rank = (
+                max(task["_priority"] for task in selected),
+                score,
+            )
+
+            if best_rank is None or rank > best_rank:
+                best_rank = rank
                 best = {
                     "low_hz": window_low,
                     "high_hz": window_high,
