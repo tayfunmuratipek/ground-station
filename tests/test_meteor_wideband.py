@@ -74,6 +74,7 @@ class MeteorWidebandTests(unittest.TestCase):
 
     def assert_three_channels(self, calls, norad):
         self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[0]["context"]["frequency_hz"], 137900000)
 
         self.assertEqual(
             {call["context"]["frequency_hz"] for call in calls},

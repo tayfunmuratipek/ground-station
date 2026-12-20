@@ -13,7 +13,7 @@ SCRATCH = '/var/tmp'
 LOG = logging.getLogger(__name__)
 # Static offsets relative to the extracted channel. Keep the unshifted
 # recording as a control. These trials share a single, bounded scratch file.
-TRIALS = ((0, 0.7), (-750, 0.9), (-1500, 0.7))
+TRIALS = ((0, 0.7), (-750, 0.9), (-750, 0.7), (-1500, 0.7), (-375, 0.7))
 
 
 def extract(src, path, offset):
@@ -33,15 +33,39 @@ def extract(src, path, offset):
             np.clip(np.rint(y.view('f')*2), -128, 127).astype('i1').tofile(f)
 
 
-def shift(src, target, offset):
+def detect(path):
+    """Find at most four persistent narrow tones on the 250 kS/s channel."""
     import numpy as np
-    rate = 250000
-    osc = np.tile(np.exp((-2j*np.pi*offset/rate)*np.arange(rate)).astype('F'), 4)
-    with src.open('rb') as f, target.open('wb') as out:
-        while data := f.read(8*rate):
-            x = np.frombuffer(data,'i1').astype('f').view('F')/128
-            (x*osc[:len(x)]).tofile(out)
+    from scipy import ndimage, signal
+    raw=np.memmap(path,dtype='i1',mode='r').reshape(-1,2)
+    n=32768
+    points=np.linspace(0,len(raw)-n,512,dtype=int)
+    window=np.hanning(n).astype('f')
+    spectra=np.empty((len(points),n),'f')
+    for i,ix in enumerate(points):
+        x=raw[ix:ix+n].astype('f').view('F').ravel()
+        spectra[i]=10*np.log10(abs(np.fft.fftshift(np.fft.fft(x*window)))**2+1e-10)
+    med=np.median(spectra,axis=0)
+    bg=ndimage.median_filter(med,201)
+    diff=med-bg
+    peaks=signal.find_peaks(diff,height=8,prominence=6,distance=10)[0]
+    return [float((k-n//2)*250000/n) for k in sorted(peaks,key=lambda k:-diff[k])
+            if abs((k-n//2)*250000/n)<55000 and (spectra[:,k]>bg[k]+6).mean()>=.5][:4]
 
+def shift(src, target, offset, peaks=()):
+    import numpy as np
+    from scipy import signal
+    width = 80
+    rate=250000
+    z=np.exp(2j*np.pi*np.array(peaks)/rate)
+    sections=np.array([[1,-v,0,1,-np.exp(-np.pi*width/rate)*v,0] for v in z])
+    state=np.zeros((len(z),2),'D')
+    osc=np.tile(np.exp((-2j*np.pi*offset/rate)*np.arange(rate)).astype('F'),4)
+    with src.open('rb') as f,target.open('wb') as out:
+        while data:=f.read(8*rate):
+            x=np.frombuffer(data,'i1').astype('f').view('F')/128
+            if len(z):x,state=signal.sosfilt(sections,x,zi=state)
+            (x.astype('F')*osc[:len(x)]).tofile(out)
 
 def ingest(pool, path):
     counters = set()
@@ -114,6 +138,77 @@ def supplement_raw(src, work, offset, pool, seconds, deadline, counts):
         pool.update(candidate)
 
 
+def add_trial(pool, paths, seconds):
+    """A bad extra decode must never invalidate a usable control."""
+    candidate = pool.copy()
+    for path in paths:
+        ingest(candidate, path)
+    if any(v is not None and candidate[k] is None for k, v in pool.items()):
+        return 0
+    before = len(ordered(pool, seconds))
+    added = len(ordered(candidate, seconds)) - before
+    if added > 0:
+        pool.update(candidate)
+        return added
+    return 0
+
+
+def run_trials(ch, cf, work, pool, seconds, deadline, counts, direct=None):
+    # Reuse the same converted file when only the pulse filter changes.
+    prepared = None
+    tones = ()
+    trials = [(hz, alpha, False) for hz, alpha in TRIALS]
+    # The 19 Dec weak recording responded to tone rejection, while 72357
+    # only worked without it. Never filter the original control.
+    for hz, alpha, filtered in trials:
+        if time.monotonic() + 20 >= deadline:
+            counts['lrpt_budget_reached'] = 1
+            break
+        if hz == -375 and not pool:
+            continue
+        label = ('notch' if filtered else 'plain') + f'_{abs(hz)}_{round(alpha*10)}'
+        with tempfile.TemporaryDirectory(dir=work) as tmp:
+            out = Path(tmp)/'out'
+            try:
+                if prepared != (hz, filtered):
+                    prepared = None
+                    shift(ch, cf, hz, tones if filtered else ())
+                    prepared = (hz, filtered)
+                remaining = deadline - time.monotonic()
+                if remaining < 1:
+                    counts['lrpt_budget_reached'] = 1
+                    break
+                invoke(cf, out, min(150, remaining), alpha)
+                counts[label] = add_trial(pool, out.glob('*.cadu'), seconds)
+            except (subprocess.SubprocessError, OSError, ValueError) as exc:
+                LOG.warning('LRPT trial %s failed: %s', label, exc)
+                counts['lrpt_trial_errors'] = counts.get('lrpt_trial_errors', 0) + 1
+        # Give direct decoding a protected slot after the untouched control.
+        if hz == 0 and direct is not None:
+            direct()
+        if not filtered and hz == -1500 and len(pool) < seconds:
+            tones = detect(ch)
+            counts['notch_tones'] = len(tones)
+            if tones:
+                trials.extend([(-750, 0.7, True), (-1500, 0.7, True)])
+
+
+def full_rows(path):
+    """Longest run with nonzero samples in all 14 MSU-MR tiles per 8 rows."""
+    import numpy as np
+    from PIL import Image
+    with Image.open(path) as image:
+        if image.width != 1568 or image.height > 16384:
+            return 0
+        data = np.asarray(image)
+    n = len(data) // 8
+    if not n:
+        return 0
+    complete = data[:n*8].reshape(n, 8, 14, -1).any(axis=(1,3)).all(axis=1)
+    boundaries = np.flatnonzero(~np.r_[False, complete, False])
+    return int(max(np.diff(boundaries)-1)*8)
+
+
 def attempt(recording, raw, context, counts):
     if (context.get('protocol') != 'LRPT' or float(context['frequency_hz']) != 137900000
             or raw['sample_rate_hz'] != 2000000 or raw.get('sample_format') != 'ci8_interleaved'
@@ -140,27 +235,20 @@ def attempt(recording, raw, context, counts):
         counts["gain_tenths_db"] = round(float(raw["requested_gain_db"])*10)
     del values, raw_iq
     pool = {}
-    deadline = time.monotonic()+360
+    deadline = time.monotonic()+720
     with tempfile.TemporaryDirectory(dir=SCRATCH, prefix='gs-lrpt-') as name:
         work = Path(name)
         ch, cf = work/'channel.s8', work/'input.cf32'
-        extract(src, ch, offset)
-        for hz, alpha in TRIALS:
-            if time.monotonic()+20 >= deadline:
-                break
-            with tempfile.TemporaryDirectory(dir=work) as tmp:
-                out = Path(tmp)/'out'
-                shift(ch, cf, hz)
-                try:
-                    invoke(cf, out, max(1,min(150,deadline-time.monotonic())), alpha)
-                except (subprocess.SubprocessError,OSError) as exc:
-                    LOG.warning('LRPT trial %s failed: %s', hz, exc)
-                    break
-                n = sum(ingest(pool,p) for p in out.glob('*.cadu') if p.is_file())
-                counts['vcid5_'+str(hz)] = n
-                if not pool and hz == -750:
-                    break
-        supplement_raw(src, work, offset, pool, size/4000000, deadline, counts)
+        def direct():
+            supplement_raw(src, work, offset, pool, size/4000000, deadline, counts)
+
+        try:
+            extract(src, ch, offset)
+            run_trials(ch, cf, work, pool, size/4000000, deadline, counts, direct)
+        except (OSError, ValueError) as exc:
+            LOG.warning("LRPT channel trials unavailable: %s", exc)
+            if not (work/'direct').exists():
+                direct()
         frames = ordered(pool, size/4000000)
         if not frames:
             return []
@@ -170,7 +258,15 @@ def attempt(recording, raw, context, counts):
         with merged.open('xb') as f:
             f.writelines(frames)
         invoke(merged, work/'merged', 120)
-        products = collect(work/'merged'/'MSU-MR', raw['started_at'], weather=True)
+        directory = work/'merged'/'MSU-MR'
+        products = collect(directory, raw['started_at'], weather=True)
+        for channel in range(1, 7):
+            image = directory / f'MSU-MR-{channel}.png'
+            if image.is_file() and not image.is_symlink():
+                try:
+                    counts[f'full_rows_{channel}'] = full_rows(image)
+                except (OSError, ValueError) as exc:
+                    LOG.warning('LRPT row measurement skipped: %s', exc)
         for item in products:
             item['metadata'].update(pipeline='meteor_m2-x_lrpt',trial='merged',cadu_blocks=len(frames))
         LOG.info('LRPT merge %s images=%s', counts, len(products))

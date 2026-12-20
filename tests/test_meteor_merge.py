@@ -89,3 +89,60 @@ class DirectTrial(unittest.TestCase):
                 with patch("app.meteor_merge.subprocess.run", side_effect=run):
                     supplement_raw(root/"raw.iq", root, 393750, pool, 400, time.monotonic()+80, {})
                 self.assertEqual(ordered(pool,400), [frame(1),frame(2)] if mode=="good" else [frame(1)])
+
+
+class MeteorQuality(unittest.TestCase):
+    def test_trial_sequence_and_weak_signal(self):
+        from app.meteor_merge import run_trials
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            order = []
+            def run(source, out, timeout, alpha):
+                order.append(alpha)
+                out.mkdir()
+                if len(order) == 5:
+                    (out/'valid.cadu').write_bytes(bytes.fromhex('1acffc1d4005') + bytes(1018))
+            counts = {}
+            with patch('app.meteor_merge.shift') as shift, patch(
+                    'app.meteor_merge.invoke', side_effect=run), patch(
+                    'app.meteor_merge.detect', return_value=[30570]):
+                run_trials(None, None, root, {}, 400, time.monotonic()+60, counts,
+                           lambda: order.append('direct'))
+            self.assertEqual(order, [.7,'direct',.9,.7,.7,.7,.7,.7])
+            self.assertEqual(shift.call_count, 6)
+            self.assertEqual(counts['plain_1500_7'], 1)
+            self.assertEqual(counts['notch_tones'], 1)
+
+    def test_conflict_keeps_verified_baseline(self):
+        from app.meteor_merge import add_trial
+        frame = bytes.fromhex('1acffc1d4005') + bytes(1018)
+        pool = {(frame[4:6],0):frame}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/'data.cadu'
+            p.write_bytes(frame[:10]+b'x'+frame[11:]+frame[:8]+b'\1'+frame[9:])
+            self.assertEqual(add_trial(pool,[p],400),0)
+            self.assertEqual(ordered(pool,400),[frame])
+
+    def test_full_rows(self):
+        from app.meteor_merge import full_rows
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/'MSU-MR-2.png'
+            im = Image.new("L",(1568,40),120)
+            im.paste(0,(112,8,224,16))
+            im.save(path)
+            self.assertEqual(full_rows(path),24)
+
+    def test_tone_rejection(self):
+        import numpy as np
+        from app.meteor_merge import detect, shift
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/'input'
+            out = Path(d)/'output'
+            signal = 80*np.exp(2j*np.pi*np.arange(65536)/8)
+            signal.astype('F').view('f').round().astype('i1').tofile(p)
+            peaks = detect(p)
+            self.assertIn(31250, peaks)
+            shift(p,out,0,peaks)
+            result = np.fromfile(out,'F')
+            self.assertLess(float(abs(result[-8192:]).mean()), .01)

@@ -129,6 +129,12 @@ class CapturePipeline:
         dispatch_error = None
         options = {"enqueue_only": True} if enqueue_only else {}
 
+        # Prioritize the carrier with confirmed local image reception.
+        # Keep the other two hypotheses on the same wideband recording.
+        if rate >= 2_000_000:
+            contexts = sorted(contexts, key=lambda ctx: not (
+                ctx.get("protocol") == "LRPT" and ctx.get("frequency_hz") == 137900000
+                and ctx.get("norad_id") in (57166, 59051)))
         for context in contexts:
             context["capture_session_key"] = session_key
             context["capture_segment_id"] = segment_id
