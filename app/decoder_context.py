@@ -99,6 +99,21 @@ def build_decoder_contexts(segment):
                 ))
             continue
 
+        # SAMSAT-IONOSPHERE: catalogued 437.400 MHz FSK 1200 AX.25 beacon.
+        # External catalogs may omit structured modulation and framing.
+        if norad_id == 61784 and low_hz == 437_400_000:
+            contexts.append(dict(
+                norad_id=norad_id,
+                satellite_name=str(satellite_name),
+                frequency_hz=low_hz,
+                modulation="FSK",
+                protocol="AX25",
+                data_formats=[],
+                symbol_rate=1200,
+                transmitter_name=transmitter.get("transmitter_name"),
+            ))
+            continue
+
         nominal = orbcomm_frequency(norad_id, low_hz)
         if nominal is not None:
             low_hz = nominal
