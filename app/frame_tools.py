@@ -85,6 +85,43 @@ def enrich(messages, parser, norad=None):
 
         if name and interpreter.is_file():
             engines.append((str(interpreter), "kaitai", name))
+    if norad == 39444 and parser == "funcube":
+        for i in range(0, len(frames), 64):
+            batch = frames[i:i+64]
+
+            try:
+                run = subprocess.run(
+                    [
+                        "/usr/bin/python3", "-I", str(worker),
+                        "gr", "funcube_science"
+                    ],
+                    input=json.dumps(
+                        [m["payload_hex"] for m in batch]
+                    ),
+                    timeout=20,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+
+                results = json.loads(run.stdout)
+
+                if len(results) != len(batch):
+                    raise ValueError("FUNcube result count mismatch")
+
+                for msg, result in zip(batch, results):
+                    if not result:
+                        continue
+
+                    meta = msg.setdefault("metadata", {})
+                    meta["application_telemetry"] = result
+
+            except (ValueError, OSError, subprocess.SubprocessError):
+                logging.warning(
+                    "FUNcube science parser unavailable"
+                )
+                break
+
     for exe,engine,name in engines:
         for i in range(0,len(frames),64):
             batch=frames[i:i+64]

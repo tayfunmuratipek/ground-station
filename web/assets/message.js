@@ -330,6 +330,16 @@ async function addReceptionMetadata(message) {
         message[key] = extra[key];
       }
     }
+    if (extra.application_telemetry?.decoder === 'funcube_1') {
+      message.application_telemetry = extra.application_telemetry;
+
+      if (extra.funcube_whole_orbit?.decoder === 'funcube_1') {
+        message.funcube_whole_orbit = extra.funcube_whole_orbit;
+      } else {
+        delete message.funcube_whole_orbit;
+      }
+    }
+
   } catch {
     // Older records remain readable without enrichment.
   }
@@ -402,8 +412,151 @@ function protocolAnalysisPanel(message) {
 }
 
 
+
+function funcubeTelemetryPanel(message) {
+  const app = message.application_telemetry;
+
+  if (app?.decoder !== 'funcube_1') return '';
+
+  const assembly = message.funcube_whole_orbit;
+  const validAssembly =
+    assembly?.decoder === 'funcube_1' &&
+    assembly.packet_type === 'WO-ASSEMBLED' &&
+    Array.isArray(assembly.records) &&
+    assembly.records.length <= 104;
+
+  function label(key) {
+    return key
+      .replace(/_temperature_c$/, ' temperature (°C)')
+      .replace(/_/g, ' ');
+  }
+
+  function numericRows(values) {
+    if (!values || typeof values !== 'object') return '';
+
+    return Object.entries(values)
+      .filter(([, value]) =>
+        typeof value === 'number' && Number.isFinite(value)
+      )
+      .map(([key, value]) => row(label(key), value))
+      .join('');
+  }
+
+  function sampleRows(records, limit) {
+    if (!Array.isArray(records)) return '';
+
+    return records.slice(0, limit).map(record => {
+      if (!record || typeof record !== 'object') return '';
+
+      const fields = Object.entries(record)
+        .filter(([key, value]) =>
+          key !== 'sample_index' && (
+            (typeof value === 'number' && Number.isFinite(value)) ||
+            (Array.isArray(value) &&
+              value.every(v => typeof v === 'number' && Number.isFinite(v)))
+          )
+        )
+        .map(([key, value]) =>
+          row(label(key), Array.isArray(value) ? value.join(', ') : value)
+        )
+        .join('');
+
+      return `<details style="margin-top:8px">
+        <summary>Sample ${Number.isInteger(record.sample_index)
+          ? record.sample_index + 1 : '?'}</summary>
+        <dl class="details telemetry-grid">${fields}</dl>
+      </details>`;
+    }).join('');
+  }
+
+  const sourceIds = validAssembly &&
+    Array.isArray(assembly.source_message_ids)
+      ? assembly.source_message_ids
+          .filter(id => Number.isSafeInteger(id) && id > 0)
+          .join(', ')
+      : '';
+
+  return `
+    <div style="margin-top:20px">
+      <h3>FUNcube-1 · Scientific telemetry</h3>
+
+      <p class="panel-note">
+        Experimental decoding. Temperature conversions use the
+        gr-satellites FUNcube parser. Raw sensor counts are not
+        calibrated physical measurements. Independent scientific
+        validation is pending.
+      </p>
+
+      <dl class="details telemetry-grid">
+        ${row('Packet type', app.packet_type)}
+        ${row('Sequence candidate', app.sequence_candidate)}
+        ${row('Calibration source', app.calibration_source)}
+        ${row('Measurement time', 'Unknown')}
+        ${row('Scientific validation', 'Pending')}
+      </dl>
+
+      ${app.decoded_text ? `
+        <h3>Fitter message</h3>
+        <dl class="details telemetry-grid">
+          ${row('Decoded text', app.decoded_text)}
+        </dl>` : ''}
+
+      ${app.numeric_fields ? `
+        <h3 style="margin-top:20px">Realtime telemetry</h3>
+        <dl class="details telemetry-grid">
+          ${numericRows(app.numeric_fields)}
+        </dl>` : ''}
+
+      ${Array.isArray(app.records) && app.records.length ? `
+        <h3 style="margin-top:20px">Frame measurements</h3>
+        <p class="panel-note">
+          Individual frame samples. These may also appear in
+          the reconstructed Whole Orbit dataset.
+        </p>
+        ${sampleRows(app.records, 20)}
+      ` : ''}
+
+      ${validAssembly ? `
+        <h3 style="margin-top:20px">Whole Orbit recovery</h3>
+
+        <dl class="details telemetry-grid">
+          ${row('Status', assembly.complete === true
+            ? 'Complete' : 'Partial')}
+          ${row('Recovered packets',
+            assembly.chunk_count + ' / 12')}
+          ${row('Recovered samples',
+            assembly.record_count + ' / 104')}
+          ${row('Cross-frame recovered samples',
+            assembly.recovered_cross_frame_records)}
+          ${row('First reception (UTC)',
+            assembly.first_reception_at)}
+          ${row('Last reception (UTC)',
+            assembly.last_reception_at)}
+          ${row('Assembly scope', assembly.assembly_scope)}
+          ${row('Source message IDs', sourceIds)}
+          ${row('Measurement timestamps', 'Unknown')}
+        </dl>
+
+        <p class="panel-note">
+          Reception timestamps are not measurement timestamps.
+          Reconstructed samples are not additional satellite messages.
+        </p>
+
+        <details style="margin-top:15px">
+          <summary>View reconstructed measurements
+            (${assembly.records.length})</summary>
+          ${sampleRows(assembly.records, 104)}
+        </details>
+      ` : ''}
+    </div>`;
+}
+
 function applicationTelemetryPanel(message) {
   const app = message.application_telemetry;
+
+  if (app?.decoder === 'funcube_1') {
+    return funcubeTelemetryPanel(message);
+  }
 
   if (!app || typeof app !== 'object') return '';
 
