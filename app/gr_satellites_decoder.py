@@ -606,10 +606,27 @@ class GrSatellitesDecoder:
                         decoded = parse(body)
                         if decoded:
                             meta["application_telemetry"] = decoded
+                transport_chunks = []
+
+                if str(channel_context.get("protocol") or "").upper() in {
+                    "SATYAML.LILACSAT-1",
+                    "LILACSAT-1",
+                }:
+                    from app.kiss_transport import reconstruct
+
+                    transport_chunks = messages
+                    messages, transport_stats = reconstruct(transport_chunks)
+
+                    counts["transport_chunks"] = len(transport_chunks)
+                    counts["transport_candidates"] = len(messages)
+                    counts["transport_invalid_escape"] = transport_stats["invalid_escape"]
+                    counts["transport_incomplete"] = transport_stats["incomplete"]
+                    counts["transport_oversized"] = transport_stats["oversized"]
+
                 frame_tools.enrich(messages, parser, normalized_metadata["norad_id"])
                 from app.ssdv import extend
                 extend(messages,context,normalized_metadata["started_at"])
-                return messages + products
+                return transport_chunks + messages + products
 
 
 def load_supported_norad_ids(
