@@ -232,7 +232,11 @@ def main():
                 row = db.execute("""
                     SELECT
                         json_extract(m.metadata, '$.verified'),
-                        b.confirmed_at
+                        b.confirmed_at,
+                        json_extract(
+                            m.metadata,
+                            '$.verification.publication_status'
+                        )
                     FROM messages m
                     JOIN public_publish_queue q
                         ON q.message_id = m.id
@@ -241,7 +245,14 @@ def main():
                     WHERE m.id = ?
                 """, (mid,)).fetchone()
 
-                if not row or row[0] != 0 or not row[1]:
+                if (
+                    not row
+                    or not row[1]
+                    or (
+                        row[0] != 0
+                        and row[2] != "technical_only"
+                    )
+                ):
                     raise ValueError(
                         f"Message {mid} is not eligible"
                     )

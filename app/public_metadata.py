@@ -668,6 +668,10 @@ def publish_metadata(db_path, config_path, cache):
                     WHERE m.decode_status = 'decoded'
                       AND json_extract(m.metadata, '$.verified') IS NOT 0
                       AND json_extract(m.metadata, '$.crc_valid') IS NOT 0
+                      AND json_extract(m.metadata, '$.crc_ok') IS NOT 0
+                      AND json_extract(m.metadata, '$.protocol_analysis.structure_valid') IS NOT 0
+                      AND COALESCE(json_extract(m.metadata, '$.application_telemetry.identity_status'), '') != 'mismatch'
+                      AND COALESCE(json_extract(m.metadata, '$.verification.publication_status'), '') != 'technical_only'
                       AND b.confirmed_at IS NOT NULL
                     ORDER BY m.id DESC
                 """).fetchall()
