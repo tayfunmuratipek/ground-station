@@ -576,6 +576,21 @@ def publish_metadata(db_path, config_path, cache):
             target = checkout / PUBLIC_PATH / "metadata"
             target.mkdir(parents=True, exist_ok=True)
 
+            registry_path = target.parent / "retractions.json"
+            withdrawn = {}
+
+            if registry_path.is_file():
+                registry = json.loads(registry_path.read_text())
+
+                if (
+                    not isinstance(registry, dict)
+                    or registry.get("schema_version") != 1
+                    or not isinstance(registry.get("messages"), dict)
+                ):
+                    raise ValueError("Invalid retraction registry")
+
+                withdrawn = registry["messages"]
+
             conn = sqlite3.connect(
                 Path(db_path).resolve().as_uri() + "?mode=ro",
                 uri=True,
@@ -594,6 +609,8 @@ def publish_metadata(db_path, config_path, cache):
                     JOIN public_publish_batches b
                       ON b.id = q.batch_id
                     WHERE m.decode_status = 'decoded'
+                      AND json_extract(m.metadata, '$.verified') IS NOT 0
+                      AND json_extract(m.metadata, '$.crc_valid') IS NOT 0
                       AND b.confirmed_at IS NOT NULL
                     ORDER BY m.id DESC
                 """).fetchall()
@@ -601,6 +618,9 @@ def publish_metadata(db_path, config_path, cache):
                 enricher = PublicMetadata(config_path)
 
                 for row in rows:
+                    if f"msg-{row['id']}" in withdrawn:
+                        continue
+
                     try:
                         path = target / f"msg-{row['id']}.json"
 

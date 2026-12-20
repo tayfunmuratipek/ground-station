@@ -1,0 +1,132 @@
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from app.public_retraction import retract
+from app.public_publish import load_index, page_messages
+
+
+class PublicRetractionTests(unittest.TestCase):
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+
+        self.public = Path(self.temp.name) / "public"
+        shutil.copytree("web/data/public", self.public)
+
+        self.before = json.loads(
+            (self.public / "latest.json").read_text()
+        )
+
+        self.original_ids = self.archive_ids()
+
+        if "msg-5181" not in self.original_ids:
+            self.skipTest("Historical reception already withdrawn")
+
+        self.receipts = {
+            path.name: path.read_bytes()
+            for path in (self.public / "publications").glob("*.json")
+        }
+
+        self.result = retract(
+            self.public,
+            ["msg-5181"],
+            "fossasat_payload_identity_mismatch",
+        )
+
+        self.after = json.loads(
+            (self.public / "latest.json").read_text()
+        )
+
+    def archive_ids(self):
+        archive = self.public / "messages"
+
+        index = load_index(
+            (archive / "index.json").read_bytes()
+        )
+
+        ids = set()
+
+        for path, entry in index.items():
+            messages = page_messages(
+                path, (archive / path).read_bytes()
+            )
+
+            self.assertEqual(len(messages), entry["count"])
+
+            for message in messages:
+                self.assertNotIn(message["id"], ids)
+                ids.add(message["id"])
+
+        return ids
+
+    def test_only_target_removed(self):
+        self.assertEqual(
+            self.archive_ids(),
+            self.original_ids - {"msg-5181"}
+        )
+
+    def test_correct_message_preserved(self):
+        self.assertIn("msg-5182", self.archive_ids())
+
+    def test_message_counter(self):
+        self.assertEqual(
+            self.after["total_messages"],
+            self.before["total_messages"] - 1
+        )
+
+    def test_pass_counter(self):
+        self.assertLessEqual(
+            self.after["total_passes"],
+            self.before["total_passes"]
+        )
+
+    def test_satellite_counter(self):
+        self.assertLessEqual(
+            self.after["total_satellites"],
+            self.before["total_satellites"]
+        )
+
+    def test_receipts_preserved(self):
+        for name, content in self.receipts.items():
+            self.assertEqual(
+                (self.public / "publications" / name).read_bytes(),
+                content
+            )
+
+    def test_metadata_removed(self):
+        self.assertFalse(
+            (self.public / "metadata/msg-5181.json").exists()
+        )
+
+    def test_retraction_registry(self):
+        registry = json.loads(
+            (self.public / "retractions.json").read_text()
+        )
+
+        self.assertIn("msg-5181", registry["messages"])
+
+    def test_pass_references(self):
+        archive = self.public / "messages"
+
+        index = load_index(
+            (archive / "index.json").read_bytes()
+        )
+
+        ids = self.archive_ids()
+
+        passes = json.loads(
+            (self.public / "passes.json").read_text()
+        )["passes"]
+
+        for group in passes:
+            for item in group["items"]:
+                self.assertIn(item["id"], ids)
+                self.assertIn(item["archive_page"], index)
+
+
+if __name__ == "__main__":
+    unittest.main()
