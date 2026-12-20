@@ -9,7 +9,8 @@ FIELD = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,62}")
 SCIENCE = re.compile(
     r"temp|volt|current|batt|power|uptime|rssi|solar|panel|cell|charge|ibus|vbus|vbat|ibat|"
     r"vboost|curin|curout|sun|magnet|gyro|accel|bdot|adcs|attitude|quaternion|torque|"
-    r"radiat|dose|geiger|sensor|experiment|payload_data|pressure|humidity|light|flux|"
+    r"radiat|radioactivity|dose|geiger|sensor|experiment|payload_data|pressure|humidity|light|flux|"
+    r"gamma|spectromet|photon|ionospher|plasma|irradiance|particle|neutron|proton|electron|angular_velocity|"
     r"altitude|latitude|longitude|velocity|gps|gnss|health|status|fault|error|reset|boot|"
     r"watchdog|safe_mode|subsystem|packets_|eps|thermal|valid|timestamp|"
     r"(?:^|[._])(?:lat|lon|lng|alt|speed|state|mode|obc|mppt|imu|rtc|adc|vcc|pa|rx|tx)(?:[._]|$)", re.I)

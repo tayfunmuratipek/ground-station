@@ -88,9 +88,14 @@
             9600
           ],
           "parser": "sakhacubecholbon",
-          "science_payload_verified": false
+          "science_payload_verified": false,
+          "parser_engine": "kaitai",
+          "parser_available_verified": true
         }
-      ]
+      ],
+      "kaitai_parser": "sakhacubecholbon",
+      "kaitai_import_verified": true,
+      "science_payload_verified": false
     },
     "55012": {
       "name": "CONNECTA T1.2",
@@ -151,10 +156,22 @@
           "baudrates": [
             9600
           ],
-          "parser": "erminaz",
-          "parser_available_verified": false
+          "parser": "erminaz2",
+          "parser_available_verified": true,
+          "parser_engine": "kaitai",
+          "science_payload_verified": false,
+          "science_categories": [
+            "magnetic_field",
+            "radiation",
+            "sensor_temperature",
+            "acceleration",
+            "angular_velocity"
+          ]
         }
-      ]
+      ],
+      "kaitai_parser": "erminaz2",
+      "kaitai_import_verified": true,
+      "science_payload_verified": false
     },
     "101095": {
       "name": "ERMINAZ-2V",
@@ -173,10 +190,22 @@
           "baudrates": [
             9600
           ],
-          "parser": "erminaz",
-          "parser_available_verified": false
+          "parser": "erminaz2",
+          "parser_available_verified": true,
+          "parser_engine": "kaitai",
+          "science_payload_verified": false,
+          "science_categories": [
+            "magnetic_field",
+            "radiation",
+            "sensor_temperature",
+            "acceleration",
+            "angular_velocity"
+          ]
         }
-      ]
+      ],
+      "kaitai_parser": "erminaz2",
+      "kaitai_import_verified": true,
+      "science_payload_verified": false
     },
     "101094": {
       "name": "ERMINAZ-2X",
@@ -195,10 +224,22 @@
           "baudrates": [
             9600
           ],
-          "parser": "erminaz",
-          "parser_available_verified": false
+          "parser": "erminaz2",
+          "parser_available_verified": true,
+          "parser_engine": "kaitai",
+          "science_payload_verified": false,
+          "science_categories": [
+            "magnetic_field",
+            "radiation",
+            "sensor_temperature",
+            "acceleration",
+            "angular_velocity"
+          ]
         }
-      ]
+      ],
+      "kaitai_parser": "erminaz2",
+      "kaitai_import_verified": true,
+      "science_payload_verified": false
     },
     "68796": {
       "name": "ARICA-2",
@@ -215,9 +256,16 @@
           ],
           "baudrates": [
             4800
-          ]
+          ],
+          "parser": "arica2",
+          "parser_engine": "kaitai",
+          "parser_available_verified": true,
+          "science_payload_verified": false
         }
-      ]
+      ],
+      "kaitai_parser": "arica2",
+      "kaitai_import_verified": true,
+      "science_payload_verified": false
     },
     "68446": {
       "name": "HADES-SA",
