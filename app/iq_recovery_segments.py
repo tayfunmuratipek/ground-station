@@ -192,3 +192,90 @@ def reserve_recovery_segment(
         ))
 
         return cursor.lastrowid
+
+
+def finalize_recovery_segment(storage, segment_id, iq_path, manifest_path, *, database_path=None):
+    """Attach an independently verified snapshot. Never reopen the original segment."""
+    from app.iq_recovery_copy import create_recovery_copy
+    from app.iq_recovery_manifest import read_manifest
+
+    manifest = read_manifest(manifest_path)
+    source = manifest["metadata"]
+    original = source.get("capture_segment_id")
+    rid = manifest["recording_id"]
+    key = source.get("capture_session_key")
+    if type(segment_id) is not int or type(original) is not int or not key:
+        raise RecoverySegmentError("Missing recovery identity")
+
+    def check(db):
+        row = db.execute("""
+            SELECT r.status,r.metadata,r.iq_file_path,o.metadata AS owner,
+                   o.status AS original_status,c.status AS session_status,c.next_retry_at
+            FROM capture_segments r
+            JOIN capture_segments o ON o.capture_session_key=r.capture_session_key
+            JOIN capture_sessions c ON c.session_key=r.capture_session_key
+            WHERE r.id=? AND o.id=? AND r.capture_session_key=?
+        """, (segment_id, original, key)).fetchone()
+        if not row or row["session_status"] not in ("completed","failed","cancelled","expired") or row["next_retry_at"] is not None:
+            raise RecoverySegmentError("Session mismatch or retry active")
+        owner = json.loads(row["owner"])
+        meta = json.loads(row["metadata"])
+        attempts = [owner, *owner.get("previous_iq_attempts", [])]
+        if (row["original_status"] not in ("completed","failed","cancelled")
+                or (row["original_status"] == "completed" and owner.get("recording_id") == rid)
+                or sum(a.get("recording_id") == rid for a in attempts) != 1
+                or owner.get("recovery_state") is not None
+                or meta.get("original_capture_segment_id") != original
+                or meta.get("recovery_original_recording_id") != rid
+                or meta.get("recording_id") != rid + "_recovered"
+                or meta.get("recovered_partial") is not True):
+            raise RecoverySegmentError("Recording ownership mismatch")
+        if (row["status"], meta.get("recovery_state")) not in (
+                ("planned","reserved"), ("completed","finalized")):
+            raise RecoverySegmentError("Unexpected reservation state")
+        return row, meta
+
+    with database.get_connection(database_path) as db:
+        row, meta = check(db)
+        if row["status"] == "completed":
+            return False
+
+    # No SQLite writer lock during the potentially multi-GB copy.
+    rec = create_recovery_copy(storage, iq_path, manifest_path, recovery_segment_id=segment_id)
+    info = rec["metadata"]
+    start = datetime.fromisoformat(manifest["started_at"]).astimezone(timezone.utc)
+    if (info.get("recording_id") != rid + "_recovered"
+            or info.get("original_iq_sha256") != rec["sha256"]
+            or info.get("started_at") != start.isoformat()
+            or info.get("capture_segment_id") != segment_id
+            or info.get("original_capture_segment_id") != original
+            or info.get("original_recording_id") != rid
+            or info.get("sample_count") * 2 != rec["file_size_bytes"]
+            or any(info.get(k) != source.get(k) for k in (
+                "capture_session_key", "sample_rate_hz", "center_frequency_hz",
+                "sample_format", "device_name", "gain_db", "transmitters", "norad_id"))):
+        raise RecoverySegmentError("Recovered sidecar mismatch")
+
+    with database.get_connection(database_path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        row, meta = check(db)
+        if row["status"] == "completed":
+            return False
+        if row["iq_file_path"] is not None:
+            raise RecoverySegmentError("Reservation already owns a file")
+        meta.update(recovery_state="finalized", iq_verified=True,
+                    iq_sha256=rec["sha256"], iq_metadata_file_path=rec["metadata_file_path"],
+                    sample_count=info["sample_count"], actual_end_time=None,
+                    sample_duration_seconds=info["sample_duration_seconds"],
+                    capture_complete=False, rf_signal_verified=False,
+                    original_checksum_verified=False,
+                    decode_dispatch_pending=bool(info.get("transmitters")))
+        db.execute("""
+            UPDATE capture_segments SET status='completed', started_at=?, ended_at=NULL,
+                sample_rate_hz=?, center_frequency_hz=?, device_name=?, gain_db=?,
+                iq_file_path=?, file_size_bytes=?, metadata=?, updated_at=CURRENT_TIMESTAMP
+            WHERE id=?
+        """, (start.isoformat(), info["sample_rate_hz"], info["center_frequency_hz"],
+              info.get("device_name"), info.get("gain_db"), rec["iq_file_path"],
+              rec["file_size_bytes"], json.dumps(meta, sort_keys=True), segment_id))
+    return True

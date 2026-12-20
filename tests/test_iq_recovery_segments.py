@@ -363,6 +363,64 @@ class RecoverySegmentTests(unittest.TestCase):
         with self.assertRaises(RecoverySegmentError):
             self.reserve(original)
 
+    def interrupted(self, key="original"):
+        from app.iq_storage import IQStorage
+        from app.iq_recovery_manifest import write_manifest
+        self.storage = IQStorage(Path(database.DATABASE_PATH).parent, min_free_bytes=0)
+        self.original = self.prepare()
+        self.start = datetime.fromisoformat(self.session["start_at"])
+        data = dict(norad_id=57166, satellite_name="METEOR-M2 3",
+                    sample_rate_hz=2000000, center_frequency_hz=137900000,
+                    sample_format="ci8_interleaved", device_name="test SDR",
+                    capture_segment_id=self.original, capture_session_key=key,
+                    transmitters=[dict(norad_id=57166, satellite_name="METEOR-M2 3",
+                                       low_hz=137900000, mode="OQPSK", protocol="LRPT")])
+        folder = self.storage._recording_directory(data, self.start)
+        self.iq = folder / "capture_original001.iq.partial"
+        self.iq.write_bytes(bytes(range(256))*16)
+        self.manifest = folder / "capture_original001.recovery.json"
+        write_manifest(self.manifest, "original001", data, self.start)
+        self.sid = self.reserve(self.original)
+
+    def finish(self):
+        from app.iq_recovery_segments import finalize_recovery_segment
+        return finalize_recovery_segment(self.storage, self.sid, self.iq, self.manifest)
+
+    def test_finalization_preserves_original_and_dispatches_once(self):
+        self.interrupted()
+        original = database.get_capture_segment(self.original)
+        self.assertTrue(self.finish())
+        self.assertFalse(self.finish())
+        self.assertEqual(database.get_capture_segment(self.original), original)
+        row = database.get_capture_segment(self.sid)
+        self.assertEqual(row["started_at"], self.start.isoformat())
+        self.assertIsNone(row["ended_at"])
+        self.assertTrue(row["metadata"]["iq_verified"])
+        self.assertFalse(row["metadata"]["rf_signal_verified"])
+        self.assertFalse(row["metadata"]["capture_complete"])
+        self.assertEqual(Path(row["iq_file_path"]).read_bytes(), self.iq.read_bytes())
+        self.assertEqual([r["id"] for r in database.get_pending_decode_dispatches()], [self.sid])
+        database.record_decode_dispatch_result(self.sid)
+        self.assertFalse(self.finish())
+        self.assertFalse(database.get_pending_decode_dispatches())
+
+    def test_wrong_session_cannot_finalize(self):
+        self.interrupted("other")
+        with self.assertRaises(RecoverySegmentError):
+            self.finish()
+        self.assertFalse(database.get_pending_decode_dispatches())
+
+    def test_corrupt_existing_copy_stays_reserved(self):
+        from app.iq_recovery_copy import create_recovery_copy
+        from app.iq_storage import IQStorageError
+        self.interrupted()
+        rec = create_recovery_copy(self.storage, self.iq, self.manifest, recovery_segment_id=self.sid)
+        Path(rec["iq_file_path"]).write_bytes(bytes(4096))
+        with self.assertRaises(IQStorageError):
+            self.finish()
+        self.assertFalse(database.get_pending_decode_dispatches())
+        self.assertEqual(database.get_capture_segment(self.sid)["metadata"]["recovery_state"], "reserved")
+
 
 if __name__ == "__main__":
     unittest.main()
