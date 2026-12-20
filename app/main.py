@@ -226,6 +226,9 @@ def start_ground_station():
         scratch_max_bytes=limits.get("scratch_max_bytes", 2 * 1024**3),
         scratch_min_free_bytes=limits.get("scratch_min_free_bytes", 512 * 1024**2),
         scratch_volume=scratch_volume,
+        custom_profile_directory=(
+            Path(__file__).resolve().parents[1] / "config" / "satyaml"
+        ),
     )
 
     frequency_tracker = FrequencyTracker(tracker)
@@ -239,6 +242,7 @@ def start_ground_station():
         decoder_registry=decoder_registry if source_factory is not None else None,
         live_backlog=outstanding if source_factory else None,
         visibility=config["sdr"].get("visibility_deg", [90, 270, 20]) if source_factory else None,
+        science_first=config["sdr"].get("science_first", False) is True,
     )
 
     decoder_pipeline = DecoderPipeline(

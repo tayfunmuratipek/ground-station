@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "policy": "science_first",
+  "satellites": {
+    "57166": {
+      "name": "METEOR-M2 3",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 137900000,
+          "tolerance_hz": 15000,
+          "category": "earth_imagery",
+          "score": 100,
+          "status": "observed",
+          "modes": [
+            "LRPT"
+          ],
+          "preferred": true
+        },
+        {
+          "frequency_hz": 137100000,
+          "tolerance_hz": 15000,
+          "category": "earth_imagery",
+          "score": 100,
+          "status": "alternate",
+          "modes": [
+            "LRPT"
+          ],
+          "preferred": false
+        }
+      ]
+    },
+    "59051": {
+      "name": "METEOR-M2 4",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 137900000,
+          "tolerance_hz": 15000,
+          "category": "earth_imagery",
+          "score": 100,
+          "status": "observed",
+          "modes": [
+            "LRPT"
+          ],
+          "preferred": true
+        },
+        {
+          "frequency_hz": 137100000,
+          "tolerance_hz": 15000,
+          "category": "earth_imagery",
+          "score": 100,
+          "status": "alternate",
+          "modes": [
+            "LRPT"
+          ],
+          "preferred": false
+        }
+      ]
+    },
+    "67290": {
+      "name": "SAKHACUBE-CHOLBON",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 437350000,
+          "tolerance_hz": 15000,
+          "category": "space_imagery",
+          "score": 80,
+          "status": "observed",
+          "modes": [
+            "SSTV"
+          ]
+        },
+        {
+          "frequency_hz": 437350000,
+          "tolerance_hz": 15000,
+          "category": "gamma_spectrometry",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "FSK",
+            "GMSK",
+            "GMSK USP"
+          ],
+          "baudrates": [
+            2400,
+            9600
+          ],
+          "parser": "sakhacubecholbon",
+          "science_payload_verified": false
+        }
+      ]
+    },
+    "55012": {
+      "name": "CONNECTA T1.2",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 401525000,
+          "tolerance_hz": 15000,
+          "category": "space_messages",
+          "score": 80,
+          "status": "locally_decoded",
+          "modes": [
+            "GFSK"
+          ],
+          "baudrates": [
+            4800
+          ]
+        }
+      ]
+    },
+    "39444": {
+      "name": "FUNcube-1",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 145935000,
+          "tolerance_hz": 15000,
+          "category": "thermal_experiment",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "BPSK",
+            "DBPSK"
+          ],
+          "baudrates": [
+            1200
+          ],
+          "parser": "funcube"
+        }
+      ]
+    },
+    "101098": {
+      "name": "ERMINAZ-2U",
+      "identity_status": "provisional",
+      "channels": [
+        {
+          "frequency_hz": 435900000,
+          "tolerance_hz": 15000,
+          "category": "magnetic_field",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "FSK",
+            "GMSK"
+          ],
+          "baudrates": [
+            9600
+          ],
+          "parser": "erminaz",
+          "parser_available_verified": false
+        }
+      ]
+    },
+    "101095": {
+      "name": "ERMINAZ-2V",
+      "identity_status": "provisional",
+      "channels": [
+        {
+          "frequency_hz": 145920000,
+          "tolerance_hz": 15000,
+          "category": "magnetic_field",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "FSK",
+            "GMSK"
+          ],
+          "baudrates": [
+            9600
+          ],
+          "parser": "erminaz",
+          "parser_available_verified": false
+        }
+      ]
+    },
+    "101094": {
+      "name": "ERMINAZ-2X",
+      "identity_status": "provisional",
+      "channels": [
+        {
+          "frequency_hz": 145960000,
+          "tolerance_hz": 15000,
+          "category": "magnetic_field",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "FSK",
+            "GMSK"
+          ],
+          "baudrates": [
+            9600
+          ],
+          "parser": "erminaz",
+          "parser_available_verified": false
+        }
+      ]
+    },
+    "68796": {
+      "name": "ARICA-2",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 436830000,
+          "tolerance_hz": 15000,
+          "category": "gamma_detector",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "GMSK"
+          ],
+          "baudrates": [
+            4800
+          ]
+        }
+      ]
+    },
+    "68446": {
+      "name": "HADES-SA",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 436875000,
+          "tolerance_hz": 15000,
+          "category": "space_imagery_audio",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "FSK",
+            "SSDV"
+          ]
+        }
+      ]
+    },
+    "59112": {
+      "name": "SONATE-2",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 145880000,
+          "tolerance_hz": 15000,
+          "category": "space_imagery",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "SSTV"
+          ]
+        }
+      ]
+    },
+    "61781": {
+      "name": "ASRTU-1",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 436210000,
+          "tolerance_hz": 15000,
+          "category": "imagery_candidate",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "BPSK"
+          ]
+        }
+      ]
+    },
+    "61784": {
+      "name": "SamSat-Ionosphere",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 437400000,
+          "tolerance_hz": 15000,
+          "category": "ionosphere",
+          "score": 60,
+          "status": "experimental",
+          "modes": [
+            "FSK"
+          ]
+        }
+      ]
+    },
+    "39430": {
+      "name": "GOMX-1",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 437250000,
+          "tolerance_hz": 15000,
+          "category": "magnetic_field",
+          "score": 60,
+          "status": "experimental",
+          "modes": [],
+          "enabled": false,
+          "reason": "Frequency and payload verification pending"
+        }
+      ]
+    },
+    "25544": {
+      "name": "ISS",
+      "identity_status": "matched",
+      "channels": [
+        {
+          "frequency_hz": 145800000,
+          "tolerance_hz": 15000,
+          "category": "space_imagery",
+          "score": 95,
+          "status": "event_required",
+          "modes": [
+            "SSTV"
+          ]
+        }
+      ]
+    }
+  }
+}

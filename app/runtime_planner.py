@@ -8,6 +8,7 @@ from app.database import (
 )
 from app.decoder_context import build_decoder_contexts
 from app.rf_window_selector import RFWindowSelector
+from app.science_priority import science_priority
 from app.pass_window import live_window
 from app.signal_identity import build_signal_key
 from app.satellite_identity import has_identity_conflict
@@ -57,6 +58,7 @@ class RuntimePlanner:
         live_backlog=None,
         uhf_until=None,
         visibility=None,
+        science_first=False,
     ):
         self.bandwidth_hz = int(bandwidth_hz)
         self.lookahead_seconds = int(lookahead_seconds)
@@ -67,6 +69,7 @@ class RuntimePlanner:
         self.live_backlog = live_backlog
         self.uhf_until = uhf_until
         self.visibility = visibility
+        self.science_first = science_first
 
         # Override when the spacecraft operator changes its active downlink.
         self.lrpt = {entry.strip() for entry in os.environ.get(
@@ -75,7 +78,21 @@ class RuntimePlanner:
             bandwidth_hz=self.bandwidth_hz,
             lookahead_seconds=self.lookahead_seconds,
             guard_hz=guard_hz,
+            priority_function=(
+                self.reception_priority
+                if self.science_first else None
+            ),
         )
+
+    def reception_priority(self, task):
+        if self.science_first:
+            return science_priority(task)
+        return priority_rank(task)
+
+    def reservation_required(self, task):
+        if self.science_first:
+            return self.reception_priority(task) >= 60
+        return is_priority(task)
 
     def _has_compatible_decoder(self, task):
         if (task["norad_id"] in (57166, 59051)
@@ -193,9 +210,9 @@ class RuntimePlanner:
                     0 < (parse(t["set_at"]) - max(now, parse(t["rise_at"]))).total_seconds() <= 1200]
                 compatible_count = len(compatible)
                 priority_reservations = [
-                    (parse(t["rise_at"]) - timedelta(seconds=60 if priority_rank(t) == 2 else 20), priority_rank(t))
+                    (parse(t["rise_at"]) - timedelta(seconds=60 if priority_rank(t) == 2 else 20), self.reception_priority(t))
                     for t in compatible
-                    if is_priority(t) and parse(t["rise_at"]) > now
+                    if self.reservation_required(t) and parse(t["rise_at"]) > now
                 ]
                 if priority_reservations:
                     reserve = min(start for start, rank in priority_reservations)
@@ -206,7 +223,7 @@ class RuntimePlanner:
                     if imminent_rank:
                         compatible = [
                             t for t in compatible
-                            if priority_rank(t) >= imminent_rank
+                            if self.reception_priority(t) >= imminent_rank
                         ]
                 active = [t for t in compatible if parse(t["rise_at"]) <= now]
                 orbital = [t for t in active if any(
@@ -216,7 +233,13 @@ class RuntimePlanner:
                     })
                 )]
                 meteor = [t for t in active if priority_rank(t) == 2]
-                primary = [t for t in meteor if t["center_frequency_hz"] == 137100000]
+                primary_frequency = (
+                    137900000 if self.science_first else 137100000
+                )
+                primary = [
+                    t for t in meteor
+                    if t["center_frequency_hz"] == primary_frequency
+                ]
                 # Give recordings with a data decoder priority over voice-only tasks.
                 digital = [t for t in active if any(
                     ctx["protocol"] != "AUDIO" for ctx in build_decoder_contexts({
@@ -228,16 +251,22 @@ class RuntimePlanner:
                 vhf_orbital = [t for t in orbital if priority_rank(t) == 1]
                 vhf_digital = [t for t in digital if priority_rank(t) == 1]
 
-                for group in (
-                    primary,
-                    meteor,
-                    vhf_orbital,
-                    vhf_digital,
-                    vhf,
-                    orbital,
-                    digital,
-                    active,
-                ):
+                groups = (
+                    (primary, meteor, active)
+                    if self.science_first
+                    else (
+                        primary,
+                        meteor,
+                        vhf_orbital,
+                        vhf_digital,
+                        vhf,
+                        orbital,
+                        digital,
+                        active,
+                    )
+                )
+
+                for group in groups:
                     if group:
                         selection = self.selector.select(group, now=now)
                         if selection is not None:
@@ -250,7 +279,7 @@ class RuntimePlanner:
                         future = [
                             t for t in future
                             if not any(
-                                rank > priority_rank(t)
+                                rank > self.reception_priority(t)
                                 and start <= parse(t["rise_at"])
                                 for start, rank in priority_reservations
                             )
@@ -261,10 +290,18 @@ class RuntimePlanner:
                         selection = self.selector.select([task], now=now)
                         if selection is None:
                             continue
-                        weather_anchor = is_priority(task)
+                        weather_anchor = (
+                            priority_rank(task) == 2
+                            if self.science_first
+                            else is_priority(task)
+                        )
                         if not weather_anchor:
                             group = [t for t in future
-                                     if not is_priority(t)
+                                     if (
+                                          priority_rank(t) != 2
+                                          if self.science_first
+                                          else not is_priority(t)
+                                      )
                                      and parse(t["rise_at"]) < parse(task["set_at"])
                                      and parse(t["set_at"]) > parse(task["rise_at"])]
                             # Only accept a wider selection that retains the anchor.
@@ -337,7 +374,10 @@ class RuntimePlanner:
                 high_hz=138_506_250,
                 bandwidth_hz=2_000_000,
             )
-        selected_rank = max(priority_rank(t) for t in selection["tasks"])
+        selected_rank = max(
+            self.reception_priority(t)
+            for t in selection["tasks"]
+        )
         higher_reservations = [
             start for start, rank in priority_reservations
             if rank > selected_rank

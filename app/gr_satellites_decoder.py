@@ -446,7 +446,11 @@ class GrSatellitesDecoder:
             required = set(transmitter.get("transports") or [])
             unused = set(transports) - required
 
-            if len(installed["transmitters"]) > 1 or unused:
+            if (
+                len(installed["transmitters"]) > 1
+                or unused
+                or satellite in getattr(self, "custom_profile_ids", set())
+            ):
                 selected = dict(
                     installed, transmitters={name: transmitter},
                 )
@@ -700,6 +704,7 @@ def register_gr_satellites_decoder(
     scratch_max_bytes=2 * 1024**3,
     scratch_min_free_bytes=512 * 1024**2,
     scratch_volume=None,
+    custom_profile_directory=None,
 ):
     executable_path = Path(executable)
     profile_directory = (
@@ -738,6 +743,48 @@ def register_gr_satellites_decoder(
 
     carriers, decoder.parsers, decoder.waveforms = (installed_carriers(profile_directory)
         if available else ({}, {}, {}))
+    decoder.custom_profile_ids = set()
+
+    if available and custom_profile_directory is not None:
+        custom_directory = Path(custom_profile_directory)
+        supported_norad_ids = set(supported_norad_ids)
+
+        custom_carriers, custom_parsers, custom_waveforms = (
+            installed_carriers(str(custom_directory))
+        )
+
+        approved_ids = {
+            101098,  # ERMINAZ-2U
+            101095,  # ERMINAZ-2V
+            101094,  # ERMINAZ-2X
+            67290,   # SAKHACUBE-CHOLBON
+            59112,   # SONATE-2
+            61781,   # ASRTU-1
+        }
+
+        carriers = dict(carriers)
+        decoder.parsers = dict(decoder.parsers)
+        decoder.waveforms = dict(decoder.waveforms)
+
+        for nid in approved_ids:
+            if nid not in custom_waveforms:
+                continue
+
+            if not custom_carriers.get(nid):
+                continue
+
+            if nid in supported_norad_ids:
+                continue
+
+            carriers[nid] = custom_carriers[nid]
+            decoder.waveforms[nid] = custom_waveforms[nid]
+
+            if nid in custom_parsers:
+                decoder.parsers[nid] = custom_parsers[nid]
+
+            supported_norad_ids.add(nid)
+            decoder.custom_profile_ids.add(nid)
+
     decoder.enable_direwolf = True
     definition = DecoderDefinition(
         name="gr-satellites",
@@ -753,6 +800,7 @@ def register_gr_satellites_decoder(
             "output_format": "KISS",
             "profile_directory": profile_directory,
             "profile_count": len(supported_norad_ids),
+            "custom_profile_count": len(decoder.custom_profile_ids),
             "profile_error": profile_error,
         },
         waveforms=decoder.waveforms,
