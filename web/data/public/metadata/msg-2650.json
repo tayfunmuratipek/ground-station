@@ -57,11 +57,19 @@
   },
   "application_telemetry": {
     "decoder": "connecta_t1_2",
-    "decoder_version": "0.2.0",
+    "decoder_version": "0.3.0",
     "interpretation_status": "experimental",
     "application_bytes": 77,
     "sequence_candidate": 111,
     "subtype_candidate": 2,
-    "identifier_raw": 73
+    "identifier_raw": 73,
+    "numeric_fields": [
+      {
+        "name": "Counter candidate",
+        "offset": 30,
+        "raw_hex": "61084102",
+        "value": 37816417
+      }
+    ]
   }
 }

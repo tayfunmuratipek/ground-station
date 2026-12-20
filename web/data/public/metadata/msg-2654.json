@@ -57,12 +57,22 @@
   },
   "application_telemetry": {
     "decoder": "connecta_t1_2",
-    "decoder_version": "0.2.0",
+    "decoder_version": "0.3.0",
     "interpretation_status": "experimental",
     "application_bytes": 77,
     "sequence_candidate": 115,
     "subtype_candidate": 1,
     "identifier_raw": 93,
-    "timestamp_candidate": "2026-12-18T23:34:19+00:00"
+    "timestamp_candidate": "2026-12-18T23:34:19+00:00",
+    "uptime_seconds_candidate": 14357048,
+    "boot_timestamp_candidate": "2026-07-05T19:30:11+00:00",
+    "numeric_fields": [
+      {
+        "name": "Uptime candidate (seconds)",
+        "offset": 22,
+        "raw_hex": "3812DB00",
+        "value": 14357048
+      }
+    ]
   }
 }

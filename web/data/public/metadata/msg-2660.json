@@ -57,13 +57,27 @@
   },
   "application_telemetry": {
     "decoder": "connecta_t1_2",
-    "decoder_version": "0.2.0",
+    "decoder_version": "0.3.0",
     "interpretation_status": "experimental",
     "application_bytes": 77,
     "sequence_candidate": 125,
     "subtype_candidate": 0,
     "identifier_raw": 80,
     "timestamp_candidate": "2026-12-18T23:36:16+00:00",
-    "event_timestamp_candidate": "2026-12-18T22:47:45+00:00"
+    "event_timestamp_candidate": "2026-12-18T22:47:45+00:00",
+    "numeric_fields": [
+      {
+        "name": "Counter A candidate",
+        "offset": 22,
+        "raw_hex": "4AF64700",
+        "value": 4716106
+      },
+      {
+        "name": "Counter B candidate",
+        "offset": 26,
+        "raw_hex": "72580900",
+        "value": 612466
+      }
+    ]
   }
 }
