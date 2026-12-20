@@ -1,11 +1,10 @@
 import json
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
 from app.public_retraction import retract
-from app.public_publish import load_index, page_messages
+from app.public_publish import digest, load_index, page_messages
 
 
 class PublicRetractionTests(unittest.TestCase):
@@ -15,7 +14,112 @@ class PublicRetractionTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
 
         self.public = Path(self.temp.name) / "public"
-        shutil.copytree("web/data/public", self.public)
+        self.public.mkdir()
+        archive = self.public / "messages"
+        archive.mkdir()
+
+        date = "2026-12-20"
+        (archive / date).mkdir()
+
+        def write(path, value):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(value, indent=2) + "\n",
+                encoding="utf-8",
+            )
+
+        def message(mid, satellite, received_at):
+            return {
+                "id": mid,
+                "satellite_name": satellite,
+                "received_at": received_at,
+            }
+
+        target = message(
+            "msg-5181", "FOSSASAT-2E24",
+            "2026-12-20T11:34:06+00:00",
+        )
+
+        correct = message(
+            "msg-5182", "FOSSASAT-2E18",
+            "2026-12-20T11:34:07+00:00",
+        )
+
+        unrelated = message(
+            "msg-6000", "CONNECTA T1.2",
+            "2026-12-20T12:00:00+00:00",
+        )
+
+        pages = []
+        locations = {}
+
+        for number, messages in enumerate(
+            ([target, correct], [unrelated]), start=1
+        ):
+            data = (
+                json.dumps({
+                    "schema_version": 1,
+                    "date": date,
+                    "messages": messages,
+                }, indent=2) + "\n"
+            ).encode()
+
+            path = f"{date}/page-{number:03d}-{digest(data)}.json"
+
+            (archive / path).write_bytes(data)
+
+            pages.append({
+                "path": path,
+                "count": len(messages),
+            })
+
+            for item in messages:
+                locations[item["id"]] = path
+
+        write(archive / "index.json", {
+            "schema_version": 2,
+            "pages": pages,
+        })
+
+        items = [
+            {**item, "archive_page": locations[item["id"]]}
+            for item in (unrelated, correct, target)
+        ]
+
+        passes = [
+            {
+                "identity": item["satellite_name"],
+                "items": [item],
+            }
+            for item in items
+        ]
+
+        write(self.public / "passes.json", {
+            "schema_version": 1,
+            "passes": passes,
+        })
+
+        write(self.public / "latest.json", {
+            "schema_version": 1,
+            "messages": items,
+            "receptions": items,
+            "total_messages": 3,
+            "total_passes": 3,
+            "total_satellites": 3,
+            "latest_passes": passes,
+        })
+
+        write(self.public / "publications/test-batch.json", {
+            "schema_version": 1,
+            "batch_id": "test-batch",
+            "messages": locations,
+        })
+
+        for item in items:
+            write(
+                self.public / "metadata" / f"{item['id']}.json",
+                {"id": item["id"]},
+            )
 
         self.before = json.loads(
             (self.public / "latest.json").read_text()
@@ -23,8 +127,7 @@ class PublicRetractionTests(unittest.TestCase):
 
         self.original_ids = self.archive_ids()
 
-        if "msg-5181" not in self.original_ids:
-            self.skipTest("Historical reception already withdrawn")
+        self.original_locations = locations
 
         self.receipts = {
             path.name: path.read_bytes()
@@ -79,15 +182,15 @@ class PublicRetractionTests(unittest.TestCase):
         )
 
     def test_pass_counter(self):
-        self.assertLessEqual(
+        self.assertEqual(
             self.after["total_passes"],
-            self.before["total_passes"]
+            self.before["total_passes"] - 1
         )
 
     def test_satellite_counter(self):
-        self.assertLessEqual(
+        self.assertEqual(
             self.after["total_satellites"],
-            self.before["total_satellites"]
+            self.before["total_satellites"] - 1
         )
 
     def test_receipts_preserved(self):
