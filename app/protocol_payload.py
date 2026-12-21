@@ -74,12 +74,11 @@ def parse_ax25(frame):
 
         text = body.rstrip(b"\x00")
 
-        if pid == 0xF0 and text and all(
-            32 <= value <= 126 or value in (9, 10, 13)
-            for value in text
-        ):
+        from app.content import readable
+        decoded = readable(text) if pid == 0xF0 else None
+        if decoded:
             result["content_type"] = "text"
-            result["decoded_text"] = text.decode("ascii")
+            result["decoded_text"] = decoded
 
     elif control & 1 == 0:
         result["frame_type"] = "I"

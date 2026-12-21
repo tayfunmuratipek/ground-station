@@ -40,7 +40,8 @@ class Audio(ChannelDecoder):
         for side in (("USB","LSB") if mode=="SSB" else (mode,)):
             y = audio(raw, rate, side)
             scale = np.percentile(abs(y), 99.9)
-            if scale < 1e-5:
+            from app.content import voice_candidate
+            if scale < 1e-5 or not voice_candidate(y):
                 continue
             pcm = np.clip(y * (25000/scale), -32767,32767).astype("<i2")
             name = f"iq-{int(context['capture_segment_id'])}-{int(context['norad_id'])}-{int(context['frequency_hz'])}-{side}.wav"

@@ -293,9 +293,19 @@ class PublicationQueue:
             if classify(candidate)["publication_status"] == "technical_only":
                 continue
 
+            text = metadata.get("content_text") or {}
+            if text.get("kind") in ("aprs_direct","store_forward"):
+                continue
             message = public_message(row, live)
+            if text.get("public") is True:
+                message.update(decoded_message=text["text"], content_type=text["kind"])
+            elif text and live and not message.get("telemetry"):
+                message["decoded_message"] = "Text withheld"
+                message.pop("payload_hex",None)
             if live:
-                payload = row["payload_hex"]
+                payload = row["payload_hex"] if not text or text.get("public") is True else None
+                if payload is None:
+                    message.pop("payload_hex",None)
                 if isinstance(payload, str) and re.fullmatch(
                     r"(?:[0-9a-fA-F]{2})+", payload
                 ):
