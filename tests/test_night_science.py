@@ -60,3 +60,22 @@ class ScienceNight(unittest.TestCase):
         row = dict(status='partial', decoder_name='sstv', last_error='Decoder returned no messages')
         self.assertIn('SSTV', job_reason(row))
         self.assertEqual(job_reason(dict(row, last_error='secret/path')), 'Processing error')
+
+    def test_arica_baseband(self):
+        import shutil, subprocess, tempfile, wave
+        import numpy as np
+        from pathlib import Path
+        from app.frame_tools import direwolf
+        if not (shutil.which("gen_packets") and Path("/usr/bin/atest").is_file()):
+            self.skipTest("Dire Wolf tools unavailable")
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)/"source.wav"
+            subprocess.run(["gen_packets", "-B", "4800", "-g", "-r", "48000", "-o", str(src)],
+                           check=True, capture_output=True)
+            with wave.open(str(src)) as f:
+                audio = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2")
+            phase = np.cumsum(audio.astype(float)*(2*np.pi*3000/48000/32768))
+            iq = Path(tmp)/"test.i16"
+            (20000*np.column_stack([np.cos(phase), np.sin(phase)])).astype("<i2").tofile(iq)
+            frames = direwolf(iq, 48000, dict(symbol_rate=4800, modulation="GMSK"), 10)
+            self.assertTrue(any(b"quick brown fox" in frame for frame in frames))

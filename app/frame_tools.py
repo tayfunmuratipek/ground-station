@@ -54,7 +54,9 @@ def direwolf(path, rate, context, timeout):
     context["_fallback_engine"] = "direwolf"
     target = path.with_suffix(".wav")
     fm_audio(path, rate, target)
-    run = subprocess.run(["/usr/bin/atest", "-F", "0", "-h", "-B", str(baud), str(target)],
+    # Dire Wolf defaults to V.27 8PSK at 4800. Request scrambled baseband.
+    modem = ["-g"] if baud == 4800 else []
+    run = subprocess.run(["/usr/bin/atest", "-F", "0", "-h", "-B", str(baud), *modem, str(target)],
                          capture_output=True, timeout=min(timeout, 30), check=True)
     return list(hex_frames(run.stdout.decode(errors="replace")))
 
