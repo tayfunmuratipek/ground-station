@@ -1,0 +1,22 @@
+#observations,#insights{margin:18px 0}
+#topics{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 24px}
+#observations button,#insights select,#science-plot select{border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--panel2);padding:9px 12px;font:inherit;cursor:pointer;max-width:100%}
+#topics b{color:var(--muted);font-size:11px;margin-left:5px}
+#topics button:hover,#topics button[aria-pressed=true],#science-more:hover{border-color:var(--cyan);color:var(--cyan);background:#123144}
+#topic-note,#science-list p,#science-list small,#science-plot,#insights p{color:var(--muted);overflow-wrap:anywhere}
+#science-list,#insight-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#science-list article,#insight-values div{border-radius:12px;border:1px solid var(--line);overflow:hidden;background:var(--panel2)}
+#science-list article div,#insight-values div{padding:14px}
+#science-list img,#science-list video{display:block;width:100%;height:180px;object-fit:contain;background:#070c12}
+#science-list audio{width:100%}
+#science-list h3,#science-list p{margin:4px 0}
+#science-list a{color:var(--text);text-decoration:none}
+#science-list a:hover{color:var(--cyan)}
+#science-more{margin-top:14px}
+#science-plot:not(:empty){margin:12px auto;max-width:800px}
+#science-plot svg{display:block;width:100%;background:#0b1524}
+.plot-axis{display:flex;justify-content:space-between;gap:8px}
+#insight-values strong{display:block;color:var(--cyan);font-size:22px;font-variant-numeric:tabular-nums}
+#insight-values div{font-size:12px;color:var(--muted)}
+@media(max-width:850px){#science-list,#insight-values{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#science-list{grid-template-columns:1fr}#topics{flex-wrap:nowrap;overflow-x:auto;padding:3px}#topics button{white-space:nowrap}#insights .panel-head{flex-wrap:wrap}}

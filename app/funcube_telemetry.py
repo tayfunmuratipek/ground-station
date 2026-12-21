@@ -127,15 +127,10 @@ def parse(payload):
     elif kind.startswith("FM"):
         text = bytes(frame.payload).rstrip(b"\x00 ")
 
-        if (
-            len(text) >= 4
-            and all(32 <= value <= 126 for value in text)
-            and any(
-                65 <= value <= 90 or 97 <= value <= 122
-                for value in text
-            )
-        ):
-            result["decoded_text"] = text.decode("ascii")
+        from app.content import readable
+        decoded = readable(text)
+        if decoded and len(decoded)>=4 and any(c.isalpha() for c in decoded):
+            result["decoded_text"] = decoded
             result["interpretation_status"] = "text_decoded"
 
     return result

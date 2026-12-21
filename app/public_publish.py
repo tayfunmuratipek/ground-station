@@ -98,7 +98,7 @@ def dashboard_passes(previous, added, *, limit=10):
             groups.append(group)
         group["items"].append({k: m[k] for k in (
             "id", "received_at", "archive_page", "frequency_hz", "protocol",
-            "decoded_message", "media", "decoder_name", "telemetry") if k in m})
+            "decoded_message", "media", "decoder_name", "telemetry", "observation", "content_type", "image_bounds_wgs84") if k in m})
     def order(item):
         return datetime.fromisoformat(item["received_at"]), item["id"]
     for group in groups:
@@ -293,9 +293,22 @@ class PublicationQueue:
             if classify(candidate)["publication_status"] == "technical_only":
                 continue
 
+            if live and not metadata.get("content_text"):
+                from app.content import interpret
+                interpret(candidate)
+            text = metadata.get("content_text") or {}
+            if text.get("kind") in ("aprs_direct","store_forward"):
+                continue
             message = public_message(row, live)
+            if text.get("public") is True:
+                message.update(decoded_message=text["text"], content_type=text["kind"])
+            elif text and live and not message.get("telemetry"):
+                message["decoded_message"] = "Text withheld"
+                message.pop("payload_hex",None)
             if live:
-                payload = row["payload_hex"]
+                payload = row["payload_hex"] if not text or text.get("public") is True else None
+                if payload is None:
+                    message.pop("payload_hex",None)
                 if isinstance(payload, str) and re.fullmatch(
                     r"(?:[0-9a-fA-F]{2})+", payload
                 ):
@@ -309,6 +322,8 @@ class PublicationQueue:
                             if body and all(32 <= b <= 126 for b in body):
                                 if not message.get("telemetry"):
                                     message["decoded_message"] = body.decode("ascii")
+                from app.observations import summary
+                message["observation"] = summary(candidate,message)
                 message["capture_mode"] = "live"
                 message["pass_window"] = pass_window(row)
                 if message.get("media"):
@@ -350,6 +365,7 @@ class PublicationQueue:
                   AND COALESCE(json_extract(m.metadata, '$.application_telemetry.identity_status'), '') != 'mismatch'
                   AND COALESCE(json_extract(m.metadata, '$.verification.publication_status'), '') != 'technical_only'
                   AND json_extract(m.metadata, '$.verified') IS NOT 0
+                  AND COALESCE(json_extract(m.metadata,'$.content_text.kind'),'') NOT IN ('aprs_direct','store_forward')
                   AND NOT EXISTS (
                       SELECT 1 FROM public_publish_queue q
                       WHERE q.message_id = m.id

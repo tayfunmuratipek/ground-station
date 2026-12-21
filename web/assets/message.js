@@ -962,6 +962,7 @@ function renderMessage(message, previewIndex) {
 
       <article class="panel span-two" id="telemetry-data-panel">
         <div class="eyebrow">TELEMETRY DATA</div>
+        ${scienceReadings(message)}
         ${kowsarPanel(message)}
         ${protocolAnalysisPanel(message)}
         ${applicationTelemetryPanel(message)}
@@ -1025,7 +1026,7 @@ async function renderPass(params) {
     return `<details class="pass-reading" name="readings" ${i===0?'open':''}>
       <summary><strong>${esc(date(item.received_at))}</strong>
         <span>${esc(item.protocol || item.decoder_name)} · ${esc(freq(item.frequency_hz))}</span></summary>
-      <div class="reading-body"><div class="decoded-message">${esc(item.decoded_message||'Media reception')}</div>
+      <div class="reading-body">${scienceReadings(item)}<div class="decoded-message">${esc(item.decoded_message||'Media reception')}</div>
         ${instrumentPanel(item.telemetry)}${renderMedia(item.media)}
         <a class="primary-link" href="message.html?${esc(query)}">Full reception record ↗</a>
       </div></details>`;
@@ -1097,3 +1098,10 @@ async function renderPass(params) {
     `;
   }
 })();
+
+function scienceReadings(message){
+  const report=message.observation;
+  if(!report?.readings?.length)return '';
+  return `<h3>Instrument data</h3><p>${report.measured_at?'Measurement time '+esc(report.measured_at):'Measurement time unknown. The record shows reception time.'}</p>
+    <dl class="details">${report.readings.map(f=>`<div><dt>${esc(f.name.replaceAll('_',' '))}</dt><dd>${esc(f.value)} ${esc(f.unit||'scale unknown')} · ${esc(f.method||'parser output')} · ${f.verified?'Verified':'Experimental'} · ${esc(f.source||'source unknown')}</dd></div>`).join('')}</dl>`;
+}

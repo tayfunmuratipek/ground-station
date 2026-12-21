@@ -75,6 +75,9 @@ def collect(directory, start, *, weather=False):
     products=[]
     budget=LIMIT
     paths = directory.rglob("*") if weather else directory.iterdir()
+    if weather:
+        from app.image_products import product, geolocation
+        paths = sorted(paths, key=lambda p: (product(p)["kind"] not in ("natural_color","false_color","infrared","thermal"),p.name))
     for p in paths:
         if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(directory.resolve()):
             continue
@@ -110,6 +113,8 @@ def collect(directory, start, *, weather=False):
         products.append({'captured_at':start,'message_type':'satellite_media',
             'decode_status':'decoded','message_content':f'{TYPES[ext]} {key}',
             'metadata':{'satellite_media':base64.b64encode(data).decode('ascii')}})
+        if weather:
+            products[-1]["metadata"]["image_product"] = {**product(p), **geolocation(p)}
     return products
 
 

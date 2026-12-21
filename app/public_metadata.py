@@ -467,6 +467,8 @@ def public_analysis(meta):
             if key in application and application[key] is not None
         }
 
+    if meta.get("content_text") and meta["content_text"].get("public") is not True:
+        result.get("application_telemetry",{}).pop("decoded_text",None)
     assembly = meta.get("funcube_whole_orbit")
 
     if (

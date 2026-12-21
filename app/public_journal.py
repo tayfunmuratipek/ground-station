@@ -150,6 +150,7 @@ def snapshot(path, now, receiver, planner=None):
                                  timeout=4)) as db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
+        rates = observation_rates(db, now)
         sessions = db.execute("""
             SELECT id, session_key, status, planned_start_at, planned_end_at, started_at,
                    ended_at, center_frequency_hz, error_message, attempts,
@@ -248,7 +249,7 @@ def snapshot(path, now, receiver, planner=None):
         ctx = json.loads(row["ctx"] or "{}")
         counts = json.loads(row["frame_counts"] or "{}")
         safe_counts = {k:v for k,v in counts.items() if k in (
-            "timed_out","recovered_before_timeout","kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow","rail_ppm","peak_rail_ppm","gain_tenths_db","cadu_direct","direct_added","direct_rejected","cadu_merged",
+            "vcid5_gaps","tracked_added","timed_out","recovered_before_timeout","kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow","rail_ppm","peak_rail_ppm","gain_tenths_db","cadu_direct","direct_added","direct_rejected","cadu_merged",
             "plain_0_7","plain_750_9","plain_750_7","plain_1500_7","plain_375_7",
             "full_rows_1","full_rows_2","full_rows_3","full_rows_4","full_rows_5","full_rows_6",
             "notch_750_7","notch_1500_7","notch_tones","lrpt_trial_errors","lrpt_budget_reached",
@@ -276,6 +277,34 @@ def snapshot(path, now, receiver, planner=None):
         if approved and row["message_id"]:
             result["summary"] = public_message(row, False)["decoded_message"]
         results.append(result)
-    return dict(version=1, generated=int(now.timestamp()), receiver=receiver,
+    return dict(version=1, observation_rates=rates, generated=int(now.timestamp()), receiver=receiver,
                 decoders=decoder_metrics(work,int(now.timestamp())),
                 sessions=events, jobs=work, results=results, candidates=upcoming)
+
+
+def observation_rates(db, now):
+    """Count terminal science sessions by target once across frequency and retry jobs."""
+    from app.science_priority import protected_science_norad_ids
+    targets=protected_science_norad_ids()
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='observation_index'").fetchone():
+        return {}
+    cutoff=(now-timedelta(days=30)).isoformat()
+    rows=db.execute("""
+        SELECT j.capture_session_key, j.norad_id, max(j.completed_at), max(o.message_id IS NOT NULL)
+        FROM decode_jobs j JOIN capture_sessions c ON c.session_key=j.capture_session_key
+        LEFT JOIN messages m ON m.capture_segment_id=j.capture_segment_id AND m.norad_id=j.norad_id
+          AND m.decode_status='decoded' AND m.capture_session_key=j.capture_session_key
+        LEFT JOIN observation_index o ON o.message_id=m.id AND o.content_class IN ('Image Recovered','Scientific Measurement')
+        WHERE j.completed_at>=? AND j.next_retry_at IS NULL AND j.status IN ('decoded','partial','failed')
+        AND json_extract(c.metadata,'$.capture_mode')='live'
+        GROUP BY j.capture_session_key,j.norad_id
+    """,(cutoff,))
+    rates={str(days):dict(attempts=0,successful=0) for days in (1,7,30)}
+    for _,norad,completed,ok in rows:
+        if norad not in targets:
+            continue
+        for days,counts in rates.items():
+            if stamp(completed) >= now.timestamp()-int(days)*86400:
+                counts["attempts"]+=1
+                counts["successful"]+=int(ok)
+    return rates

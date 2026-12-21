@@ -949,6 +949,8 @@ def initialize_database():
         """)
 
         _migrate_capture_sessions_expired(connection)
+        from app.observations import migrate
+        migrate(connection)
 
         connection.commit()
 
@@ -3744,6 +3746,8 @@ def save_message(message):
     normalized = normalize_message(message)
     from app.science_measurements import attach_science
     attach_science(normalized)
+    from app.content import interpret
+    interpret(normalized)
     payload = normalized["payload_hex"] or ""
     orbit = (normalized["decoder"] == "orbcomm" and normalized["decode_status"] == "decoded"
              and (len(payload) == 48 or normalized["message_type"] == "orbcomm_ephemeris"))
@@ -3841,6 +3845,9 @@ def save_message(message):
             normalized["dedupe_key"],
         ))
 
+        if cursor.rowcount == 1:
+            from app.observations import index_message
+            index_message(connection, cursor.lastrowid, normalized)
         connection.commit()
 
         if normalized.get("norad_id") == 39444:
