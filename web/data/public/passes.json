@@ -8,6 +8,57 @@
       "name": "ORBCOMM (RF ID 0x2B)",
       "items": [
         {
+          "id": "msg-6648",
+          "received_at": "2026-12-21T05:26:04.699669+00:00",
+          "archive_page": "2026-12-21/page-001-0a900dceae337b226d063147ef6d19bb79b65b8a33745e5d6ac31e2339fcc34d.json",
+          "frequency_hz": 137800000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 38.29017°, -18.10549°. Altitude: 699.1 km. Earth-fixed speed: 7.163 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2B",
+            "latitude_deg": 38.29017,
+            "longitude_deg": -18.10549,
+            "altitude_km": 699.119,
+            "speed_km_s": 7.1627
+          }
+        },
+        {
+          "id": "msg-6646",
+          "received_at": "2026-12-21T05:25:28.203778+00:00",
+          "archive_page": "2026-12-21/page-001-0a900dceae337b226d063147ef6d19bb79b65b8a33745e5d6ac31e2339fcc34d.json",
+          "frequency_hz": 137800000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 37.29889°, -20.09063°. Altitude: 698.9 km. Earth-fixed speed: 7.163 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2B",
+            "latitude_deg": 37.29889,
+            "longitude_deg": -20.09063,
+            "altitude_km": 698.876,
+            "speed_km_s": 7.1631
+          }
+        },
+        {
+          "id": "msg-6645",
+          "received_at": "2026-12-21T05:25:24.203778+00:00",
+          "archive_page": "2026-12-21/page-001-0a900dceae337b226d063147ef6d19bb79b65b8a33745e5d6ac31e2339fcc34d.json",
+          "frequency_hz": 137800000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 37.17237°, -20.33484°. Altitude: 698.8 km. Earth-fixed speed: 7.163 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2B",
+            "latitude_deg": 37.17237,
+            "longitude_deg": -20.33484,
+            "altitude_km": 698.834,
+            "speed_km_s": 7.1631
+          }
+        },
+        {
           "id": "msg-6643",
           "received_at": "2026-12-21T05:25:23.203778+00:00",
           "archive_page": "2026-12-21/page-001-6521064cfd97d9c9c726ffd56ef6d91de038c90d2489841a27843725967b3588.json",
