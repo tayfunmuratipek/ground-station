@@ -2,6 +2,38 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:57166",
+      "start": 1797889869,
+      "end": 1797890503,
+      "name": "METEOR-M2 3",
+      "items": [
+        {
+          "id": "msg-8780",
+          "received_at": "2026-12-21T21:51:12.308561+00:00",
+          "archive_page": "2026-12-21/page-001-32cd60e44068725fa08571be216a25ad6aef88ddd713fb50b801a3389b515cf7.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · INFRARED channel 4 · LRPT",
+          "media": [
+            {
+              "path": "media/253a953520f73819b06a9974cc56f15f89f0834b1430adbb176d86d070b80c90.png",
+              "label": "Image",
+              "size_bytes": 466698
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X26",
       "start": 1797885527,
       "end": 1797885980,
