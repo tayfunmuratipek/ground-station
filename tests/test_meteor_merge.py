@@ -84,32 +84,203 @@ class TestMeteorMerge(unittest.TestCase):
 
 
 class DirectTrial(unittest.TestCase):
+
+    @staticmethod
+    def frame(i, value=0):
+        return (
+            bytes.fromhex("1acffc1d4005")
+            + i.to_bytes(3, "big")
+            + bytes([value]) * 1015
+        )
+
     def test_signed_offset_merge_and_fallback(self):
         import subprocess
         import time
         from app.meteor_merge import supplement_raw
 
-        def frame(i):
-            return bytes.fromhex("1acffc1d4005") + i.to_bytes(3, "big") + bytes(1015)
+        frame = self.frame
 
         for mode in ("good", "timeout", "conflict"):
-            with tempfile.TemporaryDirectory() as d:
-                root = Path(d)
-                pool = {(frame(1)[4:6], 1): frame(1)}
+            with self.subTest(mode=mode):
+                with tempfile.TemporaryDirectory() as d:
+                    root = Path(d)
+                    pool = {(frame(1)[4:6], 1): frame(1)}
+                    order = []
 
-                def run(cmd, **kwargs):
-                    self.assertEqual(cmd[cmd.index("--freq_shift")+1], "-393750")
-                    self.assertIn("cs8", cmd)
-                    self.assertLessEqual(kwargs["timeout"], 150)
+                    def run(cmd, **kwargs):
+                        self.assertEqual(
+                            cmd[cmd.index("--freq_shift")+1],
+                            "-393750",
+                        )
+
+                        self.assertIn("cs8", cmd)
+                        self.assertGreater(kwargs["timeout"], 0)
+                        self.assertLessEqual(kwargs["timeout"], 210)
+
+                        pll = float(cmd[cmd.index("--pll_bw")+1])
+                        order.append(pll)
+
+                        if mode == "timeout":
+                            raise subprocess.TimeoutExpired(cmd, 20)
+
+                        first = bytearray(frame(1))
+                        first[55] = int(mode == "conflict")
+
+                        out = Path(cmd[4])
+                        (out / "data.cadu").write_bytes(
+                            first + frame(2)
+                        )
+
+                    counts = {}
+
+                    with patch(
+                        "app.meteor_merge.subprocess.run",
+                        side_effect=run,
+                    ):
+                        supplement_raw(
+                            root / "raw.iq",
+                            root, 393750, pool, 400,
+                            time.monotonic()+80,
+                            counts,
+                        )
+
+                    self.assertEqual(
+                        order, [0.002, 0.0015, 0.001, 0.003]
+                    )
+
+                    expected = (
+                        [frame(1), frame(2)]
+                        if mode == "good"
+                        else [frame(1)]
+                    )
+
+                    self.assertEqual(
+                        ordered(pool, 400), expected
+                    )
+
                     if mode == "timeout":
-                        raise subprocess.TimeoutExpired(cmd, 20)
-                    first = bytearray(frame(1))
-                    first[55] = int(mode == "conflict")
-                    (root/"direct"/"data.cadu").write_bytes(first+frame(2))
+                        self.assertEqual(
+                            counts["lrpt_trial_errors"], 4
+                        )
 
-                with patch("app.meteor_merge.subprocess.run", side_effect=run):
-                    supplement_raw(root/"raw.iq", root, 393750, pool, 400, time.monotonic()+80, {})
-                self.assertEqual(ordered(pool,400), [frame(1),frame(2)] if mode=="good" else [frame(1)])
+    def test_four_pll_trials_merge_unique_frames(self):
+        import time
+        from app.meteor_merge import supplement_raw
+
+        frame = self.frame
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            pool = {}
+            counts = {}
+            calls = []
+
+            def run(cmd, **kwargs):
+                pll = float(cmd[cmd.index("--pll_bw")+1])
+                calls.append(pll)
+
+                out = Path(cmd[4])
+
+                (out / "data.cadu").write_bytes(
+                    frame(1) + frame(len(calls)+1)
+                )
+
+            with patch(
+                "app.meteor_merge.subprocess.run",
+                side_effect=run,
+            ):
+                supplement_raw(
+                    root / "raw.iq",
+                    root, 393750, pool, 400,
+                    time.monotonic()+720,
+                    counts,
+                )
+
+            self.assertEqual(
+                calls, [0.002, 0.0015, 0.001, 0.003]
+            )
+
+            self.assertEqual(
+                ordered(pool, 400),
+                [frame(i) for i in range(1, 6)],
+            )
+
+            self.assertEqual(counts["cadu_direct"], 2)
+            self.assertEqual(counts["direct_added"], 2)
+
+            self.assertEqual(
+                counts["direct_pll_0.0015_added"], 1
+            )
+            self.assertEqual(
+                counts["direct_pll_0.001_added"], 1
+            )
+            self.assertEqual(
+                counts["direct_pll_0.003_added"], 1
+            )
+
+    def test_expired_budget_prevents_trials(self):
+        import time
+        from app.meteor_merge import supplement_raw
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            counts = {}
+
+            with patch(
+                "app.meteor_merge.subprocess.run"
+            ) as run:
+                supplement_raw(
+                    root / "raw.iq",
+                    root, 393750, {}, 400,
+                    time.monotonic()+10,
+                    counts,
+                )
+
+                run.assert_not_called()
+
+            self.assertEqual(
+                counts["lrpt_budget_reached"], 1
+            )
+
+    def test_budget_exhausted_after_first_trial(self):
+        from app.meteor_merge import supplement_raw
+
+        frame = self.frame
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            pool = {}
+            counts = {}
+
+            def run(cmd, **kwargs):
+                (Path(cmd[4]) / "data.cadu").write_bytes(
+                    frame(1) + frame(2)
+                )
+
+            with patch(
+                "app.meteor_merge.time.monotonic",
+                side_effect=[100, 800],
+            ), patch(
+                "app.meteor_merge.subprocess.run",
+                side_effect=run,
+            ) as mocked:
+
+                supplement_raw(
+                    root / "raw.iq",
+                    root, 393750, pool, 400,
+                    820, counts,
+                )
+
+            mocked.assert_called_once()
+
+            self.assertEqual(
+                ordered(pool, 400),
+                [frame(1), frame(2)],
+            )
+
+            self.assertEqual(
+                counts["lrpt_budget_reached"], 1
+            )
 
 
 class MeteorQuality(unittest.TestCase):
