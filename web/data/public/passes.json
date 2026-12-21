@@ -2,6 +2,124 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "rf:0X2E",
+      "start": 1797859377,
+      "end": 1797859771,
+      "name": "ORBCOMM (RF ID 0x2E)",
+      "items": [
+        {
+          "id": "msg-7674",
+          "received_at": "2026-12-21T13:25:38.495600+00:00",
+          "archive_page": "2026-12-21/page-001-f507749b9d249f1755d16a5d575b569d3e56b0a74c5be2c97874da89fc5a74a6.json",
+          "frequency_hz": 137800000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 20.89971°, -27.73591°. Altitude: 695.1 km. Earth-fixed speed: 7.168 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2E",
+            "latitude_deg": 20.89971,
+            "longitude_deg": -27.73591,
+            "altitude_km": 695.075,
+            "speed_km_s": 7.1685
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-7673",
+          "received_at": "2026-12-21T13:25:34.495600+00:00",
+          "archive_page": "2026-12-21/page-001-f507749b9d249f1755d16a5d575b569d3e56b0a74c5be2c97874da89fc5a74a6.json",
+          "frequency_hz": 137800000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 21.06699°, -27.90946°. Altitude: 695.1 km. Earth-fixed speed: 7.168 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2E",
+            "latitude_deg": 21.06699,
+            "longitude_deg": -27.90946,
+            "altitude_km": 695.09,
+            "speed_km_s": 7.1684
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-7668",
+          "received_at": "2026-12-21T13:25:33.495600+00:00",
+          "archive_page": "2026-12-21/page-001-f507749b9d249f1755d16a5d575b569d3e56b0a74c5be2c97874da89fc5a74a6.json",
+          "frequency_hz": 137662500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 21.10878°, -27.95277°. Altitude: 695.1 km. Earth-fixed speed: 7.168 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2E",
+            "latitude_deg": 21.10878,
+            "longitude_deg": -27.95277,
+            "altitude_km": 695.098,
+            "speed_km_s": 7.1684
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-7672",
+          "received_at": "2026-12-21T13:25:30.495600+00:00",
+          "archive_page": "2026-12-21/page-001-f507749b9d249f1755d16a5d575b569d3e56b0a74c5be2c97874da89fc5a74a6.json",
+          "frequency_hz": 137800000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 21.23401°, -28.08323°. Altitude: 695.1 km. Earth-fixed speed: 7.168 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2E",
+            "latitude_deg": 21.23401,
+            "longitude_deg": -28.08323,
+            "altitude_km": 695.11,
+            "speed_km_s": 7.1684
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-7671",
+          "received_at": "2026-12-21T13:25:26.495600+00:00",
+          "archive_page": "2026-12-21/page-001-f507749b9d249f1755d16a5d575b569d3e56b0a74c5be2c97874da89fc5a74a6.json",
+          "frequency_hz": 137800000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 21.40078°, -28.25754°. Altitude: 695.1 km. Earth-fixed speed: 7.168 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2E",
+            "latitude_deg": 21.40078,
+            "longitude_deg": -28.25754,
+            "altitude_km": 695.136,
+            "speed_km_s": 7.1683
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:55012",
       "start": 1797853099,
       "end": 1797853397,
