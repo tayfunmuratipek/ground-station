@@ -784,6 +784,9 @@ class DecoderPipeline:
     ):
         decoder_context = {}
 
+        from app.science_rf import measure
+        diagnostic = measure(recording, normalized_context)
+
         def finish_job(status, error=None, *, retryable=True):
             if decode_job_id is not None:
                 finished = database.finish_decode_job(
@@ -792,7 +795,7 @@ class DecoderPipeline:
                     error=error,
                     retryable=retryable,
                     expected_attempt=attempt_count,
-                    frame_counts=decoder_context.get("_frame_counts"),
+                    frame_counts={**(decoder_context.get("_frame_counts") or {}), **diagnostic} or None,
                     fallback_engine=decoder_context.get("_fallback_engine"),
                 )
                 if not finished:

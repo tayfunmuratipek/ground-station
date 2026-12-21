@@ -39,3 +39,18 @@ class ScienceNight(unittest.TestCase):
         self.assertFalse(gaps([t], [cw, gsm], t['hz'], 240000))
         self.assertTrue(gaps([t], [dict(gsm, baud=9600)], t['hz'], 240000))
         self.assertFalse(gaps([t], [], 435000000, 240000))
+
+    def test_signed_contrast(self):
+        import numpy as np
+        import tempfile
+        from app.science_rf import contrast
+        with tempfile.NamedTemporaryFile() as fp:
+            t = np.arange(32768)
+            x = np.random.default_rng(42).normal(0, 3, (len(t), 2))
+            x[:, 0] += 60*np.cos(2*np.pi*t/12)
+            x[:, 1] += 60*np.sin(2*np.pi*t/12)
+            fp.write(x.astype('i1').tobytes())
+            fp.flush()
+            self.assertGreater(contrast(fp.name, 240000, 20000, False)['rf_median_db10'], 100)
+            self.assertLess(contrast(fp.name, 240000, -26000, False)['rf_median_db10'], 0)
+            self.assertEqual(contrast(fp.name, 240000, 0, True), {})
