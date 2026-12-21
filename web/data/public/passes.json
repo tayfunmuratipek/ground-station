@@ -2,6 +2,212 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "rf:0X1C",
+      "start": 1797880496,
+      "end": 1797880929,
+      "name": "ORBCOMM (RF ID 0x1C)",
+      "items": [
+        {
+          "id": "msg-8472",
+          "received_at": "2026-12-21T19:19:25.420291+00:00",
+          "archive_page": "2026-12-21/page-001-6b07f7e87d8986995e589a771783545014107d5019b1e8488f835c72a9a4fe92.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 17.83666°, -23.04823°. Altitude: 693.6 km. Earth-fixed speed: 7.170 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 17.83666,
+            "longitude_deg": -23.04823,
+            "altitude_km": 693.643,
+            "speed_km_s": 7.17
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-8471",
+          "received_at": "2026-12-21T19:19:21.420291+00:00",
+          "archive_page": "2026-12-21/page-001-6b07f7e87d8986995e589a771783545014107d5019b1e8488f835c72a9a4fe92.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 18.00749°, -23.21473°. Altitude: 693.6 km. Earth-fixed speed: 7.170 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 18.00749,
+            "longitude_deg": -23.21473,
+            "altitude_km": 693.648,
+            "speed_km_s": 7.17
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-8470",
+          "received_at": "2026-12-21T19:18:17.402124+00:00",
+          "archive_page": "2026-12-21/page-001-6b07f7e87d8986995e589a771783545014107d5019b1e8488f835c72a9a4fe92.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 20.71533°, -25.92968°. Altitude: 693.9 km. Earth-fixed speed: 7.170 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 20.71533,
+            "longitude_deg": -25.92968,
+            "altitude_km": 693.898,
+            "speed_km_s": 7.1696
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-8469",
+          "received_at": "2026-12-21T19:18:13.402124+00:00",
+          "archive_page": "2026-12-21/page-001-6b07f7e87d8986995e589a771783545014107d5019b1e8488f835c72a9a4fe92.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 20.88284°, -26.10268°. Altitude: 693.9 km. Earth-fixed speed: 7.170 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 20.88284,
+            "longitude_deg": -26.10268,
+            "altitude_km": 693.917,
+            "speed_km_s": 7.1695
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-8468",
+          "received_at": "2026-12-21T19:18:09.402124+00:00",
+          "archive_page": "2026-12-21/page-001-6b07f7e87d8986995e589a771783545014107d5019b1e8488f835c72a9a4fe92.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 21.05026°, -26.27625°. Altitude: 693.9 km. Earth-fixed speed: 7.170 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 21.05026,
+            "longitude_deg": -26.27625,
+            "altitude_km": 693.934,
+            "speed_km_s": 7.1695
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-8467",
+          "received_at": "2026-12-21T19:18:05.402124+00:00",
+          "archive_page": "2026-12-21/page-001-6b07f7e87d8986995e589a771783545014107d5019b1e8488f835c72a9a4fe92.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 21.21732°, -26.45020°. Altitude: 693.9 km. Earth-fixed speed: 7.170 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 21.21732,
+            "longitude_deg": -26.4502,
+            "altitude_km": 693.944,
+            "speed_km_s": 7.1695
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-8466",
+          "received_at": "2026-12-21T19:18:01.402124+00:00",
+          "archive_page": "2026-12-21/page-001-6b07f7e87d8986995e589a771783545014107d5019b1e8488f835c72a9a4fe92.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 21.38423°, -26.62447°. Altitude: 694.0 km. Earth-fixed speed: 7.169 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 21.38423,
+            "longitude_deg": -26.62447,
+            "altitude_km": 693.973,
+            "speed_km_s": 7.1694
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-8465",
+          "received_at": "2026-12-21T19:17:57.402124+00:00",
+          "archive_page": "2026-12-21/page-001-6b07f7e87d8986995e589a771783545014107d5019b1e8488f835c72a9a4fe92.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 21.55083°, -26.79920°. Altitude: 694.0 km. Earth-fixed speed: 7.169 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 21.55083,
+            "longitude_deg": -26.7992,
+            "altitude_km": 693.983,
+            "speed_km_s": 7.1694
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-8464",
+          "received_at": "2026-12-21T19:17:53.402124+00:00",
+          "archive_page": "2026-12-21/page-001-6b07f7e87d8986995e589a771783545014107d5019b1e8488f835c72a9a4fe92.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 21.71731°, -26.97446°. Altitude: 694.0 km. Earth-fixed speed: 7.169 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 21.71731,
+            "longitude_deg": -26.97446,
+            "altitude_km": 694.004,
+            "speed_km_s": 7.1694
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X28",
       "start": 1797877351,
       "end": 1797877932,
