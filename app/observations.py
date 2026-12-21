@@ -90,3 +90,21 @@ def public_readings(meta):
                           calibration=field.get("calibration_status"),source=field.get("calibration_source"),
                           method=source.get("method"),verified=field.get("science_verified") is True))
     return items
+
+
+def summary(msg, public):
+    """Bound the public overview. Raw bytes, voice candidates and local paths stay out."""
+    meta=msg["metadata"]
+    label,quality,score,_=classify(msg)
+    readings=public_readings(meta)
+    report=meta.get("science_measurements") or {}
+    result=dict(label=label,quality=quality,science_value=score)
+    if readings:
+        result.update(readings=readings[:32],measurement_count=len(readings),
+                      measured_at=report.get("measured_at"))
+        if not public.get("media") and not public.get("content_type"):
+            top=readings[0]
+            public["decoded_message"]=f"Experimental · {top['name'].replace('_',' ')} {top['value']} {top.get('unit') or '(scale unknown)'}"
+    elif label in ("Image Recovered","Audio Recovered") and not public.get("media"):
+        result=dict(label="Frame Decoded",quality=30,science_value=5)
+    return result

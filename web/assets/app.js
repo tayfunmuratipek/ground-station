@@ -62,7 +62,7 @@ async function archiveTotals(feed) {
   const passes = await archiveGroups(feed);
   return {...feed,total_passes:passes.length,total_satellites:new Set(passes.map(g=>g.identity)).size};
 }
-function renderLatest(data) {
+function renderLatest(data, highlights) {
   const groups = (data.latest_passes || []).slice(0, 3);
   const events = passEvents(groups, data.receptions);
   $('message-count').textContent = data.total_passes ?? '—';
@@ -76,7 +76,7 @@ function renderLatest(data) {
     <td>${esc(e.name)}</td><td>${esc(frequency(e.frequency_hz))}</td>
     <td>${esc(e.mode)}</td><td><span class="tag good">Decoded</span></td></tr>`).join('') ||
     '<tr><td colspan="5" class="empty">No receptions recorded yet.</td></tr>';
-  $('message-list').innerHTML = passCards(events) || '<div class="empty">No decoded messages yet.</div>';
+  $('message-list').innerHTML = passCards(highlights ?? events) || '<div class="empty">No science or media receptions yet.</div>';
   $('signal-list').innerHTML = events.map(e=>`<div class="signal-row">
     <span>${esc(e.name)} · ${esc(frequency(e.frequency_hz))}</span>
     <span>${esc(e.snr==null?'SNR —':'SNR '+e.snr+' dB')} / ${esc(fmtDate(e.received_at,{dateStyle:'short',timeStyle:'short'}))}</span>
@@ -98,7 +98,13 @@ async function refresh() {
     const [station, latest] = await Promise.all([getJSON(STATION_URL), getJSON(LATEST_URL)]);
     lastStation = station;
     renderStation(station);
-    renderLatest(await archiveTotals(latest));
+    const totals = await archiveTotals(latest);
+    if (typeof showObservations==='function') {
+      const [all,hidden]=await Promise.all([archiveGroups(latest),getJSON('assets/dark-lrpt.json')]);
+      const rows=observations(all,new Set(hidden));
+      renderLatest(totals,featured(rows));
+      showObservations(rows);
+    } else renderLatest(totals);
     hasFeed = true;
     label.textContent = latest.demo ? 'Demo feed · simulated receptions' : 'JSON feed connected';
   } catch (error) {
