@@ -124,9 +124,36 @@ def public_telemetry(row):
         try:
             blob = json.loads(row["metadata"])["satellite_media"]
             data = base64.b64decode(blob,validate=True)
-            item = attachment(data)
-            if decoder == "satdump" and not verified_weather(data, meta):
-                return None
+            meteor_composite = False
+            meteor_native = False
+            norad_id = dict(row).get("norad_id")
+
+            if decoder == "satdump":
+                if not verified_weather(data, meta):
+                    return None
+
+                image = meta.get("image_product")
+
+                meteor_composite = (
+                    isinstance(image, dict)
+                    and image.get("algorithm") == "meteor_composite_v1"
+                )
+
+                if meteor_composite and norad_id not in (57166, 59051):
+                    return None
+
+                meteor_native = (
+                    norad_id in (57166, 59051)
+                    and isinstance(image, dict)
+                    and image.get("kind") in ("msu_mr", "infrared")
+                    and not meteor_composite
+                )
+
+            item = attachment(
+                data,
+                meteor_composite=meteor_composite,
+                meteor_native=meteor_native,
+            )
             if decoder != "gr-satellites" and item["label"] != "Image":
                 return None
             return {"type":"satellite_media","file":item}
@@ -169,7 +196,73 @@ def public_message(row, include_payload):
         message["decoded_message"] = f"{item['label']} received from satellite ({item['size_bytes']} bytes)."
         if row["decoder"] == "satdump" and row["protocol"] == "LRPT":
             image = json.loads(row["metadata"]).get("image_product")
-            if isinstance(image,dict) and image.get("kind") in ("natural_color","false_color","thermal","infrared","projected","msu_mr","weather"):
+
+            from app.meteor_media import approved_spec
+
+            if approved_spec(image) is not None:
+                message["image_product"] = {
+                    key: image[key]
+                    for key in ("kind", "variant", "algorithm")
+                }
+
+                optimization = json.loads(row["metadata"]).get(
+                    "image_optimization"
+                )
+
+                if optimization is not None:
+                    message["image_optimization"] = {
+                        key: optimization[key]
+                        for key in (
+                            "algorithm",
+                            "original_width",
+                            "original_height",
+                            "width",
+                            "height",
+                            "original_size_bytes",
+                            "original_sha256",
+                            "optimized_sha256",
+                        )
+                    }
+
+                descriptions = {
+                    "123": "MSU-MR channels 1+2+3 merged",
+                    "3a21_corrected": "AVHRR 3a21 false color corrected",
+                    "221_corrected": "AVHRR 221 false color corrected",
+                }
+
+                description = descriptions[image["variant"]]
+                message["decoded_message"] = f"METEOR · {description} · LRPT"
+
+            elif isinstance(image,dict) and image.get("kind") in ("natural_color","false_color","thermal","infrared","projected","msu_mr","weather"):
+                if (
+                    row["norad_id"] in (57166, 59051)
+                    and image.get("kind") in ("msu_mr", "infrared")
+                ):
+                    message["image_product"] = {
+                        "kind": image["kind"],
+                        "channel": image["channel"],
+                    }
+
+                    optimization = json.loads(row["metadata"]).get(
+                        "image_optimization"
+                    )
+
+                    if optimization is not None:
+                        message["image_optimization"] = {
+                            key: optimization[key]
+                            for key in (
+                                "algorithm",
+                                "original_width",
+                                "original_height",
+                                "width",
+                                "height",
+                                "original_size_bytes",
+                                "original_format",
+                                "original_sha256",
+                                "optimized_sha256",
+                            )
+                        }
+
                 description=image["kind"].replace("_"," ").upper()
                 if image.get("channel") in range(1,7):
                     description += f" channel {image['channel']}"

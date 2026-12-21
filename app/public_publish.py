@@ -300,6 +300,20 @@ class PublicationQueue:
             if text.get("kind") in ("aprs_direct","store_forward"):
                 continue
             message = public_message(row, live)
+
+            # A rejected Meteor image must not become a
+            # successful public message without its image.
+            if (
+                candidate.get("decoder") == "satdump"
+                and candidate.get("protocol") == "LRPT"
+                and "satellite_media" in metadata
+            ):
+                if (
+                    message.get("telemetry", {}).get("type")
+                    != "satellite_media"
+                    or not message.get("media")
+                ):
+                    continue
             if text.get("public") is True:
                 message.update(decoded_message=text["text"], content_type=text["kind"])
             elif text and live and not message.get("telemetry"):
@@ -326,8 +340,25 @@ class PublicationQueue:
                 message["observation"] = summary(candidate,message)
                 message["capture_mode"] = "live"
                 message["pass_window"] = pass_window(row)
-                if message.get("media"):
-                    message["_product"] = json.loads(row["metadata"])["satellite_media"]
+            # Both automatic and manual publication need
+            # the original encoded media payload.
+            if message.get("media"):
+                blob = metadata.get("satellite_media")
+
+                if not isinstance(blob, str):
+                    continue
+
+                try:
+                    data = base64.b64decode(blob, validate=True)
+                    item = publication_attachment(data, message)
+
+                    if [item] != message["media"]:
+                        continue
+
+                except (ValueError, TypeError, KeyError):
+                    continue
+
+                message["_product"] = blob
             connection.execute("""
                 INSERT OR IGNORE INTO public_publish_queue(message_id, message) VALUES (?, ?)
             """, (row["id"], json.dumps(message, allow_nan=False)))
@@ -370,8 +401,11 @@ class PublicationQueue:
                       SELECT 1 FROM public_publish_queue q
                       WHERE q.message_id = m.id
                   )
-                ORDER BY m.id LIMIT 500
-            """).fetchall()
+                ORDER BY
+                    CASE WHEN m.id > ? THEN 0 ELSE 1 END,
+                    m.id
+                LIMIT 500
+            """, (cursor["message_cursor"],)).fetchall()
             self._enqueue(connection, (
                 row for row in rows
                 if row["capture_mode"] == "live" and row["decode_status"] == "decoded"
@@ -379,7 +413,7 @@ class PublicationQueue:
             ), live=True)
             if rows:
                 connection.execute(
-                    "UPDATE public_publish_auto SET message_cursor = MAX(message_cursor, ?) WHERE singleton = 1",
+                    "UPDATE public_publish_auto SET message_cursor = ? WHERE singleton = 1",
                     (rows[-1]["id"],),
                 )
 
@@ -397,7 +431,9 @@ class PublicationQueue:
             from app.message_verification import classify
 
             candidates = connection.execute("""
-                SELECT q.message_id, m.decode_status, m.protocol, m.metadata
+                SELECT q.message_id, q.message AS queued_message,
+                       m.decode_status, m.protocol, m.metadata,
+                       m.decoder, m.norad_id
                 FROM public_publish_queue q
                 LEFT JOIN messages m ON m.id = q.message_id
                 WHERE q.batch_id IS NULL
@@ -418,8 +454,59 @@ class PublicationQueue:
 
                     if classify(candidate)["publication_status"] == "technical_only":
                         rejected.append((row["message_id"],))
+                        continue
 
-                except (ValueError, TypeError, AttributeError):
+                    queued = json.loads(row["queued_message"])
+
+                    if not isinstance(queued, dict):
+                        raise ValueError("Invalid queued message")
+
+                    media = queued.get("media")
+                    telemetry = queued.get("telemetry") or {}
+
+                    if (
+                        candidate.get("decoder") == "satdump"
+                        and candidate.get("protocol") == "LRPT"
+                        and "satellite_media" in metadata
+                    ):
+                        if (
+                            telemetry.get("type") != "satellite_media"
+                            or not media
+                        ):
+                            raise ValueError("Missing Meteor media")
+
+                        from app.live_media import verified_weather
+
+                        current = base64.b64decode(
+                            metadata["satellite_media"],
+                            validate=True,
+                        )
+
+                        if not verified_weather(current, metadata):
+                            raise ValueError("Invalid current Meteor media")
+
+                        if metadata["satellite_media"] != queued.get("_product"):
+                            raise ValueError("Stale queued Meteor media")
+
+                        if (
+                            (queued.get("satellite") or {}).get("norad_id")
+                            != candidate.get("norad_id")
+                        ):
+                            raise ValueError("Meteor identity mismatch")
+
+                    if media or telemetry.get("type") == "satellite_media":
+                        blob = queued.get("_product")
+
+                        if not isinstance(blob, str):
+                            raise ValueError("Missing queued media payload")
+
+                        data = base64.b64decode(blob, validate=True)
+                        item = publication_attachment(data, queued)
+
+                        if [item] != media:
+                            raise ValueError("Queued media integrity mismatch")
+
+                except (ValueError, TypeError, AttributeError, KeyError):
                     rejected.append((row["message_id"],))
 
             if rejected:
@@ -548,13 +635,82 @@ def publish_receiver_status(cache, status, detail, now, db_path=None):
     print(f"Receiver status published: {status} ({checked_at})", flush=True)
 
 
+def publication_attachment(data, message):
+    """Use expanded image limits only for validated Meteor products."""
+    from app.meteor_media import approved_spec
+
+    image = message.get("image_product")
+
+    if isinstance(image, dict) and image.get("algorithm") == "meteor_composite_v1":
+        satellite = message.get("satellite") or {}
+
+        if (
+            satellite.get("norad_id") not in (57166, 59051)
+            or message.get("decoder_name") != "satdump"
+            or message.get("protocol") != "LRPT"
+            or approved_spec(image) is None
+            or message.get("telemetry", {}).get("type") != "satellite_media"
+        ):
+            raise ValueError("Invalid Meteor composite publication")
+
+        from app.meteor_media import verified_composite
+
+        # Validate published pixels and dimensions independently.
+        # CADU evidence was checked by public export.
+        validation_meta = {
+            "image_product": image,
+        }
+
+        if "image_optimization" in message:
+            validation_meta["image_optimization"] = (
+                message["image_optimization"]
+            )
+
+        if not verified_composite(
+            data, validation_meta, require_cadu=False
+        ):
+            raise ValueError("Invalid Meteor image content")
+
+        return attachment(data, meteor_composite=True)
+
+    if (
+        isinstance(image, dict)
+        and image.get("kind") in ("msu_mr", "infrared")
+    ):
+        satellite = message.get("satellite") or {}
+
+        if (
+            satellite.get("norad_id") not in (57166, 59051)
+            or message.get("decoder_name") != "satdump"
+            or message.get("protocol") != "LRPT"
+            or message.get("telemetry", {}).get("type") != "satellite_media"
+        ):
+            raise ValueError("Invalid native Meteor publication")
+
+        from app.live_media import verified_native_product
+
+        validation_meta = {"image_product": image}
+
+        if "image_optimization" in message:
+            validation_meta["image_optimization"] = (
+                message["image_optimization"]
+            )
+
+        if not verified_native_product(data, validation_meta):
+            raise ValueError("Invalid native Meteor image content")
+
+        return attachment(data, meteor_native=True)
+
+    return attachment(data)
+
+
 def prepare_products(public, messages):
     clean = []
     for entry in messages:
         message = dict(entry)
         if "_product" in message:
             data = base64.b64decode(message.pop("_product"),validate=True)
-            item = attachment(data)
+            item = publication_attachment(data, message)
             if [item] != message.get("media"):
                 raise ValueError("Media metadata mismatch")
             if public is not None:
@@ -594,7 +750,7 @@ def verify_pages(read, batch_id, expected, messages):
     for entry in messages:
         if entry.get("telemetry",{}).get("type") == "satellite_media":
             for item in entry["media"]:
-                if attachment(read(item["path"])) != item:
+                if publication_attachment(read(item["path"]), entry) != item:
                     return False
     receipt = read(f"publications/{batch_id}.json")
     if receipt != expected:

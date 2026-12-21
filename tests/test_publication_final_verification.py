@@ -23,7 +23,9 @@ class FinalPublicationVerificationTests(unittest.TestCase):
                     id INTEGER PRIMARY KEY,
                     decode_status TEXT,
                     protocol TEXT,
-                    metadata TEXT
+                    metadata TEXT,
+                    decoder TEXT,
+                    norad_id INTEGER
                 );
 
                 CREATE TABLE public_publish_queue (
@@ -66,7 +68,7 @@ class FinalPublicationVerificationTests(unittest.TestCase):
     ):
         with self.connect() as con:
             con.execute(
-                "INSERT INTO messages VALUES (?, ?, ?, ?)",
+                "INSERT INTO messages (id, decode_status, protocol, metadata) VALUES (?, ?, ?, ?)",
                 (
                     mid,
                     status,

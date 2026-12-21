@@ -1,9 +1,9 @@
 """Bounded validation for approved METEOR image products."""
 
+import hashlib
 import io
 
 METEOR_IMAGE_LIMIT = 8 * 1024**2
-METEOR_TOTAL_LIMIT = 24 * 1024**2
 
 APPROVED_PRODUCTS = {
     "MSU-MR-123-Merged.png": {
@@ -57,7 +57,9 @@ def approved_spec(meta):
     return None
 
 
-def verified_composite(data, meta):
+def verified_composite(
+    data, meta, *, original=False, require_cadu=True
+):
     from PIL import Image
     from app.live_media import dark_weather_image
 
@@ -66,7 +68,7 @@ def verified_composite(data, meta):
 
     count = meta.get("vcid5_blocks")
 
-    if type(count) is not int or count < 1:
+    if require_cadu and (type(count) is not int or count < 1):
         return False
 
     if meta.get("lrpt_strip") is not None:
@@ -77,7 +79,10 @@ def verified_composite(data, meta):
     if spec is None:
         return False
 
-    if not 16 <= len(data) <= METEOR_IMAGE_LIMIT:
+    if len(data) < 16:
+        return False
+
+    if not original and len(data) > METEOR_IMAGE_LIMIT:
         return False
 
     try:
@@ -85,18 +90,66 @@ def verified_composite(data, meta):
             if (
                 image.format != "PNG"
                 or image.mode != spec["mode"]
-                or image.width != spec["width"]
                 or image.height < 8
                 or image.width * image.height > 32_000_000
                 or "transparency" in image.info
             ):
                 return False
 
-            if (
-                spec["mode"] == "L"
-                and image.height % 8
-            ):
-                return False
+            optimization = meta.get("image_optimization")
+
+            if optimization is None:
+                if image.width != spec["width"]:
+                    return False
+
+                if spec["mode"] == "L" and image.height % 8:
+                    return False
+
+            else:
+                if original or not isinstance(optimization, dict):
+                    return False
+
+                if optimization.get("algorithm") != "adaptive_png_v1":
+                    return False
+
+                ow = optimization.get("original_width")
+                oh = optimization.get("original_height")
+                nw = optimization.get("width")
+                nh = optimization.get("height")
+                original_bytes = optimization.get("original_size_bytes")
+
+                import hashlib
+                import re
+
+                original_hash = optimization.get("original_sha256")
+                optimized_hash = optimization.get("optimized_sha256")
+
+                if (
+                    not isinstance(original_hash, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", original_hash)
+                    or optimized_hash != hashlib.sha256(data).hexdigest()
+                ):
+                    return False
+
+                if any(type(v) is not int for v in (
+                    ow, oh, nw, nh, original_bytes
+                )):
+                    return False
+
+                if (
+                    ow != spec["width"]
+                    or oh < 8
+                    or ow * oh > 32_000_000
+                    or original_bytes <= METEOR_IMAGE_LIMIT
+                    or (nw, nh) != image.size
+                    or not 1 <= nw <= ow
+                    or not 8 <= nh <= oh
+                    or abs(nw * oh - nh * ow) > max(ow, oh)
+                ):
+                    return False
+
+                if spec["mode"] == "L" and oh % 8:
+                    return False
 
             image.load()
 
@@ -117,6 +170,57 @@ def verified_composite(data, meta):
         Image.DecompressionBombError,
     ):
         return False
+
+
+def optimize_native_image(data):
+    """Preserve native scans unless encoding or resizing is required."""
+    from PIL import Image
+    from app.image_optimizer import optimize_image
+    from app.live_media import native_scan
+
+    if not native_scan(data):
+        raise ValueError("Invalid native Meteor scan")
+
+    original_size = len(data)
+
+    with Image.open(io.BytesIO(data)) as source:
+        ow, oh = source.size
+        source_format = source.format
+        source_mode = source.mode
+
+    # Preserve supported native PNG and JPEG files.
+    if (
+        source_format in ("PNG", "JPEG")
+        and original_size <= METEOR_IMAGE_LIMIT
+    ):
+        return data, None
+
+    encoded = optimize_image(
+        data,
+        limit=METEOR_IMAGE_LIMIT,
+    )
+
+    with Image.open(io.BytesIO(encoded)) as result:
+        result.load()
+        nw, nh = result.size
+
+        if result.mode != source_mode:
+            raise ValueError("Native scan mode changed")
+
+    if len(encoded) > METEOR_IMAGE_LIMIT:
+        raise ValueError("Native image exceeds publication budget")
+
+    return encoded, {
+        "algorithm": "adaptive_png_v1",
+        "original_width": ow,
+        "original_height": oh,
+        "width": nw,
+        "height": nh,
+        "original_size_bytes": original_size,
+        "original_format": source_format,
+        "original_sha256": hashlib.sha256(data).hexdigest(),
+        "optimized_sha256": hashlib.sha256(encoded).hexdigest(),
+    }
 
 
 def collect_meteor(directory, start, *, vcid5_blocks):
@@ -140,7 +244,6 @@ def collect_meteor(directory, start, *, vcid5_blocks):
         return []
 
     products = []
-    remaining = METEOR_TOTAL_LIMIT
 
     try:
         with tempfile.TemporaryDirectory(
@@ -159,8 +262,6 @@ def collect_meteor(directory, start, *, vcid5_blocks):
                 if (
                     not path.is_file()
                     or path.is_symlink()
-                    or path.stat().st_size >
-                    min(remaining, METEOR_IMAGE_LIMIT)
                 ):
                     continue
 
@@ -171,6 +272,39 @@ def collect_meteor(directory, start, *, vcid5_blocks):
                     "image_product": product_metadata(name),
                     "meteor_processing": stats,
                 }
+
+                if not verified_composite(data, meta, original=True):
+                    continue
+
+                if len(data) > METEOR_IMAGE_LIMIT:
+                    from PIL import Image
+                    from app.image_optimizer import optimize_image
+
+                    original_size = len(data)
+
+                    with Image.open(io.BytesIO(data)) as image:
+                        ow, oh = image.size
+
+                    original_hash = hashlib.sha256(data).hexdigest()
+
+                    data = optimize_image(
+                        data,
+                        limit=METEOR_IMAGE_LIMIT,
+                    )
+
+                    with Image.open(io.BytesIO(data)) as image:
+                        nw, nh = image.size
+
+                    meta["image_optimization"] = {
+                        "algorithm": "adaptive_png_v1",
+                        "original_width": ow,
+                        "original_height": oh,
+                        "width": nw,
+                        "height": nh,
+                        "original_size_bytes": original_size,
+                        "original_sha256": original_hash,
+                        "optimized_sha256": hashlib.sha256(data).hexdigest(),
+                    }
 
                 if not verified_composite(data, meta):
                     continue
@@ -189,7 +323,6 @@ def collect_meteor(directory, start, *, vcid5_blocks):
                     "metadata": meta,
                 })
 
-                remaining -= len(data)
 
     except Exception as exc:
         log.warning(
@@ -201,7 +334,10 @@ def collect_meteor(directory, start, *, vcid5_blocks):
         log.info(
             "Meteor approved products=%d bytes=%d",
             len(products),
-            METEOR_TOTAL_LIMIT - remaining,
+            sum(
+                len(base64.b64decode(p["metadata"]["satellite_media"]))
+                for p in products
+            ),
         )
         return products
 

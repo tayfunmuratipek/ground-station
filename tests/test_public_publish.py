@@ -248,6 +248,413 @@ class TestPublicPublish(unittest.TestCase):
         )
 
 
+    def test_media_rejections_do_not_starve_queue(self):
+        self.queue.enroll_new()
+
+        database.create_capture_session({
+            "start_at": "2026-12-21T15:00:00Z",
+            "end_at": "2026-12-21T15:10:00Z",
+            "center_frequency_hz": 137900000,
+            "low_hz": 137800000,
+            "high_hz": 138000000,
+            "bandwidth_hz": 200000,
+            "capture_mode": "live",
+        }, "meteor-starvation-test")
+
+        rejected = []
+
+        for index in range(501):
+            message_id = database.save_message({
+                "norad_id": 59051,
+                "satellite_name": "METEOR-M2 4",
+                "captured_at": (
+                    f"2026-12-21T15:{index // 60:02d}:"
+                    f"{index % 60:02d}Z"
+                ),
+                "frequency_hz": 137900000,
+                "decoder": "satdump",
+                "protocol": "LRPT",
+                "decode_status": "decoded",
+                "capture_session_key": "meteor-starvation-test",
+                "message_content": f"Invalid image {index}",
+                "metadata": {
+                    "satellite_media": "invalid-base64!",
+                    "vcid5_blocks": 1,
+                },
+            })
+            rejected.append(message_id)
+
+        self.assertEqual(len(set(rejected)), 501)
+
+        accepted = database.save_message({
+            "norad_id": 41557,
+            "satellite_name": "NuSat 1",
+            "captured_at": "2026-12-21T15:09:00Z",
+            "frequency_hz": 437000000,
+            "decoder": "gr-satellites",
+            "decode_status": "decoded",
+            "capture_session_key": "meteor-starvation-test",
+            "payload_hex": "ABCD",
+            "metadata": {},
+        })
+
+        self.queue.enroll_new()
+        self.assertEqual(self.queue.status()["queued"], 0)
+
+        self.queue.enroll_new()
+        self.assertEqual(self.queue.status()["queued"], 1)
+
+        batch = self.queue.next_batch(10)
+
+        self.assertIsNotNone(batch)
+        self.assertEqual(
+            [m["id"] for m in self.queue.messages(batch["id"])],
+            [f"msg-{accepted}"],
+        )
+
+        self.queue.confirm(batch["id"])
+
+        # Repair an old image without changing its message ID.
+        import base64
+        import io
+        import json
+        from PIL import Image
+
+        image = Image.new("L", (1568, 8), 70)
+        image.paste(130, (0, 0, 100, 8))
+
+        output = io.BytesIO()
+        image.save(output, format="PNG")
+
+        metadata = {
+            "satellite_media": base64.b64encode(
+                output.getvalue()
+            ).decode("ascii"),
+            "vcid5_blocks": 1,
+            "image_product": {
+                "kind": "msu_mr",
+                "channel": 2,
+            },
+        }
+
+        with self.queue.connect() as connection:
+            connection.execute(
+                "UPDATE messages SET metadata = ? WHERE id = ?",
+                (json.dumps(metadata), rejected[0]),
+            )
+
+        self.queue.enroll_new()
+
+        batch = self.queue.next_batch(11)
+        self.assertIsNotNone(batch)
+
+        messages = self.queue.messages(batch["id"])
+
+        self.assertEqual(
+            [m["id"] for m in messages],
+            [f"msg-{rejected[0]}"],
+        )
+
+        self.assertIn("_product", messages[0])
+        self.assertTrue(messages[0]["media"])
+
+
+    def save_meteor_media(self, timestamp):
+        import base64
+        import io
+        from PIL import Image
+
+        image = Image.new("L", (1568, 128), 70)
+        image.paste(140, (0, 0, 784, 128))
+
+        output = io.BytesIO()
+        image.save(output, format="PNG")
+        data = output.getvalue()
+
+        message_id = database.save_message({
+            "norad_id": 59051,
+            "satellite_name": "METEOR-M2 4",
+            "captured_at": timestamp,
+            "frequency_hz": 137900000,
+            "decoder": "satdump",
+            "protocol": "LRPT",
+            "decode_status": "decoded",
+            "message_content": "Verified image",
+            "metadata": {
+                "satellite_media": base64.b64encode(
+                    data
+                ).decode("ascii"),
+                "vcid5_blocks": 1294,
+                "image_product": {
+                    "kind": "msu_mr",
+                    "channel": 1,
+                },
+            },
+        })
+
+        return message_id, data
+
+    def test_manual_meteor_media_publication(self):
+        import base64
+        from app.public_publish import prepare_products
+
+        message_id, data = self.save_meteor_media(
+            "2026-12-21T16:00:00Z"
+        )
+
+        self.queue.enqueue([message_id])
+        self.assertEqual(self.queue.status()["queued"], 1)
+
+        batch = self.queue.next_batch(10)
+        self.assertIsNotNone(batch)
+
+        messages = self.queue.messages(batch["id"])
+        self.assertEqual(len(messages), 1)
+
+        message = messages[0]
+
+        self.assertEqual(
+            base64.b64decode(message["_product"], validate=True),
+            data,
+        )
+
+        public = self.root / "public"
+        public.mkdir()
+
+        clean = prepare_products(public, messages)
+
+        self.assertNotIn("_product", clean[0])
+
+        item = clean[0]["media"][0]
+        self.assertEqual(
+            (public / item["path"]).read_bytes(),
+            data,
+        )
+
+    def test_corrupted_pending_media_does_not_block_batch(self):
+        import json
+
+        for index, corruption in enumerate((
+            "missing_payload",
+            "invalid_payload",
+            "invalid_size",
+            "wrong_satellite",
+            "missing_media",
+        )):
+            with self.subTest(corruption=corruption):
+                message_id, _ = self.save_meteor_media(
+                    f"2026-12-21T16:01:{index:02d}Z"
+                )
+
+                self.queue.enqueue([message_id])
+
+                with self.queue.connect() as connection:
+                    row = connection.execute(
+                        "SELECT message FROM public_publish_queue "
+                        "WHERE message_id = ?",
+                        (message_id,),
+                    ).fetchone()
+
+                    self.assertIsNotNone(row)
+                    message = json.loads(row["message"])
+
+                    if corruption == "missing_payload":
+                        message.pop("_product")
+                    elif corruption == "invalid_payload":
+                        message["_product"] = "invalid!"
+                    elif corruption == "invalid_size":
+                        message["media"][0]["size_bytes"] += 1
+                    elif corruption == "wrong_satellite":
+                        message["satellite"]["norad_id"] = 41557
+                    elif corruption == "missing_media":
+                        message.pop("media")
+
+                    connection.execute(
+                        "UPDATE public_publish_queue "
+                        "SET message = ? WHERE message_id = ?",
+                        (json.dumps(message), message_id),
+                    )
+
+        accepted = self.save_message(
+            "2026-12-21T16:02:00Z"
+        )
+
+        self.queue.enqueue([accepted])
+
+        batch = self.queue.next_batch(10)
+        self.assertIsNotNone(batch)
+
+        messages = self.queue.messages(batch["id"])
+
+        self.assertEqual(
+            [m["id"] for m in messages],
+            [f"msg-{accepted}"],
+        )
+
+        self.assertEqual(self.queue.status()["queued"], 0)
+
+    def test_pending_media_rejected_after_source_corruption(self):
+        import json
+
+        message_id, _ = self.save_meteor_media(
+            "2026-12-21T16:03:00Z"
+        )
+
+        self.queue.enqueue([message_id])
+        self.assertEqual(self.queue.status()["queued"], 1)
+
+        with self.queue.connect() as connection:
+            row = connection.execute(
+                "SELECT metadata FROM messages WHERE id = ?",
+                (message_id,),
+            ).fetchone()
+
+            metadata = json.loads(row["metadata"])
+            metadata["satellite_media"] = "invalid!"
+
+            connection.execute(
+                "UPDATE messages SET metadata = ? WHERE id = ?",
+                (json.dumps(metadata), message_id),
+            )
+
+        self.assertIsNone(self.queue.next_batch(10))
+        self.assertEqual(self.queue.status()["queued"], 0)
+
+        with self.queue.connect() as connection:
+            original = connection.execute(
+                "SELECT id FROM messages WHERE id = ?",
+                (message_id,),
+            ).fetchone()
+
+        self.assertIsNotNone(original)
+
+
+    def test_meteor_media_end_to_end_pages_verification(self):
+        import hashlib
+        from app.public_publish import verify_pages
+
+        source = self.root / "source"
+        source.mkdir()
+
+        git(source, "init", "-b", "main")
+        git(source, "config", "user.name", "Test")
+        git(source, "config", "user.email", "test@example.invalid")
+
+        public = source / "web/data/public"
+
+        previous = {
+            "id": "demo-1",
+            "received_at": "2026-12-07T09:00:00+00:00",
+        }
+
+        old_page = write_message_archive(
+            public / "messages", [previous]
+        )["demo-1"]
+
+        write_json(public / "latest.json", {
+            "schema_version": 1,
+            "total_messages": 1,
+            "messages": [
+                {**previous, "archive_page": old_page}
+            ],
+        })
+
+        git(source, "add", ".")
+        git(source, "commit", "-m", "Original archive")
+
+        remote = self.root / "remote.git"
+        cache = self.root / "cache.git"
+
+        git(self.root, "clone", "--bare", str(source), str(remote))
+        git(self.root, "clone", "--bare", str(remote), str(cache))
+        git(cache, "config", "user.name", "Test")
+        git(cache, "config", "user.email", "test@example.invalid")
+
+        message_id, original = self.save_meteor_media(
+            "2026-12-21T17:00:00Z"
+        )
+
+        self.queue.enqueue([message_id])
+
+        def missing(path):
+            raise FileNotFoundError("Still deploying")
+
+        with patch("app.public_publish.time.time", return_value=100):
+            result = publish_once(self.queue, cache, missing)
+            self.assertIn("Waiting for Pages", result)
+
+        batch = self.queue.next_batch(160)
+        self.assertIsNotNone(batch)
+        self.assertIsNone(batch["confirmed_at"])
+
+        messages = self.queue.messages(batch["id"])
+
+        deployed = self.root / "deployed"
+        git(self.root, "clone", str(remote), str(deployed))
+
+        published = deployed / "web/data/public"
+
+        item = messages[0]["media"][0]
+        media_path = item["path"]
+        actual = (published / media_path).read_bytes()
+
+        self.assertEqual(actual, original)
+
+        self.assertEqual(
+            Path(media_path).stem,
+            hashlib.sha256(original).hexdigest(),
+        )
+
+        self.assertEqual(item["size_bytes"], len(original))
+
+        self.assertEqual(
+            (published / "messages" / old_page).read_bytes(),
+            (public / "messages" / old_page).read_bytes(),
+        )
+
+        receipt = (
+            published / "publications" / f"{batch['id']}.json"
+        ).read_bytes()
+
+        def read(path):
+            return (published / path).read_bytes()
+
+        self.assertTrue(
+            verify_pages(read, batch["id"], receipt, messages)
+        )
+
+        def tampered(path):
+            data = read(path)
+            if path == media_path:
+                return data[:-8]
+            return data
+
+        with self.assertRaises(ValueError):
+            verify_pages(
+                tampered, batch["id"], receipt, messages
+            )
+
+        self.assertEqual(
+            self.queue.status()["confirmed"], 0
+        )
+
+        pushed = git(remote, "rev-parse", "main")
+
+        with patch("app.public_publish.time.time", return_value=160):
+            result = publish_once(self.queue, cache, read)
+            self.assertIn("Pages confirmed", result)
+
+        self.assertEqual(
+            self.queue.status()["confirmed"], 1
+        )
+
+        self.assertEqual(
+            git(remote, "rev-parse", "main"), pushed
+        )
+
+        self.assertIsNone(self.queue.next_batch(161))
+
+
 class DashboardPassTests(unittest.TestCase):
     def test_group_before_truncating_and_keep_transmitters_separate(self):
         from app.public_publish import dashboard_passes

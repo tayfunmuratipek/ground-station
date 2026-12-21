@@ -50,7 +50,35 @@ def classify(msg):
     if meta.get("satellite_media"):
         try:
             blob=base64.b64decode(meta["satellite_media"],validate=True)
-            kind=product_type(blob)
+            image = meta.get("image_product")
+            meteor_composite = (
+                isinstance(image, dict)
+                and image.get("algorithm") == "meteor_composite_v1"
+            )
+
+            meteor_native = (
+                msg.get("norad_id") in (57166, 59051)
+                and msg.get("protocol") == "LRPT"
+                and isinstance(image, dict)
+                and image.get("kind") in ("msu_mr", "infrared")
+                and not meteor_composite
+            )
+
+            if meteor_composite or meteor_native:
+                from app.live_media import verified_weather
+
+                if (
+                    msg.get("norad_id") not in (57166, 59051)
+                    or msg.get("protocol") != "LRPT"
+                    or not verified_weather(blob, meta)
+                ):
+                    return ("Frame Decoded", 10, 0, None)
+
+            kind = product_type(
+                blob,
+                meteor_composite=meteor_composite,
+                meteor_native=meteor_native,
+            )
             digest=hashlib.sha256(blob).hexdigest()
             if kind in ("jpg","png"):
                 return ("Image Recovered",85,95 if msg.get("protocol")=="LRPT" else 65,digest)
