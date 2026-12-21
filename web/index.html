@@ -8,6 +8,7 @@
   <title>Ground Station · Telemetry</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/styles.css?v=20261217-archive">
+  <link rel="stylesheet" href="assets/observations.css">
 </head>
 <body>
   <div class="shell">
@@ -27,8 +28,8 @@
       <section class="hero">
         <div>
           <div class="eyebrow">MULTI-SATELLITE RECEIVING NETWORK</div>
-          <h1>Ground station <span>telemetry</span></h1>
-          <p>Live reception status, decoded transmissions and historical signal archive.</p>
+          <h1>Ground station <span>observations</span></h1>
+          <p>Weather imagery, science measurements and broadcasts received in the Canary Islands.</p>
         </div>
         <div class="station-chip"><span class="chip-icon">⌖</span><div><small>STATION</small><strong id="station-name">Loading…</strong><small id="station-location">—</small></div></div>
       </section>
@@ -42,6 +43,14 @@
         <article class="metric-card"><div class="metric-label">LAST CONTACT</div><div class="metric-value compact" id="last-contact">—</div><div class="metric-foot" id="last-contact-relative">No reception recorded</div></article>
       </section>
 
+      <section class="panel" id="observations">
+        <div class="eyebrow">OBSERVATION ARCHIVE</div>
+        <div id="topics" role="group" aria-label="Filter observations"></div>
+        <h2 id="topic-name">Earth from Space</h2>
+        <p id="topic-note"></p><div id="science-plot"></div>
+        <div id="science-list"></div>
+        <button id="science-more" hidden>Show more ↓</button>
+      </section>
       <section class="content-grid">
         <div class="panel reception-panel">
           <div class="panel-head"><div><div class="eyebrow">INCOMING DATA</div><h2>Recent receptions</h2></div><span class="subtle" id="feed-updated">—</span></div>
@@ -64,7 +73,7 @@
       </section>
 
       <section class="panel messages-panel">
-        <div class="panel-head"><div><div class="eyebrow">DECODED PAYLOADS</div><h2>Latest messages</h2></div><span class="subtle">Grouped by satellite pass</span></div>
+        <div class="panel-head"><div><div class="eyebrow">DECODED PAYLOADS</div><h2>Latest highlights</h2></div><span class="subtle">Grouped by satellite pass</span></div>
         <div id="message-list" class="message-list"><div class="empty">Loading messages…</div></div>
         <div class="archive-actions"><a class="primary-link" href="archive.html">Open archive →</a></div>
       </section>
@@ -87,6 +96,7 @@
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=20261217-totals" defer></script>
+  <script src="assets/app.js?v=science2" defer></script>
+  <script src="assets/observations.js?v=2" defer></script>
 </body>
 </html>
