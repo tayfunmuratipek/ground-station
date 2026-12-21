@@ -29,3 +29,13 @@ class ScienceNight(unittest.TestCase):
         self.assertEqual(image_packet(raw, image[0])[7:12], raw[6:11])
         self.assertIsNone(image_packet(raw, dict(image[0], frequency_hz=435400000)))
         self.assertIsNone(image_packet(raw[:-1], image[0]))
+
+    def test_science_audit(self):
+        from app.science_audit import gaps
+        t = dict(norad=68796, hz=436830000)
+        cw = dict(**t, modulation='CW', protocol='CW', baud=None)
+        self.assertIn("GMSK", gaps([t, t], [cw], t['hz'], 240000)[0])
+        gsm = dict(**t, modulation='GMSK', protocol='AX25', baud=4800)
+        self.assertFalse(gaps([t], [cw, gsm], t['hz'], 240000))
+        self.assertTrue(gaps([t], [dict(gsm, baud=9600)], t['hz'], 240000))
+        self.assertFalse(gaps([t], [], 435000000, 240000))

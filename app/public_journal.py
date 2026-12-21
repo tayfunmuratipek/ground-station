@@ -265,6 +265,22 @@ def snapshot(path, now, receiver, planner=None):
                          status=row["status"], attempts=row["attempt_count"], error=reason(row["last_error"]),
                          queued=stamp(row["created_at"]), started=stamp(row["started_at"]),
                          done=stamp(row["completed_at"]), retry=stamp(row["next_retry_at"])))
+    from app.science_audit import gaps
+    by_segment = defaultdict(list)
+    for job in work:
+        by_segment[job["segment"]].append(job)
+    for event in events:
+        for part in by_session[event["id"]]:
+            if part["status"] != "completed" or part["pending"] or not part["started_at"]:
+                continue
+            start = stamp(part["started_at"])
+            end = stamp(part["ended_at"]) or start
+            if start < stamp(lo):
+                continue
+            active = [t for t in event["targets"] if (not t["rise"] or t["rise"] < end)
+                      and (not t["set"] or t["set"] > start)]
+            event["issues"].update(gaps(active, by_segment[part["id"]],
+                                        event["hz"], part["sample_rate_hz"]))
     results = []
     for row in messages:
         approved = public_telemetry(row)
