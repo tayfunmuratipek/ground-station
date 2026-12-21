@@ -949,6 +949,8 @@ def initialize_database():
         """)
 
         _migrate_capture_sessions_expired(connection)
+        from app.observations import migrate
+        migrate(connection)
 
         connection.commit()
 
@@ -3843,6 +3845,9 @@ def save_message(message):
             normalized["dedupe_key"],
         ))
 
+        if cursor.rowcount == 1:
+            from app.observations import index_message
+            index_message(connection, cursor.lastrowid, normalized)
         connection.commit()
 
         if normalized.get("norad_id") == 39444:
