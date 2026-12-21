@@ -2,6 +2,32 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:42829",
+      "start": 1797825115,
+      "end": 1797825525,
+      "name": "TECHNOSAT",
+      "items": [
+        {
+          "id": "msg-6541",
+          "received_at": "2026-12-21T03:57:07.332000+00:00",
+          "archive_page": "2026-12-21/page-001-a6f64644452f9237edba540cd0cfe6f7aea6844c484a8c7f0c5a018b91095feb.json",
+          "frequency_hz": 435950000.0,
+          "protocol": "MOBITEX",
+          "decoded_message": "3000a05a1190c0918147d2fecccb3f141cc597f3c0dcb639a65cfdd987093a2b1228a889322928252864aaeaf966df009b5ccefa82e63fd12b6df370e3ef6978442c4b3eecfaafafe293578f05aec3895844866bf82928bc19591225616ee84b23aee1bbdcbf30340155ac77c2eb085467748db94547e230e3734358084e6ef2108644aff71c1d82bdb1bbb1b0aadcdd1dd7c3af1d48f9238173277511dc7b7c3964a70e5e7b6c3db31ba62d8e64b811943d033a44ba0ab431de1c7a320901f6f45fe52f2aec5be25f403ac808bcb693639453ddc7ad8165594e851f5aa6dc34d983116f1dc6c4776d967d0a6cc6409694e5d080d211f3ee04c47e5280256ab393ee54b203c45162e017abd0985fd31fd208c714afaea0a2837c3f32ca4fd60a1aca210193767f720d308760000392fd3ea461f4eb4ac16200d29ffaaaffff0100bb",
+          "decoder_name": "gr-satellites"
+        },
+        {
+          "id": "msg-6540",
+          "received_at": "2026-12-21T03:57:06.700000+00:00",
+          "archive_page": "2026-12-21/page-001-a6f64644452f9237edba540cd0cfe6f7aea6844c484a8c7f0c5a018b91095feb.json",
+          "frequency_hz": 435950000.0,
+          "protocol": "MOBITEX",
+          "decoded_message": "73009c43483ce0101861f2c671f1b5a402f5197650306c770a4ebbb71eb81e69d268ca494c9d36c5f076ac7abd0bbc89c3cbedfa63bee6140d86736222c7064121ae2d7bcbcbca586132e3c79589faaf3f7720453a4fb8b1199c05dd5bea6d69a0e7e711caf9808bc10222c43afacd96b266bc76747fe5b41aae4c1b4fbf2cb59f66f64ce889c9a9f693680bc42392331867ddcbc618c5538a1ae96fb8137e97515ce38860b5c6e95713a4a42fae7f920662c3e8e5882a576aba064811ecb4f03cc8c5d16cdd8964b9e309008b19d82346c71bbae40181645980926b6d791912afe7b04793f170bbe9d70cdaadc159b7a8ad8f0781e12f86bf505dbee1aff2b790325fd02142f04b368cb3ba565ee00987c4035efbd1959697b0a40c4f17fdacbc6acb63a2a8ea97ca8d4bee103097a13a657892fd49d4b04917bfbcf1b1f884d95e4868eb6f4a91e48fcce100b5a0ac75f97b265ccc835f73cb1330b468ed50e371f40ca53ef34055d182493ef931fa2900aaffff0f00bb",
+          "decoder_name": "gr-satellites"
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2E",
       "start": 1797821800,
       "end": 1797822288,
