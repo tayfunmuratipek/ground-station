@@ -22,7 +22,8 @@ function diagnosticLines(job) {
   if(job.status==='partial') lines.push('Decoder finished without an accepted product. A signal may still have been present.');
   if(Number.isFinite(values.rf_median_db10) && Number.isFinite(values.rf_peak_db10)){
     lines.push('Channel vs adjacent bands · median '+(values.rf_median_db10/10).toFixed(1)+
-      ' dB · peak '+(values.rf_peak_db10/10).toFixed(1)+' dB · '+values.rf_windows+' spot checks (uncalibrated)');
+      ' dB · peak '+(values.rf_peak_db10/10).toFixed(1)+' dB · '+values.rf_windows+' spot checks'+
+      (values.rf_checked_ms ? ' covering '+values.rf_checked_ms+' ms' : '')+' (uncalibrated)');
   }
   if(Number.isFinite(values.rf_rail_ppm)) lines.push('Samples at digital limits · '+(values.rf_rail_ppm/10000).toFixed(3)+'%');
   return lines;
