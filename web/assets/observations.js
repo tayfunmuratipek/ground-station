@@ -146,3 +146,33 @@ function renderTopic(){
   }).join('') || '<p class="empty">No published observations in this category yet.</p>';
   $('science-more').hidden=matches.length<=visibleRows;
 }
+
+let rates, lastCheck=0;
+function renderMetrics(rows){
+  const period=$('period');
+  period.onchange=()=>renderMetrics(catalogue);
+  const recent=rows.filter(r=>Date.parse(r.item.received_at)>=Date.now()-Number(period.value)*86400000);
+  const distinct=(list,fn)=>new Set(list.map(fn)).size;
+  const science=recent.filter(r=>r.item.observation?.readings?.length||r.topics.includes('earth'));
+  const count=topic=>distinct(recent.filter(r=>r.topics.includes(topic)),r=>r.item.media[0]?.path||r.item.id);
+  const ratio=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
+  const attempts=rates?.[period.value];
+  const metrics={
+    'Meaningful messages':distinct(recent.filter(r=>r.topics.includes('text')),r=>r.item.decoded_message.trim().toLowerCase()),
+    'Scientific satellites':distinct(science,r=>r.g.identity),
+    'Instrument readings':science.reduce((s,r)=>s+(r.item.observation?.measurement_count||0),0),
+    'Confirmed events':count('cosmic'),'Earth images':count('earth'),'Space photographs':count('photo'),
+    'Audio recordings':count('audio'),
+    'Interpreted payloads':recent.filter(r=>r.important||r.topics.includes('telemetry')||r.item.telemetry?.type==='orbcomm_ephemeris').length,
+    'Science data types':new Set(science.flatMap(r=>r.topics.includes('earth')?['earth']:(r.item.observation?.readings||[]).map(f=>f.category))).size,
+    'Science success':attempts?.attempts?ratio(attempts.successful,attempts.attempts)+' · '+attempts.successful+'/'+attempts.attempts:'—',
+    'Meaningful content':ratio(recent.filter(r=>r.important).length,recent.length)
+  };
+  $('insight-values').innerHTML=Object.entries(metrics).map(([k,v])=>`<div><strong>${esc(v)}</strong>${esc(k)}</div>`).join('');
+  if(Date.now()-lastCheck>60000){
+    lastCheck=Date.now();
+    getJSON('https://raw.githubusercontent.com/tayfunmuratipek/ground-station/live-journal/journal.json')
+      .then(data=>{rates=Math.abs(Date.now()/1000-data.generated)<900?data.observation_rates:null;renderMetrics(catalogue)})
+      .catch(()=>{rates=null;renderMetrics(catalogue)});
+  }
+}
