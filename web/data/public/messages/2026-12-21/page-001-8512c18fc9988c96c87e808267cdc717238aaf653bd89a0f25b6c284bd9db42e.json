@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-21",
+  "messages": [
+    {
+      "id": "msg-8877",
+      "received_at": "2026-12-21T11:39:27.009000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046c00010301000000000000005d00fd0f296b375fde002900000003000000e89c000000000e004f45c03b5812e94333002d00380000003600161e630109004d04000002000000230089",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087046C00010301000000000000005D00FD0F296B375FDE002900000003000000E89C000000000E004F45C03B5812E94333002D00380000003600161E630109004D04000002000000230089",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797853099,
+        1797853397
+      ]
+    },
+    {
+      "id": "msg-8878",
+      "received_at": "2026-12-21T11:39:27.458000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f00101000000000000000000000000000000c7a8",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F00101000000000000000000000000000000C7A8",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797853099,
+        1797853397
+      ]
+    },
+    {
+      "id": "msg-8879",
+      "received_at": "2026-12-21T11:39:34.044000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "ISTIKBAL GOKLERDEDIR! MUSTAFA KEMAL ATATURK",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0495354494B42414C20474F4B4C4552444544495221204D555354414641204B454D414C204154415455524B00",
+      "content_type": "beacon",
+      "observation": {
+        "label": "Meaningful Content",
+        "quality": 80,
+        "science_value": 50
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797853099,
+        1797853397
+      ]
+    }
+  ]
+}
