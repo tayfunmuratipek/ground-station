@@ -32,3 +32,24 @@ class Observations(unittest.TestCase):
         migrate(db)
         self.assertEqual(list(db.execute("SELECT content_class FROM observation_index ORDER BY message_id")),
                          [("Scientific Measurement",),("Frame Decoded",)])
+
+    def test_science_summary_from_erminaz_frame(self):
+        from app.observations import summary
+        from app.science_measurements import attach_science
+        from tests.test_erminaz_telemetry import sensor_frame, parse
+        msg=dict(norad_id=101098,decode_status="decoded",
+                 metadata=dict(application_telemetry=parse(bytes(sensor_frame()))))
+        attach_science(msg)
+        public={}
+        report=summary(msg,public)
+        self.assertIn("42 counts",public["decoded_message"])
+        self.assertNotIn("per second",public["decoded_message"])
+        self.assertGreater(report["measurement_count"],1)
+
+    def test_compare_panel_temperatures_only_with_units(self):
+        from app.observations import science_headline
+        readings=[dict(name=color+"_panel_temperature_c",value=v,unit="degC")
+                  for color,v in (("black",12),("silver",8.5))]
+        self.assertIn("difference 3.5 °C",science_headline(readings))
+        readings[0]["unit"]=None
+        self.assertNotIn("difference",science_headline(readings))

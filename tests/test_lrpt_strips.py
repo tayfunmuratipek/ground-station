@@ -64,6 +64,7 @@ class StripTests(unittest.TestCase):
             folder.mkdir()
             (folder/'image.cadu').write_bytes(cadu(1,0,packet(0)))
         self.path.write_bytes(bytes(1024))
-        with patch('app.special_decoders.subprocess.run',side_effect=run):
+        with patch('app.special_decoders.subprocess.run',side_effect=run), patch(
+                'app.lrpt_strips.decode_scan',return_value=[bytes(range(112))]*8):
             m=Meteor().process(self.path,240000,'start',{})
         self.assertEqual(m[0]['metadata']['trial'],'standard')

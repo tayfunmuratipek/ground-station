@@ -119,7 +119,7 @@ def png(rows):
             +chunk(b'IDAT',zlib.compress(b''.join(b'\0'+r for r in rows)))+chunk(b'IEND',b''))
 
 
-def recover(path, start):
+def recover(path, start, *, visible_only=False):
     """Return one widest strip. Never join separate channels, scan times or gaps."""
     tiles = {}
     with path.open('rb') as stream:
@@ -140,6 +140,10 @@ def recover(path, start):
             right = x+len(part[0])
             complete += int(len(part[0])==112)
             if complete and (best is None or len(rows[0])>best[0]):
+                if visible_only:
+                    from app.live_media import native_scan
+                    if not native_scan(png(rows), len(rows[0]), strip=True):
+                        continue
                 best = (len(rows[0]),apid,left,rows,clock)
     if not best:
         return None

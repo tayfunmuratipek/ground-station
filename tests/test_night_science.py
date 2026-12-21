@@ -79,3 +79,19 @@ class ScienceNight(unittest.TestCase):
             (20000*np.column_stack([np.cos(phase), np.sin(phase)])).astype("<i2").tofile(iq)
             frames = direwolf(iq, 48000, dict(symbol_rate=4800, modulation="GMSK"), 10)
             self.assertTrue(any(b"quick brown fox" in frame for frame in frames))
+
+class CoverageTest(unittest.TestCase):
+    def test_short_transmission_between_old_checks(self):
+        import numpy as np
+        import tempfile
+        from app.science_rf import contrast
+        with tempfile.NamedTemporaryFile() as fp:
+            x=np.random.default_rng(1).normal(0,3,(2400000,2)).astype('i1')
+            x[1200000:1340000,0] += (80*np.cos(2*np.pi*np.arange(140000)/12)).astype('i1')
+            x[1200000:1340000,1] += (80*np.sin(2*np.pi*np.arange(140000)/12)).astype('i1')
+            fp.write(x.tobytes())
+            fp.flush()
+            values=contrast(fp.name,240000,20000,False)
+            self.assertEqual(values['rf_windows'],20)
+            self.assertGreater(values['rf_peak_db10'],100)
+            self.assertEqual(values['rf_checked_ms'],1365)

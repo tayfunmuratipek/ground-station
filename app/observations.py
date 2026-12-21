@@ -98,6 +98,29 @@ def public_readings(meta):
     return items
 
 
+def science_headline(readings):
+    """Prefer counts or temperatures to timestamps and unscaled instrument words."""
+    by_name = {r["name"]: r for r in readings}
+    for name in ("gamma_count_rate_candidate", "radiation_counts", "counts"):
+        r = by_name.get(name)
+        if not r or r["category"] not in ("gamma", "radiation", "gamma_ray", "gamma_spectrometer"):
+            continue
+        value = r["value"]
+        if name == "gamma_count_rate_candidate" and r["unit"] == "count/s" and value >= 0:
+            return f"Experimental · Gamma detector recorded {value:.5g} counts per second. This is not a dose measurement."
+        if r["unit"] == "count" and value >= 0 and int(value) == value:
+            return f"Experimental · Radiation detector recorded {int(value)} counts. The dose is unknown."
+    for component in ("panel", "chassis"):
+        pair = [by_name.get(f"{color}_{component}_temperature_c") for color in ("black", "silver")]
+        if all(r and r["unit"] == "degC" for r in pair):
+            black, silver = [r["value"] for r in pair]
+            return (f"Experimental · Black {component} {black:g} °C, silver {component} {silver:g} °C. "
+                    f"Temperature difference {abs(black-silver):.4g} °C.")
+    top = next((r for r in readings if r["unit"]), readings[0])
+    unit = "°C" if top["unit"] == "degC" else top["unit"] or "(scale unknown)"
+    return f"Experimental · {top['name'].replace('_',' ')} {top['value']} {unit}"
+
+
 def summary(msg, public):
     """Bound the public overview. Raw bytes, voice candidates and local paths stay out."""
     meta=msg["metadata"]
@@ -109,8 +132,7 @@ def summary(msg, public):
         result.update(readings=readings[:32],measurement_count=len(readings),
                       measured_at=report.get("measured_at"))
         if not public.get("media") and not public.get("content_type"):
-            top=readings[0]
-            public["decoded_message"]=f"Experimental · {top['name'].replace('_',' ')} {top['value']} {top.get('unit') or '(scale unknown)'}"
+            public["decoded_message"]=science_headline(readings)
     elif label in ("Image Recovered","Audio Recovered") and not public.get("media"):
         result=dict(label="Frame Decoded",quality=30,science_value=5)
     return result
