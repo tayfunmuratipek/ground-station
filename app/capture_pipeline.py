@@ -6,7 +6,7 @@ from itertools import chain
 from uuid import uuid4
 from datetime import datetime, timezone
 from app import database
-from app.decoder_context import build_decoder_contexts, installed_contexts
+from app.decoder_context import build_decoder_contexts, installed_contexts, with_image_carrier
 from app.decoder_registry import DecoderRegistry
 from app.capture_segment_manager import CaptureSegmentManager
 from app.capture_segment_planner import CaptureSegmentPlanner
@@ -108,7 +108,7 @@ class CapturePipeline:
                     ))
 
         contexts = build_decoder_contexts({
-            "transmitters": transmitters,
+            "transmitters": with_image_carrier(transmitters, center, rate),
         })
 
         registry = getattr(self.decoder_pipeline, "registry", None)

@@ -84,6 +84,12 @@ def build_decoder_contexts(segment):
                                  data_formats=["LRPT"], symbol_rate=None,
                                  transmitter_name=transmitter.get("transmitter_name")))
             continue
+        if norad_id == 61781 and low_hz == 436_210_000:
+            contexts.append(dict(norad_id=norad_id, satellite_name=str(satellite_name),
+                                 frequency_hz=low_hz, modulation="BPSK", symbol_rate=9600,
+                                 protocol="SATYAML.CCSDS CONCATENATED", data_formats=["SSDV"],
+                                 transmitter_name="9k6 BPSK SSDV"))
+            continue
         # JAMSAT specifies AX.25 GMSK alongside a separate CW beacon.
         # Mixed AMSAT labels do not identify a unique protocol.
         if norad_id == 68796 and low_hz == 436_830_000:
@@ -227,3 +233,15 @@ def installed_contexts(contexts, registry):
             ctx = dict(ctx, symbol_rate=baud)
         result.append(ctx)
     return _distinct_signals(result)
+
+def with_image_carrier(transmitters, center, rate):
+    """Reuse an overlapping AO-123 segment, with room for filter and Doppler."""
+    result = list(transmitters)
+    if rate and abs(center - 436_210_000) + 35_000 <= rate / 2:
+        for tx in transmitters:
+            if (isinstance(tx, dict) and str(tx.get("norad_id")) == "61781"
+                    and tx.get("low_hz") == 435_400_000 and tx.get("high_hz") == 435_400_000):
+                result.append(dict(tx, low_hz=436_210_000, high_hz=436_210_000,
+                                   frequency_type="exact"))
+                break
+    return result

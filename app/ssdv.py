@@ -26,6 +26,18 @@ def complete(parts):
     return all(bool(p[11]&4)==(i==len(parts)-1) for i,p in parts.items())
 
 
+def image_packet(data, context):
+    # AO-123 transmits a 0x0322 envelope. Only adapt the RS-decoded
+    # 223-byte CCSDS output. The CRC here belongs to the SSDV container,
+    # not an independent over-the-air integrity check.
+    if (context.get("norad_id") == 61781 and context.get("frequency_hz") == 436210000
+            and context.get("protocol") == "SATYAML.CCSDS CONCATENATED"
+            and len(data) == 223 and data.startswith(b"\x03\x22")):
+        body = bytes.fromhex("66da4bf8ef00") + data[6:219]
+        return packet(b"U" + body + zlib.crc32(body).to_bytes(4, "big") + bytes(32))
+    return packet(data)
+
+
 def assemble(messages, context, start, root=Path("/var/lib/ground-station/ssdv")):
     from app.ax25_telemetry import information
     import hashlib
@@ -42,7 +54,7 @@ def assemble(messages, context, start, root=Path("/var/lib/ground-station/ssdv")
             info=information(data)
             if info and info[:2]==b"\x03\xf0":
                 data=info[2:]
-        p=packet(data)
+        p=image_packet(data, context)
         if not p:
             continue
         seq=int.from_bytes(p[7:9],"big")

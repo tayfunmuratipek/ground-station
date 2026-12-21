@@ -13,3 +13,19 @@ class ScienceNight(unittest.TestCase):
         result = build_decoder_contexts(dict(transmitters=rows))
         self.assertEqual([(c['modulation'], c['protocol'], c['symbol_rate']) for c in result],
                          [('GMSK', 'AX25', 4800), ('CW', 'CW', None)])
+
+    def test_asrtu_coverage(self):
+        from app.decoder_context import with_image_carrier
+        beacon = tx(61781, 435400000, 'BPSK')
+        self.assertEqual(with_image_carrier([beacon], 435400000, 240000), [beacon])
+        rows = with_image_carrier([beacon], 435986186, 2000000)
+        rows.append(tx(61781, 436210000, 'BPSK'))
+        image = [c for c in build_decoder_contexts(dict(transmitters=rows))
+                 if c['frequency_hz'] == 436210000]
+        self.assertEqual(len(image), 1)
+        self.assertEqual(image[0]['data_formats'], ['SSDV'])
+        from app.ssdv import image_packet
+        raw = bytes.fromhex('0322000000000000010104') + bytes(212)
+        self.assertEqual(image_packet(raw, image[0])[7:12], raw[6:11])
+        self.assertIsNone(image_packet(raw, dict(image[0], frequency_hz=435400000)))
+        self.assertIsNone(image_packet(raw[:-1], image[0]))

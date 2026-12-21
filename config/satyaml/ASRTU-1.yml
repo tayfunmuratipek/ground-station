@@ -13,3 +13,13 @@ transmitters:
     frame size: 223
     data:
     - Raw CCSDS
+  9k6 BPSK SSDV:
+    frequency: 436210000.0
+    modulation: BPSK
+    baudrate: 9600
+    framing: CCSDS Concatenated
+    precoding: differential
+    RS basis: dual
+    frame size: 223
+    data:
+    - Raw CCSDS
