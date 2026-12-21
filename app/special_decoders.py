@@ -81,10 +81,17 @@ class Meteor(ChannelDecoder):
                              and not p.is_symlink() and p.resolve().is_relative_to(out.resolve())]
                     frames = sum(p.stat().st_size//1024 for p in paths)
                     counts["cadu_"+trial] = frames
-                    images = collect(out/"MSU-MR",start,weather=True) if frames else []
+                    from app.meteor_merge import ingest
+                    pool = {}
+                    for path in paths:
+                        ingest(pool, path)
+                    vcid5 = sum(frame is not None for frame in pool.values())
+                    if not vcid5:
+                        continue
+                    images = collect(out/"MSU-MR",start,weather=True)
                     log.info("SatDump %s trial=%s CADU blocks=%d images=%d",pipeline,trial,frames,len(images))
                     for image in images:
-                        image["metadata"].update(pipeline=pipeline,cadu_blocks=frames,trial=trial)
+                        image["metadata"].update(pipeline=pipeline,cadu_blocks=frames,vcid5_blocks=vcid5,trial=trial)
                     if images:
                         return images
                     for path in paths:
@@ -93,7 +100,7 @@ class Meteor(ChannelDecoder):
                         strip = recover(path,start)
                         if strip:
                             meta = strip["metadata"]
-                            meta.update(pipeline=pipeline,cadu_blocks=frames,trial=trial)
+                            meta.update(pipeline=pipeline,cadu_blocks=frames,vcid5_blocks=vcid5,trial=trial)
                             width = meta["lrpt_strip"]["width"]
                             log.info("LRPT %s recovered strip %d x 8",trial,width)
                             if best is None or width > best["metadata"]["lrpt_strip"]["width"]:

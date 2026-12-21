@@ -1062,6 +1062,12 @@ async function renderPass(params) {
 
   try {
     if (params.has('pass') && await renderPass(params)) return;
+    const registry = await json('data/public/retractions.json').catch(() => null);
+    if (registry?.messages?.[id]?.reason === 'meteor_map_overlay') {
+      $('message-subtitle').textContent = id + ' · Withdrawn';
+      $('detail-content').innerHTML = '<div class="panel empty">This file was a map overlay. It contained no verified MSU-MR imagery.</div>';
+      return;
+    }
     const original = await findMessage(id, params.get('page'));
     const [message] = original ? await visibleReadings([original]) : [];
     if (original && !message) {

@@ -273,7 +273,7 @@ def attempt(recording, raw, context, counts, provider=None):
                 except (OSError, ValueError) as exc:
                     LOG.warning('LRPT row measurement skipped: %s', exc)
         for item in products:
-            item['metadata'].update(pipeline='meteor_m2-x_lrpt',trial='merged',cadu_blocks=len(frames))
+            item['metadata'].update(pipeline='meteor_m2-x_lrpt',trial='merged',cadu_blocks=len(frames),vcid5_blocks=len(frames))
         LOG.info('LRPT merge %s images=%s', counts, len(products))
         return products
 

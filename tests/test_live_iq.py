@@ -392,7 +392,10 @@ class LiveIQTest(unittest.TestCase):
         png = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAAAAADRSSBWAAAAC0lEQVR4nGOsYAAAAPYAeuF8cZQAAAAASUVORK5CYII="
         for decoder, protocol in [("satdump","LRPT"),("sstv","SSTV")]:
             row = dict(decoder=decoder,protocol=protocol,metadata=json.dumps({"satellite_media":png}))
-            self.assertEqual(public_telemetry(row)["file"]["label"],"Image")
+            if decoder == "satdump":
+                self.assertIsNone(public_telemetry(row))
+            else:
+                self.assertEqual(public_telemetry(row)["file"]["label"],"Image")
             row["metadata"] = json.dumps({"satellite_media":png[:-4]})
             self.assertIsNone(public_telemetry(row))
 

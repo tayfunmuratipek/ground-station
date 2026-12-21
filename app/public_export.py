@@ -2,7 +2,7 @@
 
 import argparse
 import base64
-from app.live_media import attachment, dark_weather_image
+from app.live_media import attachment, verified_weather
 from app.telemetry_fields import allowed, LIMIT
 from collections import defaultdict
 from contextlib import closing
@@ -125,7 +125,7 @@ def public_telemetry(row):
             blob = json.loads(row["metadata"])["satellite_media"]
             data = base64.b64decode(blob,validate=True)
             item = attachment(data)
-            if decoder == "satdump" and dark_weather_image(data):
+            if decoder == "satdump" and not verified_weather(data, meta):
                 return None
             if decoder != "gr-satellites" and item["label"] != "Image":
                 return None

@@ -69,15 +69,47 @@ def dark_weather_image(data):
         return True
 
 
+def native_scan(data, width=1568, strip=False):
+    """Native MSU-MR scans contain 8-row strips, not georeferenced layers."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            if (im.mode not in ("L", "I;16", "I") or "transparency" in im.info
+                    or im.width != width or im.height % 8 or im.width*im.height > 32_000_000
+                    or (strip and im.height != 8)):
+                return False
+            # Exclude solid fills and isolated bright pixels on a blank canvas.
+            hist = im.convert("L").histogram()
+            return sum(hist[1:]) - max(hist[1:]) >= 8 and not dark_weather_image(data)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return False
+
+
+def verified_weather(data, meta):
+    count = meta.get("vcid5_blocks")
+    if type(count) is not int or count < 1:
+        return False
+    strip = meta.get("lrpt_strip")
+    product = meta.get("image_product")
+    info = strip if strip is not None else product
+    if not isinstance(info, dict) or type(info.get("channel")) is not int or not 1 <= info["channel"] <= 6:
+        return False
+    if strip is not None:
+        w = strip.get("width")
+        return (product is None and type(w) is int and 112 <= w <= 1568 and w % 8 == 0
+                and native_scan(data, w, strip=True))
+    return product.get("kind") in ("msu_mr", "infrared") and native_scan(data)
+
+
 def collect(directory, start, *, weather=False):
     if not directory.is_dir() or directory.is_symlink():
         return []
     products=[]
     budget=LIMIT
-    paths = directory.rglob("*") if weather else directory.iterdir()
+    paths = directory.iterdir()
     if weather:
         from app.image_products import product, geolocation
-        paths = sorted(paths, key=lambda p: (product(p)["kind"] not in ("natural_color","false_color","infrared","thermal"),p.name))
+        paths = sorted(p for p in paths if "channel" in product(p))
     for p in paths:
         if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(directory.resolve()):
             continue
@@ -91,9 +123,10 @@ def collect(directory, start, *, weather=False):
                 with Image.open(p) as source:
                     if source.width * source.height > 32_000_000:
                         continue
-                    source.thumbnail((3000, 3000))
+                    if source.mode not in ("L", "I;16", "I") or "transparency" in source.info:
+                        continue
                     encoded = io.BytesIO()
-                    source.convert("RGB").save(encoded, "JPEG", quality=86)
+                    source.convert("L").save(encoded, "JPEG", quality=86)
                     data = encoded.getvalue()
             except (OSError, ValueError, Image.DecompressionBombError):
                 continue
@@ -106,7 +139,7 @@ def collect(directory, start, *, weather=False):
         ext=product_type(data)
         if not ext:
             continue
-        if weather and dark_weather_image(data):
+        if weather and not native_scan(data):
             continue
         budget-=len(data)
         key=hashlib.sha256(data).hexdigest()

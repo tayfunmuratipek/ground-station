@@ -36,7 +36,28 @@ class TestMeteorMerge(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for i, data in enumerate([png(0), png(12), png(10, True), png(100)]):
                 (Path(d)/f"{i}.png").write_bytes(data)
-            self.assertEqual(len(collect(Path(d), "start", weather=True)), 2)
+            im = Image.new("L", (1568, 8), 70)
+            im.paste(130, (0,0,100,8))
+            im.save(Path(d)/"map.png")
+            im.save(Path(d)/"MSU-MR-2.png")
+            im.convert("RGBA").save(Path(d)/"MSU-MR-3.png")
+            sub = Path(d)/"projection"
+            sub.mkdir()
+            im.save(sub/"MSU-MR-1.png")
+            Image.new("L", im.size, 120).save(Path(d)/"MSU-MR-4.png")
+            only, = collect(Path(d), "start", weather=True)
+            meta = only["metadata"]
+            self.assertEqual(meta["image_product"]["channel"], 2)
+            def exported():
+                return public_telemetry(dict(decoder="satdump", protocol="LRPT", metadata=json.dumps(meta)))
+            self.assertIsNone(exported())
+            meta["vcid5_blocks"] = 1
+            self.assertIsNotNone(exported())
+            meta["image_product"]["kind"] = "projected"
+            self.assertIsNone(exported())
+            del meta["image_product"]
+            meta.update(lrpt_strip=dict(channel=2,width=112),satellite_media=base64.b64encode(png(12, True)).decode())
+            self.assertIsNotNone(exported())
 
     def test_conflict_and_wrap(self):
         def frame(k,v=0):
