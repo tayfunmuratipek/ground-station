@@ -65,7 +65,7 @@ class ScienceDecodePriorityTests(unittest.TestCase):
     def test_orbcomm(self):
         self.assertEqual(
             decode_job_priority(job(41182, 137500000, "orbcomm")),
-            10,
+            0,
         )
 
     def test_unknown_lora(self):
@@ -174,7 +174,7 @@ class ScienceDecodePriorityTests(unittest.TestCase):
             reverse=True,
         )
 
-        self.assertEqual(scores, [100, 80, 60, 10, 5, 1])
+        self.assertEqual(scores, [100, 80, 60, 5, 1, 0])
 
     def test_science_selection_rotation(self):
         pipeline = Mock()

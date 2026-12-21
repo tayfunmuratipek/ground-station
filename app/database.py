@@ -3678,15 +3678,13 @@ def get_retryable_decode_jobs(
                 WHEN status = 'pending'
                      AND decoder_name = 'satdump' THEN 0
                 WHEN decoder_name = 'satdump' THEN 1
-                WHEN ? AND status = 'pending'
-                     AND decoder_name = 'orbcomm' THEN 2
-                ELSE 3 END,
+                WHEN decoder_name = 'orbcomm' THEN 3
+                ELSE 2 END,
                 created_at ASC, id ASC
             """ + ("" if prefer_science else " LIMIT ?"),
             (
                 MAX_DECODE_ATTEMPTS,
                 str(now),
-                int(prefer_telemetry and not prefer_science),
             ) + (() if prefer_science else (limit,)),
         ).fetchall()
 

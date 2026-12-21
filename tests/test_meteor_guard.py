@@ -47,3 +47,45 @@ class MeteorGuard(unittest.TestCase):
         for prefer in (True,False):
             jobs=database.get_retryable_decode_jobs(self.start.isoformat(), prefer_telemetry=prefer)
             self.assertEqual([j['id'] for j in jobs],[3,2,1])
+
+    def test_orbcomm_always_last(self):
+        self.db.executescript("""
+            INSERT INTO decode_jobs VALUES
+            (1,'pending','orbcomm',0,NULL,1),
+            (2,'pending','cw',0,NULL,2),
+            (3,'pending','lora',0,NULL,3),
+            (4,'pending','gr-satellites',0,NULL,4),
+            (5,'pending','satdump',0,NULL,5),
+            (6,'failed','orbcomm',1,'2026-12-20',6),
+            (7,'failed','direwolf',1,'2026-12-20',7),
+            (8,'failed','satdump',1,'2026-12-20',8);
+        """)
+
+        for prefer in (True, False):
+            with self.subTest(prefer_telemetry=prefer):
+                jobs = database.get_retryable_decode_jobs(
+                    self.start.isoformat(),
+                    prefer_telemetry=prefer,
+                )
+                self.assertEqual(
+                    [j["id"] for j in jobs],
+                    [5, 8, 2, 3, 4, 7, 1, 6],
+                )
+
+                first = database.get_retryable_decode_jobs(
+                    self.start.isoformat(),
+                    limit=1,
+                    prefer_telemetry=prefer,
+                )
+                self.assertEqual(first[0]["id"], 5)
+
+    def test_orbcomm_runs_when_alone(self):
+        self.db.execute("""
+            INSERT INTO decode_jobs VALUES
+            (1,'pending','orbcomm',0,NULL,1)
+        """)
+
+        jobs = database.get_retryable_decode_jobs(
+            self.start.isoformat(), limit=1
+        )
+        self.assertEqual([j["id"] for j in jobs], [1])

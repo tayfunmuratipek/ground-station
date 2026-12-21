@@ -113,7 +113,7 @@ class SciencePriorityTests(unittest.TestCase):
                     41182, 137250000,
                     name="ORBCOMM FM110"
                 )
-            ), 10
+            ), 0
         )
 
     def test_unknown_lora(self):

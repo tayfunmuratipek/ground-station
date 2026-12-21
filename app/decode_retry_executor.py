@@ -30,7 +30,6 @@ class DecodeRetryExecutor:
         self.live_priority = live_priority
         self.cleanup = cleanup
         self.ready = ready
-        self._prefer_telemetry = True
         self.science_first = science_first
         self._science_turn = 0
         self.recover_dispatches = recover_dispatches
@@ -63,15 +62,8 @@ class DecodeRetryExecutor:
                 self._science_turn = 0
 
         elif self.live_priority:
-            # Reconsider fresh telemetry after each job. Reserve alternate
-            # turns for the oldest eligible job, including due retries.
-            jobs = database.get_retryable_decode_jobs(
-                limit=1, prefer_telemetry=self._prefer_telemetry,
-            )
-            if jobs:
-                self._prefer_telemetry = not self._prefer_telemetry
-            else:
-                self._prefer_telemetry = True
+            # METEOR first, ordinary jobs next, ORBCOMM last.
+            jobs = database.get_retryable_decode_jobs(limit=1)
         else:
             jobs = database.get_retryable_decode_jobs(limit=self.batch_size)
 
