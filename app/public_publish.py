@@ -512,7 +512,7 @@ def receiver_status(config_path, usb_devices=Path("/sys/bus/usb/devices")):
     return "offline", "RTL-SDR USB device not detected"
 
 
-def publish_receiver_status(cache, status, detail, now):
+def publish_receiver_status(cache, status, detail, now, db_path=None):
     git(cache, "fetch", "--no-tags", "origin", "refs/heads/main")
     revision = git(cache, "rev-parse", "FETCH_HEAD")
     station = json.loads(git(cache, "show", f"{revision}:{STATION_PATH.as_posix()}"))
@@ -521,11 +521,20 @@ def publish_receiver_status(cache, status, detail, now):
         age = (now - datetime.fromisoformat(previous["checked_at"])).total_seconds()
     except (KeyError, TypeError, ValueError):
         age = HEARTBEAT_SECONDS
-    if (previous.get("status"), previous.get("detail")) == (status, detail) and 0 <= age < HEARTBEAT_SECONDS:
+    if (previous.get("status"), previous.get("detail")) == (status, detail) and 0 <= age < HEARTBEAT_SECONDS and (not db_path or station.get("observation_rates")):
         return
     checked_at = now.isoformat(timespec="seconds")
     station["receiver"] = {"status": status, "detail": detail, "checked_at": checked_at}
     station["updated_at"] = checked_at
+    if db_path:
+        from app.public_journal import observation_rates
+        from contextlib import closing
+        station.pop("observation_rates",None)
+        try:
+            with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro",uri=True,timeout=3)) as db:
+                station["observation_rates"] = observation_rates(db,now)
+        except (sqlite3.Error,ValueError,OSError) as exc:
+            print(f"Observation summary deferred ({type(exc).__name__})",flush=True)
     with tempfile.TemporaryDirectory(prefix="receiver-status-", dir=cache.parent) as temp:
         checkout = Path(temp) / "tree"
         git(cache, "worktree", "add", "--detach", str(checkout), revision)
@@ -770,7 +779,7 @@ def main():
         try:
             status = publish_cycle(queue, cache, read, args)
             if status and (status != last_status or time.monotonic() >= next_heartbeat):
-                publish_receiver_status(cache, *status, datetime.now(timezone.utc))
+                publish_receiver_status(cache, *status, datetime.now(timezone.utc), queue.path)
                 last_status = status
                 next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS / 2
         except (sqlite3.Error, OSError, ValueError, subprocess.SubprocessError) as error:
