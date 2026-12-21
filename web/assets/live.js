@@ -15,6 +15,18 @@ const unique = a => [...new Set(a)];
 const names = s => unique(s.targets.map(t=>t.name)).join(', ') || 'Receiver window';
 const queueJob = j => j.status==='pending'||j.status==='processing'||!!j.retry;
 const frequencies = r => r.frequencies?.length>1 ? r.frequencies.map(mhz).join(', ') : mhz(r.hz);
+function diagnosticLines(job) {
+  const values = job.counts || {};
+  const lines = Object.entries(values).filter(([k])=>!k.startsWith('rf_'))
+    .map(([k,v])=>k.replaceAll('_',' ')+' · '+v);
+  if(job.status==='partial') lines.push('Decoder finished without an accepted product. A signal may still have been present.');
+  if(Number.isFinite(values.rf_median_db10) && Number.isFinite(values.rf_peak_db10)){
+    lines.push('Channel vs adjacent bands · median '+(values.rf_median_db10/10).toFixed(1)+
+      ' dB · peak '+(values.rf_peak_db10/10).toFixed(1)+' dB · '+values.rf_windows+' spot checks (uncalibrated)');
+  }
+  if(Number.isFinite(values.rf_rail_ppm)) lines.push('Samples at digital limits · '+(values.rf_rail_ppm/10000).toFixed(3)+'%');
+  return lines;
+}
 function groupPasses(candidates, sessions) {
   const groups = new Map(), reservations = new Map();
   const key = t => [t.norad,t.set,t.hz<2e8].join(':');
@@ -127,7 +139,7 @@ function build(){
   upcoming.sort((a,b)=>a.start-b.start);
   const jobRow=j=>({...j,key:'j'+j.id,status:jobStatus(j),sub:'Job #'+j.id+' · IQ #'+j.segment,
     start:j.started||j.queued,end:j.done,detail:j.error||j.decoder,extra:[j.modulation,j.protocol,j.baud?j.baud+' baud':''].filter(Boolean).join(' · '),
-    lines:[jobLine(j),...Object.entries(j.counts||{}).map(([k,v])=>k.replaceAll('_',' ')+' · '+v),'NORAD '+j.norad+' · Session #'+j.session+' · Attempts '+j.attempts,
+    lines:[jobLine(j),...diagnosticLines(j),'NORAD '+j.norad+' · Session #'+j.session+' · Attempts '+j.attempts,
     'Queued '+stamp(j.queued)+' · Started '+stamp(j.started)+' · Finished '+stamp(j.done)+(j.retry?' · Retry '+stamp(j.retry):''),
     ...data.results.filter(r=>r.segment===j.segment&&r.norad===j.norad).map(outputLine)]});
   const jobs=data.jobs.map(jobRow).sort((a,b)=>b.start-a.start);

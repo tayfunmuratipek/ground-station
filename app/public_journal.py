@@ -61,6 +61,21 @@ def reason(error):
     return "Processing error"
 
 
+def job_reason(row):
+    label = reason(row["last_error"])
+    if row["status"] == "partial" and label in (None, "No valid frame"):
+        return {
+            "cw": "No verified Morse text",
+            "sstv": "No usable SSTV image",
+            "lora": "No accepted LoRa packet",
+            "direwolf": "No valid AX.25 packet",
+            "gr-satellites": "No accepted packet or media",
+            "orbcomm": "No verified ORBCOMM report",
+            "satdump": "No accepted satellite image",
+        }.get(row["decoder_name"], label)
+    return label
+
+
 def stamp(value):
     if not value:
         return None
@@ -249,12 +264,15 @@ def snapshot(path, now, receiver, planner=None):
         ctx = json.loads(row["ctx"] or "{}")
         counts = json.loads(row["frame_counts"] or "{}")
         safe_counts = {k:v for k,v in counts.items() if k in (
-            "vcid5_gaps","tracked_added","timed_out","recovered_before_timeout","kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow","rail_ppm","peak_rail_ppm","gain_tenths_db","cadu_direct","direct_added","direct_rejected","cadu_merged",
+            "rf_windows", "rf_rail_ppm", "vcid5_gaps","tracked_added","timed_out","recovered_before_timeout","kiss","control","empty","ax25_rejected","direwolf","direwolf_rejected","accepted","samples","cadu_standard","cadu_80k","cadu_narrow","rail_ppm","peak_rail_ppm","gain_tenths_db","cadu_direct","direct_added","direct_rejected","cadu_merged",
             "plain_0_7","plain_750_9","plain_750_7","plain_1500_7","plain_375_7",
             "full_rows_1","full_rows_2","full_rows_3","full_rows_4","full_rows_5","full_rows_6",
             "notch_750_7","notch_1500_7","notch_tones","lrpt_trial_errors","lrpt_budget_reached",
             "baseline","recovery_trials","recovery_error","recovery_timeout","recovery_skipped","conflicts"
         ) and type(v) is int and v >= 0}
+        for key in ("rf_median_db10", "rf_peak_db10"):
+            if type(counts.get(key)) is int and abs(counts[key]) <= 3000:
+                safe_counts[key] = counts[key]
         work.append(dict(counts=safe_counts,id=row["id"], session=row["sid"], segment=row["capture_segment_id"],
                          norad=row["norad_id"], name=str(ctx.get("satellite_name") or "Unidentified")[:80],
                          hz=number(ctx.get("frequency_hz")), baud=number(ctx.get("symbol_rate")),
@@ -262,7 +280,7 @@ def snapshot(path, now, receiver, planner=None):
                          modulation=str(ctx.get("modulation") or "")[:24],
                          decoder=row["decoder_name"] if row["decoder_name"] in ENGINES else "Other",
                          fallback=row["fallback"] if row["fallback"] in ("direwolf","multimon-ng") else None,
-                         status=row["status"], attempts=row["attempt_count"], error=reason(row["last_error"]),
+                         status=row["status"], attempts=row["attempt_count"], error=job_reason(row),
                          queued=stamp(row["created_at"]), started=stamp(row["started_at"]),
                          done=stamp(row["completed_at"]), retry=stamp(row["next_retry_at"])))
     from app.science_audit import gaps

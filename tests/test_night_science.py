@@ -54,3 +54,9 @@ class ScienceNight(unittest.TestCase):
             self.assertGreater(contrast(fp.name, 240000, 20000, False)['rf_median_db10'], 100)
             self.assertLess(contrast(fp.name, 240000, -26000, False)['rf_median_db10'], 0)
             self.assertEqual(contrast(fp.name, 240000, 0, True), {})
+
+    def test_public_reason(self):
+        from app.public_journal import job_reason
+        row = dict(status='partial', decoder_name='sstv', last_error='Decoder returned no messages')
+        self.assertIn('SSTV', job_reason(row))
+        self.assertEqual(job_reason(dict(row, last_error='secret/path')), 'Processing error')
