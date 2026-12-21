@@ -46,6 +46,7 @@ def direwolf(path, rate, context, timeout):
     baud = int(float(context.get("symbol_rate") or 0))
     mode = context["modulation"]
     if not ((baud == 1200 and mode == "AFSK") or
+            (baud == 4800 and mode == "GMSK") or
             (baud == 9600 and mode in {"FSK", "GFSK", "GMSK", "MSK"})):
         return []
     if not Path("/usr/bin/atest").is_file():

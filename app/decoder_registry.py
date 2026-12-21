@@ -222,6 +222,8 @@ class DecoderRegistry:
                     continue
 
             if definition.name in ("direwolf", "multimon-ng") and definition.supported_symbol_rates:
+                if symbol_rate and float(symbol_rate) == 4800 and requested_modulations != {"GMSK"}:
+                    continue
                 if not symbol_rate or float(symbol_rate) not in definition.supported_symbol_rates or (
                         (float(symbol_rate) in (1200,2400)) != (requested_modulations == {"AFSK"})):
                     continue

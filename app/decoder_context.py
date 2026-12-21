@@ -84,6 +84,15 @@ def build_decoder_contexts(segment):
                                  data_formats=["LRPT"], symbol_rate=None,
                                  transmitter_name=transmitter.get("transmitter_name")))
             continue
+        # JAMSAT specifies AX.25 GMSK alongside a separate CW beacon.
+        # Mixed AMSAT labels do not identify a unique protocol.
+        if norad_id == 68796 and low_hz == 436_830_000:
+            for mode, protocol, baud in (("GMSK", "AX25", 4800), ("CW", "CW", None)):
+                contexts.append(dict(norad_id=norad_id, satellite_name=str(satellite_name),
+                                     frequency_hz=low_hz, modulation=mode, protocol=protocol,
+                                     data_formats=[], symbol_rate=baud,
+                                     transmitter_name=transmitter.get("transmitter_name")))
+            continue
         # CONNECTA T1.2: observed 1k2 beacon and catalogued 4k8 telemetry.
         if norad_id == 55012 and low_hz == 401_525_000:
             for baud in (1200, 4800):
