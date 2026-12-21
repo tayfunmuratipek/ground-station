@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-21",
+  "messages": [
+    {
+      "id": "msg-8780",
+      "received_at": "2026-12-21T21:51:12.308561+00:00",
+      "satellite": {
+        "name": "METEOR-M2 3",
+        "norad_id": 57166
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/253a953520f73819b06a9974cc56f15f89f0834b1430adbb176d86d070b80c90.png",
+          "label": "Image",
+          "size_bytes": 466698
+        }
+      ],
+      "decoded_message": "METEOR · INFRARED channel 4 · LRPT",
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797889869,
+        1797890503
+      ]
+    }
+  ]
+}
