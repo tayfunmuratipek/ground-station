@@ -15,7 +15,7 @@ class FastChannel(unittest.TestCase):
     @unittest.skipUnless(library(), "Pi acceleration not built")
     def test_compare(self):
         data = np.random.default_rng(42).integers(-128,128,400006,dtype=np.int8).tobytes()
-        for bw, dec in ((2500,250),(40000,20),(125000,8),(16000,40)):
+        for bw, dec in ((2500,250),(40000,20),(125000,8),(16000,40),(150000,10),(38400,40)):
             for points in (None, [[0,7500],[.04551,-100],[.1,-500],[.11,-650]]):
                 channel = IQChannelizer(2000000, -393750, bw, dec, points)
                 ref = b''.join(channel._fft_chunks([data]))

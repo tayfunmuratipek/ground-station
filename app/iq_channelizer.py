@@ -85,8 +85,10 @@ class IQChannelizer:
         self.taps = taps / taps.sum()
 
     def convert_chunks(self, chunks):
+        # Include the 321-tap LRPT and 1381-tap 9k6 CCSDS filters.
+        # The native loop accepts arbitrary lengths. Bound cost per input.
         if (self.sample_rate_hz >= 1_000_000 and self.decimation >= 8
-                and len(self.taps) <= self.decimation * 32):
+                and len(self.taps) <= self.decimation * 36):
             from app.iq_fast import library, convert
             lib = library()
             if lib is not None:

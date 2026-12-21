@@ -7,7 +7,8 @@ from app.iq_fast import library
 if library() is None:
     raise SystemExit("Native IQ library unavailable")
 raw = np.random.default_rng(5502).integers(-128,128,2000000,dtype=np.int8).tobytes()
-for mode, bw, factor in [('CW',2500,250),('FSK',40000,20),('LoRa',125000,8)]:
+for mode, bw, factor in [('CW',2500,250),('FSK',40000,20),('LoRa',125000,8),
+                         ('LRPT',150000,10),('CCSDS',38400,40)]:
     q = IQChannelizer(2000000, -180000, bw, factor, [[0,5000],[.5,4850]])
     results = []
     for convert in (q._fft_chunks, q.convert_chunks):
