@@ -2,6 +2,71 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:55012",
+      "start": 1797853099,
+      "end": 1797853397,
+      "name": "CONNECTA T1.2",
+      "items": [
+        {
+          "id": "msg-7370",
+          "received_at": "2026-12-21T11:39:33.595000+00:00",
+          "archive_page": "2026-12-21/page-001-15b29dda8aec4b4d1fb4694f82b99c5d8f8c52a0e172b61e790d7d2bbe11c47d.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "ISTIKBAL GOKLERDEDIR! MUSTAFA KEMAL ATATURK",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Meaningful Content",
+            "quality": 80,
+            "science_value": 50
+          },
+          "content_type": "beacon"
+        },
+        {
+          "id": "msg-7369",
+          "received_at": "2026-12-21T11:39:26.968000+00:00",
+          "archive_page": "2026-12-21/page-001-15b29dda8aec4b4d1fb4694f82b99c5d8f8c52a0e172b61e790d7d2bbe11c47d.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f00101000000000000000000000000000000c7a8",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-7368",
+          "received_at": "2026-12-21T11:39:26.641000+00:00",
+          "archive_page": "2026-12-21/page-001-15b29dda8aec4b4d1fb4694f82b99c5d8f8c52a0e172b61e790d7d2bbe11c47d.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001010000002d00020000000000000000001e5c64911382141e5c64db0000000000060607063ac412",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-7367",
+          "received_at": "2026-12-21T11:39:26.280000+00:00",
+          "archive_page": "2026-12-21/page-001-15b29dda8aec4b4d1fb4694f82b99c5d8f8c52a0e172b61e790d7d2bbe11c47d.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078fafde8ee07f0fcff0955010f0001016fa8",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2F",
       "start": 1797837218,
       "end": 1797837694,
