@@ -157,7 +157,110 @@ def merge_channels(directory):
     return merged, stats
 
 
-def generate(directory, output, *, rotate_180=False):
+def orbital_direction(directory):
+    """Determine scan direction from embedded TLE and image timestamps."""
+    from datetime import datetime, timezone
+    import cbor2
+    from skyfield.api import EarthSatellite, load, wgs84
+
+    try:
+        path = Path(directory) / "product.cbor"
+
+        if path.is_symlink() or path.stat().st_size > 16 * 1024**2:
+            return "unknown"
+
+        data = cbor2.loads(path.read_bytes())
+        tle = data["tle"]
+
+        if data.get("instrument") != "msu_mr":
+            return "unknown"
+
+        norad = int(tle["norad"])
+
+        if norad not in (57166, 59051):
+            return "unknown"
+
+        times = sorted({
+            float(t)
+            for item in data["images"]
+            for t in item.get("timestamps", [])
+            if type(t) in (int, float)
+            and math.isfinite(t)
+            and 946684800 < t < 4102444800
+        })
+
+        if len(times) < 2:
+            return "unknown"
+
+        duration = times[-1] - times[0]
+
+        if not 5 <= duration <= 1200:
+            return "unknown"
+
+        ts = load.timescale(builtin=True)
+
+        satellite = EarthSatellite(
+            tle["line1"],
+            tle["line2"],
+            tle.get("name", "METEOR"),
+            ts,
+        )
+
+        if satellite.model.satnum != norad:
+            return "unknown"
+
+        dates = [
+            datetime.fromtimestamp(
+                times[0] + duration * i / 8,
+                timezone.utc,
+            )
+            for i in range(9)
+        ]
+
+        if abs(
+            (satellite.epoch.utc_datetime() - dates[4])
+            .total_seconds()
+        ) > 7 * 86400:
+            return "unknown"
+
+        latitudes = []
+
+        for date in dates:
+            position = satellite.at(ts.from_datetime(date))
+
+            if position.message is not None:
+                return "unknown"
+
+            latitude = float(
+                wgs84.subpoint(position).latitude.degrees
+            )
+
+            if not math.isfinite(latitude):
+                return "unknown"
+
+            latitudes.append(latitude)
+
+        changes = [
+            b - a
+            for a, b in zip(latitudes, latitudes[1:])
+        ]
+
+        if all(delta > 0 for delta in changes):
+            return "ascending"
+
+        if all(delta < 0 for delta in changes):
+            return "descending"
+
+        return "unknown"
+
+    except (
+        OSError, ValueError, KeyError, TypeError,
+        ArithmeticError, RuntimeError,
+    ):
+        return "unknown"
+
+
+def generate(directory, output, *, rotate_180=None):
     """Generate only the approved publication products."""
     from PIL import Image
     from app.live_media import dark_weather_image
@@ -185,6 +288,15 @@ def generate(directory, output, *, rotate_180=False):
         return True
 
     merged, stats = merge_channels(directory)
+
+    direction = orbital_direction(directory)
+
+    if rotate_180 is None:
+        rotate_180 = direction == "ascending"
+
+    stats["orbital_direction"] = direction
+    stats["rotation_degrees"] = 180 if rotate_180 else 0
+
     products = []
 
     if save(merged, MERGED_PRODUCT):
