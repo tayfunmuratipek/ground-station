@@ -242,7 +242,7 @@ def attempt(recording, raw, context, counts, provider=None):
         def direct():
             supplement_raw(src, work, offset, pool, size/4000000, deadline, counts)
             if ch.is_file():
-                tracked_trial(ch, work/'tracked.cf32', work, raw, context['frequency_hz'], provider,
+                tracked_trial(ch, cf, work, raw, context['frequency_hz'], provider,
                               size/4000000, pool, counts, deadline)
 
         try:
@@ -304,5 +304,5 @@ def tracked_trial(channel, target, work, raw, frequency, provider, seconds, pool
             directory = work/'tracked'
             invoke(target, directory, min(150,deadline-time.monotonic()), .7)
             counts['tracked_added'] = add_trial(pool, directory.glob('*.cadu'), seconds)
-    except (OSError, ValueError, RuntimeError, TypeError, KeyError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError, ArithmeticError, subprocess.SubprocessError) as exc:
         LOG.warning('Supplementary Doppler trial skipped: %s', exc)

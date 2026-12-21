@@ -27,6 +27,9 @@ def migrate(db):
         json_extract(j.value,'$.calibration_status') calibration,j.value evidence
         FROM messages m,json_each(CASE WHEN json_valid(m.metadata) THEN m.metadata ELSE '{}' END,
         '$.science_measurements.measurements') j WHERE j.type='object'""")
+    columns={r[1] for r in db.execute("PRAGMA table_info(messages)")}
+    if {"metadata","protocol","decode_status","norad_id"} <= columns:
+        backfill(db)
     for name,kind in (("image_products","Image Recovered"),("audio_products","Audio Recovered"),
                       ("meaningful_messages","Meaningful Content")):
         db.execute(f"""CREATE VIEW IF NOT EXISTS {name} AS SELECT m.id,m.norad_id,m.captured_at,
@@ -41,6 +44,9 @@ def classify(msg):
     text=meta.get("content_text") or {}
     if msg.get("decode_status")!="decoded":
         return ("Signal Detected" if meta.get("signal_detected") is True else "Unconfirmed",0,0,None)
+    from app.message_verification import classify as verification
+    if verification(msg)["publication_status"]=="technical_only":
+        return ("Frame Decoded",10,0,None)
     if meta.get("satellite_media"):
         try:
             blob=base64.b64decode(meta["satellite_media"],validate=True)
@@ -108,3 +114,22 @@ def summary(msg, public):
     elif label in ("Image Recovered","Audio Recovered") and not public.get("media"):
         result=dict(label="Frame Decoded",quality=30,science_value=5)
     return result
+
+
+def backfill(db):
+    """Populate missing historical index rows without modifying messages or publication receipts."""
+    from app.content import interpret
+    for mid,norad,protocol,data in db.execute("""
+        SELECT m.id,m.norad_id,m.protocol,m.metadata FROM messages m
+        LEFT JOIN observation_index o ON o.message_id=m.id
+        WHERE o.message_id IS NULL AND m.decode_status='decoded' AND json_valid(m.metadata)
+    """):
+        meta=json.loads(data)
+        if not isinstance(meta,dict):
+            continue
+        msg=dict(norad_id=norad,protocol=protocol,metadata=meta,decode_status="decoded")
+        try:
+            interpret(msg)
+            index_message(db,mid,msg)
+        except (ValueError,TypeError,AttributeError,OverflowError):
+            continue

@@ -293,6 +293,9 @@ class PublicationQueue:
             if classify(candidate)["publication_status"] == "technical_only":
                 continue
 
+            if live and not metadata.get("content_text"):
+                from app.content import interpret
+                interpret(candidate)
             text = metadata.get("content_text") or {}
             if text.get("kind") in ("aprs_direct","store_forward"):
                 continue

@@ -284,8 +284,8 @@ def snapshot(path, now, receiver, planner=None):
 
 def observation_rates(db, now):
     """Count terminal science sessions by target once across frequency and retry jobs."""
-    from app.science_priority import load_catalog
-    targets={int(n) for n in load_catalog()}
+    from app.science_priority import protected_science_norad_ids
+    targets=protected_science_norad_ids()
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='observation_index'").fetchone():
         return {}
     cutoff=(now-timedelta(days=30)).isoformat()

@@ -33,3 +33,26 @@ class Products(unittest.TestCase):
                 self.assertTrue(decoded)
                 self.assertEqual(decoded[0].info["sstv_mode"],mode)
                 self.assertTrue(credible_sstv(decoded[0]))
+
+    def test_ssdv_across_sessions(self):
+        import shutil, subprocess, tempfile
+        from PIL import Image
+        if not shutil.which("ssdv"):
+            self.skipTest("ssdv binary unavailable")
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            source=root/"source.jpg"
+            Image.effect_noise((160,160),45).convert("RGB").save(source)
+            stream=root/"stream"
+            subprocess.run(["ssdv","-e","-c","TEST","-i","23",str(source),str(stream)],capture_output=True,check=True)
+            data=stream.read_bytes()
+            packets=[{"payload_hex":data[i:i+256].hex()} for i in range(0,len(data),256)]
+            self.assertGreater(len(packets),3)
+            def run(chunk,key):
+                return ssdv.assemble(chunk,dict(capture_session_key=key,protocol="LORA",
+                    frequency_hz=437000000,norad_id=1),"2026-01-01T00:00:00Z",root/"packets")
+            self.assertFalse(run(packets[:3],"a"))
+            output=run(packets[2:],"b")
+            self.assertEqual(len(output),1)
+            self.assertEqual(output[0]["metadata"]["ssdv_progress"]["percent"],100)
+            self.assertFalse(run(packets,"c"))

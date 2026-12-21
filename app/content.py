@@ -22,6 +22,8 @@ def interpret(message):
     ax=meta.get("protocol_analysis") or {}
     if message.get("decode_status")!="decoded" or not isinstance(app,dict) or not isinstance(ax,dict):
         return
+    if not app and not ax:
+        return
     from app.message_verification import classify
     if classify(message)["publication_status"]=="technical_only":
         return
