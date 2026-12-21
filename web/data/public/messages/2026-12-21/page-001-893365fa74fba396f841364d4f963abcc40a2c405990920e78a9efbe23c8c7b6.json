@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-21",
+  "messages": [
+    {
+      "id": "msg-7924",
+      "received_at": "2026-12-21T14:45:15.331401+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E21",
+        "norad_id": 64536
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 99,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 99,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 99 bytes · CRC verified.",
+      "payload_hex": "464F303231039B3B296B030304001A93C99CB631215C381326E3299A0A00000660A32CF45473410884001A1B1FA6B6121FD0382E267B62D90F0000567B521154A86E410080001A130867B6925F57380A26021BBF1B00005C155677687F7341C9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797863924,
+        1797864358
+      ]
+    }
+  ]
+}
