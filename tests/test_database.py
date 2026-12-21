@@ -1904,19 +1904,40 @@ class RadioFrequencyDatabaseTests(unittest.TestCase):
 
         return job_id, segment_id
 
-    def test_live_queue_alternates_telemetry_and_backlog(self):
+    def test_live_queue_prioritizes_backlog_over_orbcomm(self):
         from app.decode_retry_executor import DecodeRetryExecutor
         from unittest.mock import Mock, call
+
         first, segment = self._create_decode_job_fixture()
         key = database.get_decode_job(first)["capture_session_key"]
-        fast = database.create_decode_job(segment, key, 41189, "orbcomm")
+        orbcomm = database.create_decode_job(
+            segment, key, 41189, "orbcomm"
+        )
+
         pipeline = Mock()
         pipeline.retry_decode_job.return_value = {"status": "partial"}
         executor = DecodeRetryExecutor(pipeline, live_priority=True)
+
         for _ in range(3):
             self.assertEqual(executor.execute_once()["selected"], 1)
-        self.assertEqual(pipeline.retry_decode_job.call_args_list,
-                         [call(fast), call(first), call(fast)])
+
+        self.assertEqual(
+            pipeline.retry_decode_job.call_args_list,
+            [call(first), call(first), call(first)],
+        )
+
+        with database.get_connection() as conn:
+            conn.execute(
+                "UPDATE decode_jobs SET status='decoded' WHERE id=?",
+                (first,),
+            )
+
+        self.assertEqual(executor.execute_once()["selected"], 1)
+        self.assertEqual(
+            pipeline.retry_decode_job.call_args_list[-1],
+            call(orbcomm),
+        )
+
 
     def test_create_decode_job_and_read_it(self):
         job_id, segment_id = self._create_decode_job_fixture()

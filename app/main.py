@@ -32,6 +32,11 @@ from app.storage_volume import StorageVolume
 from app.rtl_sdr_iq_source import RtlSdrIQSource
 from app.decoder_registry import DecoderRegistry
 from app.decoder_pipeline import DecoderPipeline
+from app.decoder_factory import build_decoder_registry
+from app.parallel_decode_executor import ParallelDecodeExecutor
+from app.decode_process import orbital_snapshot
+import os
+
 from app.decode_retry_executor import DecodeRetryExecutor
 from app.decode_retry_worker import DecodeRetryWorker
 from app.gr_satellites_decoder import register_gr_satellites_decoder
@@ -211,24 +216,9 @@ def start_ground_station():
 
     segment_manager = CaptureSegmentManager()
 
-    decoder_registry = DecoderRegistry()
-    from app.special_decoders import register_special
     audio_enabled = sdr.get("audio_review_enabled") is True
-    register_special(decoder_registry, tracker.get_doppler, audio_review_enabled=audio_enabled)
-    register_orbcomm_decoder(decoder_registry, doppler_at=tracker.get_doppler)
-    register_gr_satellites_decoder(
-        decoder_registry,
-        doppler_at=tracker.get_doppler,
-        timeout_seconds=120,
-        scratch_dir=config["storage"].get(
-            "decoder_scratch_dir", Path(config["storage"]["raw_dir"]).parent / "decoder-work",
-        ),
-        scratch_max_bytes=limits.get("scratch_max_bytes", 2 * 1024**3),
-        scratch_min_free_bytes=limits.get("scratch_min_free_bytes", 512 * 1024**2),
-        scratch_volume=scratch_volume,
-        custom_profile_directory=(
-            Path(__file__).resolve().parents[1] / "config" / "satyaml"
-        ),
+    decoder_registry = build_decoder_registry(
+        config, tracker, scratch_volume,
     )
 
     frequency_tracker = FrequencyTracker(tracker)
@@ -257,16 +247,66 @@ def start_ground_station():
         source_factory=source_factory,
     )
 
-    decode_retry_executor = DecodeRetryExecutor(
-        decoder_pipeline=decoder_pipeline,
-        batch_size=20,
-        ready=(lambda: bool(tracker.satellites) and not meteor_capture_guard()) if source_factory else None,
-        live_priority=source_factory is not None,
-        science_first=config["sdr"].get("science_first", False) is True,
-        cleanup=partial(reclaim, iq_storage.base_dir, review=True,
-                        min_free_bytes=iq_storage.min_free_bytes) if source_factory else None,
-        recover_dispatches=capture_pipeline.recover_pending_decode_dispatches,
+    parallel_workers = int(sdr.get("parallel_decode_workers", 1))
+
+    if not 1 <= parallel_workers <= 3:
+        raise ValueError("parallel_decode_workers must be between 1 and 3")
+
+    available_cpus = (
+        sorted(os.sched_getaffinity(0))
+        if hasattr(os, "sched_getaffinity") else []
     )
+
+    if source_factory and parallel_workers > 1 and len(available_cpus) >= 4:
+        # Reserve the first available CPU for capture and scheduling.
+        # Spawned decoder processes expand their affinity independently.
+        os.sched_setaffinity(0, {available_cpus[0]})
+
+        for variable in (
+            "OMP_NUM_THREADS",
+            "OPENBLAS_NUM_THREADS",
+            "MKL_NUM_THREADS",
+            "NUMEXPR_NUM_THREADS",
+        ):
+            os.environ[variable] = "1"
+
+        logging.info(
+            "Capture CPU affinity: %s",
+            sorted(os.sched_getaffinity(0)),
+        )
+
+        decode_retry_executor = ParallelDecodeExecutor(
+            config=config,
+            config_path=CONFIG_PATH,
+            cpu_ids=available_cpus[1:4],
+            max_workers=parallel_workers,
+            ready=lambda: bool(tracker.satellites) and not meteor_capture_guard(),
+            cleanup=partial(
+                reclaim, iq_storage.base_dir, review=True,
+                min_free_bytes=iq_storage.min_free_bytes,
+            ),
+            recover_dispatches=capture_pipeline.recover_pending_decode_dispatches,
+            catalog_signature=lambda norad_id: orbital_snapshot(
+                tracker.satellites.get(norad_id)
+            ),
+            science_first=sdr.get("science_first", False) is True,
+        )
+
+        logging.info(
+            "Parallel decode enabled: workers=%s cpus=%s",
+            parallel_workers, available_cpus[1:4],
+        )
+    else:
+        decode_retry_executor = DecodeRetryExecutor(
+            decoder_pipeline=decoder_pipeline,
+            batch_size=20,
+            ready=(lambda: bool(tracker.satellites) and not meteor_capture_guard()) if source_factory else None,
+            live_priority=source_factory is not None,
+            science_first=config["sdr"].get("science_first", False) is True,
+            cleanup=partial(reclaim, iq_storage.base_dir, review=True,
+                            min_free_bytes=iq_storage.min_free_bytes) if source_factory else None,
+            recover_dispatches=capture_pipeline.recover_pending_decode_dispatches,
+        )
 
     if source_factory is not None and not audio_enabled:
         logging.info("Audio review disabled, skipped %d queued jobs", skip_live_audio_reviews())
@@ -296,7 +336,12 @@ def start_ground_station():
     logging.info("Ground Station components initialized")
     logging.info("Operating mode: %s", "DRY RUN" if source_factory is None else "LIVE RTL-SDR Blog V4L")
 
-    run_service_loops(tracker, scheduler, executor, decode_retry_worker)
+    try:
+        run_service_loops(tracker, scheduler, executor, decode_retry_worker)
+    finally:
+        if isinstance(decode_retry_executor, ParallelDecodeExecutor):
+            decode_retry_executor.close()
+
     logging.info("Ground Station stopped cleanly")
 
 

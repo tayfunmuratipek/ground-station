@@ -3541,7 +3541,9 @@ def recover_interrupted_decode_jobs(now=None):
 
     return recovered
 
-def recover_stale_decode_jobs(now=None, timeout_seconds=1200):
+def recover_stale_decode_jobs(
+    now=None, timeout_seconds=1200, *, active_job_ids=(),
+):
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
 
@@ -3574,6 +3576,12 @@ def recover_stale_decode_jobs(now=None, timeout_seconds=1200):
         "Decode job abandoned: processing timeout exceeded"
     )
 
+    active_job_ids = tuple(sorted({int(i) for i in active_job_ids}))
+    exclusion = (
+        " AND id NOT IN (" + ",".join("?" for _ in active_job_ids) + ")"
+        if active_job_ids else ""
+    )
+
     with get_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
 
@@ -3594,7 +3602,7 @@ def recover_stale_decode_jobs(now=None, timeout_seconds=1200):
               AND started_at IS NOT NULL
               AND julianday(started_at) <=
                   julianday(?) - (? / 86400.0)
-            """,
+            """ + exclusion,
             (
                 error,
                 MAX_DECODE_ATTEMPTS,
@@ -3604,7 +3612,7 @@ def recover_stale_decode_jobs(now=None, timeout_seconds=1200):
                 now,
                 now,
                 int(timeout_seconds),
-            ),
+            ) + active_job_ids,
         )
 
         return cursor.rowcount
