@@ -156,7 +156,9 @@ function renderMetrics(rows){
   const science=recent.filter(r=>r.item.observation?.readings?.length||r.topics.includes('earth'));
   const count=topic=>distinct(recent.filter(r=>r.topics.includes(topic)),r=>r.item.media[0]?.path||r.item.id);
   const ratio=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
-  const attempts=rates?.[period.value];
+  const fallback=lastStation?.observation_rates;
+  const fresh=Math.abs(Date.now()-Date.parse(lastStation?.receiver?.checked_at))<1800000;
+  const attempts=rates?.[period.value] ?? (fresh?fallback?.[period.value]:null);
   const metrics={
     'Meaningful messages':distinct(recent.filter(r=>r.topics.includes('text')),r=>r.item.decoded_message.trim().toLowerCase()),
     'Scientific satellites':distinct(science,r=>r.g.identity),
