@@ -167,3 +167,33 @@ class MeteorQuality(unittest.TestCase):
             shift(p,out,0,peaks)
             result = np.fromfile(out,'F')
             self.assertLess(float(abs(result[-8192:]).mean()), .01)
+
+
+class MergedFallback(unittest.TestCase):
+    def test_strip_survives_but_never_displaces_native_channel(self):
+        def merged(rec, raw, context, counts, provider):
+            counts["merged_strip_width"] = 224
+            return [strip]
+
+        strip = {"metadata":{"lrpt_strip":{"width":224}}}
+        scan = {"metadata":{"image_product":{"channel":2}}}
+        for result, expected in (([], strip), ([scan], scan), (RuntimeError("test"), strip)):
+            ctx = dict(protocol="LRPT",frequency_hz=137900000,iq_recording=dict(metadata=dict(
+                started_at="2026-12-20T02:58:27+00:00",norad_id=59051,sample_format="ci8_interleaved",
+                sample_rate_hz=2000000,center_frequency_hz=137506250)))
+            with patch("app.meteor_merge.attempt",side_effect=merged), patch(
+                    "app.special_decoders.ChannelDecoder.decode",side_effect=[result]):
+                self.assertEqual(Meteor().decode(iter([]),ctx),[expected])
+                self.assertEqual(ctx["_frame_counts"]["merged_strip_width"],224)
+
+    def test_visible_recovery_skips_flat_tiles(self):
+        from app.lrpt_strips import recover
+        from tests.test_lrpt_strips import cadu, packet
+        with tempfile.TemporaryDirectory() as root:
+            path=Path(root)/"test.cadu"
+            path.write_bytes(cadu(1,0,packet(0)+packet(14)+packet(42)))
+            visible = [bytes(range(112))]*8
+            blank = [bytes(112)]*8
+            with patch("app.lrpt_strips.decode_scan",side_effect=[blank,blank,visible]):
+                msg = recover(path,"start",visible_only=True)
+                self.assertEqual(msg["metadata"]["lrpt_strip"]["width"],112)

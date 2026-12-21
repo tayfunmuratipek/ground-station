@@ -37,14 +37,28 @@ class Meteor(ChannelDecoder):
         recording, raw = self._get_recording_metadata(context)
         self._validate_metadata(raw)
         counts = {}
+        fallback = []
         try:
             products = attempt(recording, raw, context, counts, self.doppler_at)
-            if products:
+            if products and counts.get("merged_strip_width"):
+                fallback = products
+            elif products:
                 context["_frame_counts"] = counts
                 return products
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             logging.getLogger(__name__).warning("LRPT merge unavailable: %s", exc)
-        products = super().decode(iq_chunks, context)
+        try:
+            products = super().decode(iq_chunks, context)
+        except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+            if not fallback:
+                raise
+            logging.getLogger(__name__).warning("Keeping merged strip after tracked trial failed: %s", exc)
+            counts["tracked_failed"] = 1
+            products = []
+        if fallback and (not products or
+                products[0]["metadata"].get("lrpt_strip", {}).get("width", 1569) < counts["merged_strip_width"]):
+            products = fallback
+            context.pop("_no_output", None)
         context.setdefault("_frame_counts", {}).update(counts)
         if not products and counts.get("cadu_merged"):
             context["_no_output"] = "Meteor CADU without supported image"
@@ -97,7 +111,7 @@ class Meteor(ChannelDecoder):
                     for path in paths:
                         if not 1024 <= path.stat().st_size <= 16*1024**2:
                             continue
-                        strip = recover(path,start)
+                        strip = recover(path,start,visible_only=True)
                         if strip:
                             meta = strip["metadata"]
                             meta.update(pipeline=pipeline,cadu_blocks=frames,vcid5_blocks=vcid5,trial=trial)

@@ -272,6 +272,14 @@ def attempt(recording, raw, context, counts, provider=None):
                     counts[f'full_rows_{channel}'] = full_rows(image)
                 except (OSError, ValueError) as exc:
                     LOG.warning('LRPT row measurement skipped: %s', exc)
+        if not products:
+            # The combined stream can complete a packet split across trials.
+            # Keep the strip as a fallback while ordinary trials seek a full scan.
+            from app.lrpt_strips import recover
+            strip = recover(merged, raw['started_at'], visible_only=True)
+            if strip:
+                products.append(strip)
+                counts['merged_strip_width'] = strip['metadata']['lrpt_strip']['width']
         for item in products:
             item['metadata'].update(pipeline='meteor_m2-x_lrpt',trial='merged',cadu_blocks=len(frames),vcid5_blocks=len(frames))
         LOG.info('LRPT merge %s images=%s', counts, len(products))
