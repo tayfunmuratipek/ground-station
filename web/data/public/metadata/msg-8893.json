@@ -1,0 +1,78 @@
+{
+  "id": "msg-8893",
+  "received_at": "2026-12-21T11:41:30.961000+00:00",
+  "satellite": {
+    "cospar_id": "2023-001D",
+    "orbit_type": "LEO",
+    "type": "IoT communications / Technology demonstration",
+    "operator": "Plan-S",
+    "metadata_sources": [
+      "https://plan.space/track-record/connecta-t1-2/",
+      "https://space.skyrocket.de/doc_sdat/connecta-t1-2.htm"
+    ]
+  },
+  "satellite_position": {
+    "latitude": 24.416,
+    "longitude": -10.4358,
+    "altitude_km": 352.635,
+    "azimuth_deg": 127.76,
+    "elevation_deg": 25.13,
+    "distance_km": 748.826,
+    "timestamp": "2026-12-21T11:41:30.961000+00:00",
+    "orbital_elements_epoch": "2026-12-21T11:02:00.388608+00:00",
+    "source": "SGP4 estimate / active.csv"
+  },
+  "rf": {
+    "doppler_hz": -4285.76,
+    "doppler_source": "SGP4 prediction",
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 401525001.0,
+    "capture_bandwidth_hz": 2000000.0,
+    "symbol_rate_baud": 1200.0
+  },
+  "packet_length_bytes": 93,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station",
+  "protocol_analysis": {
+    "protocol": "AX25",
+    "structure_valid": true,
+    "source": {
+      "callsign": "CONT12",
+      "ssid": 0
+    },
+    "destination": {
+      "callsign": "PLANS1",
+      "ssid": 0
+    },
+    "digipeaters": [],
+    "control": "0x03",
+    "pid": "0xF0",
+    "frame_type": "UI",
+    "address_bytes": 14,
+    "header_bytes": 16,
+    "frame_bytes": 93,
+    "information_bytes": 77,
+    "content_type": "binary"
+  },
+  "application_telemetry": {
+    "decoder": "connecta_t1_2",
+    "decoder_version": "0.3.0",
+    "interpretation_status": "experimental",
+    "application_bytes": 77,
+    "sequence_candidate": 125,
+    "subtype_candidate": 1,
+    "identifier_raw": 93,
+    "timestamp_candidate": "2026-12-21T11:42:11+00:00",
+    "uptime_seconds_candidate": 14573517,
+    "boot_timestamp_candidate": "2026-07-05T19:30:14+00:00",
+    "numeric_fields": [
+      {
+        "name": "Uptime candidate (seconds)",
+        "offset": 22,
+        "raw_hex": "CD5FDE00",
+        "value": 14573517
+      }
+    ]
+  }
+}
