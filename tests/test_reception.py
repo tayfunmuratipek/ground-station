@@ -62,22 +62,51 @@ class Reception(unittest.TestCase):
         self.assertEqual(segment['duration_seconds'],619)
 
     def test_lrpt_fallback_and_nested_image(self):
-        import subprocess, tempfile, base64
+        import subprocess, tempfile
         from pathlib import Path
         from unittest.mock import patch
+        from PIL import Image
         from app.special_decoders import Meteor
-        def satdump(cmd,**kwargs):
+        from tests.test_lrpt_strips import cadu
+
+        def satdump(cmd, **kwargs):
             if cmd[1].endswith('lrpt'):
-                raise subprocess.CalledProcessError(1,cmd)
-            out=Path(cmd[4])
-            folder=out/'MSU-MR'/'composites'
-            folder.mkdir(parents=True)
-            (out/'frames.cadu').write_bytes(bytes(1024))
-            (folder/'image.png').write_bytes(base64.b64decode(
-                'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAAAAADRSSBWAAAAC0lEQVR4nGOsYAAAAPYAeuF8cZQAAAAASUVORK5CYII='))
-        with tempfile.TemporaryDirectory() as root, patch('subprocess.run',side_effect=satdump):
-            result, = Meteor().process(Path(root)/'iq',240000,'now',{})
-            self.assertEqual(result['metadata']['cadu_blocks'],1)
+                # Simulate the standard pipeline failing before the 80k retry.
+                raise subprocess.CalledProcessError(1, cmd)
+            out = Path(cmd[4])
+            folder = out / 'MSU-MR'
+            (folder / 'composites').mkdir(parents=True)
+            (out / 'frames.cadu').write_bytes(cadu(1, 0, b''))
+            scan = Image.new("L", (1568, 8), 70)
+            scan.paste(130, (0, 0, 112, 8))
+            scan.save(folder / 'MSU-MR-2.png')
+            scan.save(folder / 'composites' / 'MSU-MR-3.png')
+
+        with tempfile.TemporaryDirectory() as root, patch('subprocess.run', side_effect=satdump):
+            result, = Meteor().process(Path(root)/'iq', 240000, 'now', {})
+            meta = result['metadata']
+            self.assertEqual(meta['trial'], '80k')
+            self.assertEqual(meta['cadu_blocks'], 1)
+            self.assertEqual(meta['vcid5_blocks'], 1)
+            self.assertEqual(meta['image_product']['channel'], 2)
+
+    def test_lrpt_rejects_empty_cadu_even_with_native_scan(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from PIL import Image
+        from app.special_decoders import Meteor
+
+        def satdump(cmd, **kwargs):
+            out = Path(cmd[4])
+            (out / 'MSU-MR').mkdir(parents=True)
+            (out / 'frames.cadu').write_bytes(bytes(1024))
+            scan = Image.new("L", (1568, 8), 70)
+            scan.paste(130, (0, 0, 112, 8))
+            scan.save(out / 'MSU-MR' / 'MSU-MR-2.png')
+
+        with tempfile.TemporaryDirectory() as root, patch('subprocess.run', side_effect=satdump):
+            self.assertEqual(Meteor().process(Path(root)/'iq', 240000, 'now', {}), [])
 
     def test_lrpt_reservation(self):
         from datetime import datetime, timezone, timedelta
