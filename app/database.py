@@ -3742,6 +3742,8 @@ def save_message(message):
     from app.message_archive import normalize_message
 
     normalized = normalize_message(message)
+    from app.science_measurements import attach_science
+    attach_science(normalized)
     payload = normalized["payload_hex"] or ""
     orbit = (normalized["decoder"] == "orbcomm" and normalized["decode_status"] == "decoded"
              and (len(payload) == 48 or normalized["message_type"] == "orbcomm_ephemeris"))

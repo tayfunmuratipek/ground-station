@@ -267,6 +267,18 @@ class PublicMetadata:
 
         return result
 
+    def measurement_position(self, norad, received, meta):
+        from app.science_measurements import verified_measurement_time
+        report = meta.get("science_measurements")
+        if not isinstance(report, dict) or not report.get("measurement_count"):
+            return None
+        measured = verified_measurement_time(report, received.isoformat())
+        if not measured:
+            return None
+        # Run the existing age and SGP4 checks at the measurement epoch.
+        # Do not reuse the position or RF Doppler at reception.
+        return self.orbital(norad, timestamp(measured), None).get("satellite_position")
+
     def enrich(self, row, segment=None, jobs=()):
         meta = parse_json(row["metadata"])
         received = timestamp(row["captured_at"])
@@ -286,6 +298,8 @@ class PublicMetadata:
             ))
 
         if row["protocol"] != "ORBCOMM":
+            result["measurement_position"] = self.measurement_position(
+                row["norad_id"], received, meta)
             identity = satellite_identity_metadata(
                 self.identity_catalog,
                 row["norad_id"],
@@ -494,6 +508,11 @@ def public_analysis(meta):
 def merge_reception_metadata(existing, fresh):
     """Fill missing reception fields without replacing recorded evidence."""
     result = dict(existing)
+
+    if "measurement_position" in fresh:
+        result["measurement_position"] = fresh["measurement_position"]
+    elif "application_telemetry" in fresh:
+        result.pop("measurement_position", None)
 
     # Whole Orbit is derived data, not immutable reception evidence.
     # Its absence from fresh FUNcube metadata invalidates old assemblies.

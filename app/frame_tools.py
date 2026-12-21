@@ -2,6 +2,7 @@
 import json
 import logging
 from app.telemetry_fields import measurements
+from app.instrument_fields import extract as extract_instruments
 from app.science_priority import load_catalog
 from app.cas9_telemetry import NORAD_ID as CAS9_NORAD_ID, parse as parse_cas9
 from pathlib import Path
@@ -218,6 +219,13 @@ def enrich(messages, parser, norad=None):
                 for msg,values in zip(batch,json.loads(run.stdout),strict=True):
                     if values:
                         meta=msg.setdefault('metadata',{})
+                        if msg.get("decode_status") == "decoded" and not any(
+                                meta.get(k) == False for k in ("verified", "crc_ok", "crc_valid")):
+                            instruments = extract_instruments(norad, engine, name, values)
+                            if instruments:
+                                meta.setdefault("instrument_fields", {})[engine+"."+name] = {
+                                    item["name"]: values[item["name"]] for item in instruments
+                                }
                         fields=meta.setdefault('satellite_measurements',{})
                         for k,v in values.items():
                             if len(fields)<512:

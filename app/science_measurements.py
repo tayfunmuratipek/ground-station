@@ -1,12 +1,15 @@
 """Normalize experimental science telemetry without inventing calibration."""
 
 from app.science_calibration import (
+    valid_hex,
     measurement,
     valid_number,
     SCHEMA_VERSION,
 )
 
-VERSION = "0.1.0"
+from app.science_provenance import provenance
+
+VERSION = "0.2.0"
 
 SUPPORTED_DECODERS = frozenset({
     "funcube_1",
@@ -23,6 +26,25 @@ SAKHA_TEMPERATURES = {
     "sipm_temperature",
     "mcu_temperature",
 }
+
+
+def canonical_unit(decoder, name):
+    """Only assign units supported by the instrument parser."""
+    if decoder == "funcube_1" and name.endswith("_temperature_c"):
+        return "degC"
+    if decoder == "erminaz_science" and name == "radiation_counts":
+        return "count"
+    if decoder == "sakhacube_gamma":
+        if name in SAKHA_TEMPERATURES:
+            return "degC"
+        if name in ("interval_ms", "live_ms", "product_age_ms"):
+            return "ms"
+        if name in ("baseline_cps", "gamma_count_rate_candidate"):
+            return "count/s"
+        if name in ("counts", "triggers", "below_threshold", "pileup", "tlm_total_counts") or name in {
+                f"band_{i}_counts" for i in range(8)}:
+            return "count"
+    return None
 
 
 def normalize(application):
@@ -112,20 +134,36 @@ def normalize(application):
             raw_value = None
             raw_hex = field.get("raw_hex")
             byte_offset = field.get("byte_offset")
-            unit = field.get("unit")
+            unit = canonical_unit(decoder, name)
+            supplied = field.get("unit")
+            if supplied is not None and unit is not None and supplied != unit:
+                continue
             status = "unverified"
             source = None
             formula = None
 
+            if raw_hex is not None:
+                if not valid_hex(raw_hex):
+                    continue
             if decoder == "cas9_thermal":
                 if name.startswith(
                     "thermoelectric_generator_temperature_"
                 ):
+                    if raw_hex is not None and (
+                            not isinstance(raw_hex, str) or len(raw_hex) != 2
+                            or int.from_bytes(bytes.fromhex(raw_hex), "big", signed=True) != value):
+                        continue
                     raw_value = value
 
                 elif name.startswith(
                     "thermoelectric_generator_voltage_"
                 ):
+                    if raw_hex is not None:
+                        if not isinstance(raw_hex, str) or len(raw_hex) != 4:
+                            continue
+                        raw = bytes.fromhex(raw_hex)
+                        if len(raw) != 2 or raw[1] > 9 or not math_close(value, raw[0] + raw[1] / 10):
+                            continue
                     status = "parser_defined"
                     source = "Kaitai cas9"
                     formula = "byte_0 + byte_1 / 10"
@@ -216,13 +254,18 @@ def normalize(application):
     if not result:
         return None
 
+    decoder_version = application.get("decoder_version", application.get("version"))
+    for item in result:
+        item["unit_status"] = "parser_defined" if item["unit"] else "unknown"
+        origin = provenance(decoder, item, decoder_version)
+        if origin is not None:
+            item["provenance"] = origin
+
     return {
         "schema_version": SCHEMA_VERSION,
         "adapter_version": VERSION,
         "decoder": decoder,
-        "decoder_version": application.get(
-            "decoder_version", application.get("version")
-        ),
+        "decoder_version": decoder_version,
         "packet_type": application.get("packet_type"),
         "measurement_count": len(result),
         "science_verified": False,
@@ -236,3 +279,76 @@ def normalize(application):
 def math_close(a, b):
     import math
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+
+
+def verified_measurement_time(application, received_at):
+    """Only explicit UTC instrument epochs with a traceable time reference qualify."""
+    from datetime import datetime, timezone
+    source = application.get("measurement_time_source")
+    if (application.get("measurement_time_status") != "verified"
+            or not isinstance(source, str) or not source.strip() or len(source) > 160):
+        return None
+    try:
+        measured = datetime.fromisoformat(application.get("measured_at"))
+        received = datetime.fromisoformat(received_at)
+        if measured.tzinfo is None or received.tzinfo is None or measured > received:
+            return None
+        return measured.astimezone(timezone.utc).isoformat()
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def attach_science(message):
+    """Build internal measurements only from matching decoded instrument frames."""
+    meta = dict(message["metadata"])
+    meta.pop("science_measurements", None)
+    message["metadata"] = meta
+    instrument_fields = meta.pop("instrument_fields", {})
+    app = meta.get("application_telemetry", {})
+    if not isinstance(app, dict) or message.get("decode_status") != "decoded":
+        return
+    if (app.get("identity_status") == "mismatch"
+            or any(meta.get(k) == False for k in ("verified", "crc_valid", "crc_ok"))):
+        return
+    if not app and isinstance(instrument_fields, dict) and message.get("norad_id"):
+        from app.instrument_fields import extract
+        fields = {}
+        sources = meta.get("telemetry_sources")
+        if not isinstance(sources, list):
+            return
+        for source, values in list(instrument_fields.items())[:2]:
+            if not isinstance(source, str) or source not in sources:
+                continue
+            engine, _, parser = source.partition(".")
+            for item in extract(message["norad_id"], engine, parser, values):
+                fields.setdefault(item["name"], item)
+        if fields:
+            items = list(fields.values())[:MAX_FIELDS]
+            meta["science_measurements"] = dict(
+                schema_version=SCHEMA_VERSION, adapter_version=VERSION,
+                measurement_count=len(items), measurements=items, science_verified=False,
+                measured_at=None, measurement_time_status="unknown", measurement_time_source=None,
+                received_at=message.get("captured_at"))
+        return
+    owners = {
+        "funcube_1": {39444},
+        "cas9_thermal": {50466},
+        "erminaz_science": {101098, 101095, 101094},
+        "sakhacube_gamma": {67290},
+    }
+    decoder = app.get("decoder")
+    if not isinstance(decoder, str) or message.get("norad_id") not in owners.get(decoder, ()):
+        return
+    try:
+        report = normalize(app)
+    except (ValueError, TypeError, ArithmeticError):
+        # A bad optional instrument field must not discard the received frame.
+        return
+    if report:
+        report["received_at"] = message.get("captured_at")
+        measured = verified_measurement_time(app, report["received_at"])
+        report["measured_at"] = measured
+        report["measurement_time_source"] = app.get("measurement_time_source") if measured else None
+        if not measured and report["measurement_time_status"] != "unknown":
+            report["measurement_time_status"] = "unverified"
+        meta["science_measurements"] = report
