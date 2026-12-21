@@ -105,6 +105,10 @@ def science_priority(task, *, event_active=False):
     ):
         return METEOR_SCORE
 
+    if "SSTV" in modes:
+        from app.image_products import active_sstv
+        if active_sstv(task):
+            return METEOR_SCORE - 1
     satellite = load_catalog().get(str(norad), {})
     scores = []
 

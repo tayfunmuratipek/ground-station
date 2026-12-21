@@ -38,7 +38,7 @@ class Meteor(ChannelDecoder):
         self._validate_metadata(raw)
         counts = {}
         try:
-            products = attempt(recording, raw, context, counts)
+            products = attempt(recording, raw, context, counts, self.doppler_at)
             if products:
                 context["_frame_counts"] = counts
                 return products

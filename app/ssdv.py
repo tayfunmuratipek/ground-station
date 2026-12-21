@@ -30,11 +30,14 @@ def assemble(messages, context, start, root=Path("/var/lib/ground-station/ssdv")
     from app.ax25_telemetry import information
     import hashlib
     session=context.get("capture_session_key")
-    groups=set()
+    groups={}
     if not session:
         return []
     for msg in messages:
-        data=bytes.fromhex(msg.get("payload_hex") or "")
+        try:
+            data=bytes.fromhex(msg.get("payload_hex") or "")
+        except (ValueError,TypeError):
+            continue
         if context["protocol"]=="AX25":
             info=information(data)
             if info and info[:2]==b"\x03\xf0":
@@ -49,17 +52,36 @@ def assemble(messages, context, start, root=Path("/var/lib/ground-station/ssdv")
                              +p[1:7]+p[9:11]).hexdigest()
         folder=root/group
         folder.mkdir(parents=True,exist_ok=True,mode=0o700)
+        identity=hashlib.sha256(str(context["norad_id"]).encode()+p[1:7]+p[9:11]+bytes([p[11]&0xfb])).hexdigest()
+        msg.setdefault("metadata", {})["ssdv_packet"] = dict(image_id=p[6],packet_id=seq)
         if not (folder/"done").exists():
             dest = folder/f"{seq}.pkt"
             if dest.exists() and dest.read_bytes()!=p:
                 (folder/"conflict").touch()
                 continue
-            dest.write_bytes(p)
-            groups.add(folder)
+            if not dest.exists():
+                with tempfile.NamedTemporaryFile(dir=folder,delete=False) as tmp:
+                    tmp.write(p)
+                Path(tmp.name).replace(dest)
+            (folder/identity).touch()
+            groups[folder] = identity
     products=[]
     for folder in groups:
         parts={int(f.stem):f.read_bytes() for f in folder.glob("*.pkt")}
-        if (folder/"conflict").exists() or not complete(parts):
+        if (folder/"conflict").exists():
+            continue
+        import json
+        for other in root.glob("*/"+groups[folder]):
+            peer = other.parent
+            if (peer == folder or peer.is_symlink() or other.stat().st_mtime < time.time()-86400
+                    or (peer/"conflict").exists()):
+                continue
+            prior = {int(f.stem):f.read_bytes() for f in peer.glob("*.pkt")}
+            if compatible(parts, prior):
+                parts.update(prior)
+        progress = packet_progress(parts)
+        (folder/"progress.json").write_text(json.dumps(progress))
+        if not complete(parts):
             continue
         with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
             src=Path(tmp)/"frame.bin"
@@ -73,10 +95,14 @@ def assemble(messages, context, start, root=Path("/var/lib/ground-station/ssdv")
                 if im.size != (16*parts[0][9],16*parts[0][10]):
                     continue
                 im.load()
+            digest=hashlib.sha256(src.read_bytes()).hexdigest()
+            if any((p.parent/"done").is_file() and (p.parent/"done").read_text()==digest
+                   for p in root.glob("*/"+groups[folder])):
+                continue
             for item in collect(out,start):
-                item["metadata"].update(ssdv_complete=True,ssdv_packets=len(parts))
+                item["metadata"].update(ssdv_complete=True,ssdv_packets=len(parts),ssdv_image_id=parts[0][6],ssdv_progress=progress)
                 products.append(item)
-                (folder/"done").touch()
+                (folder/"done").write_text(digest)
     return products
 
 
@@ -93,3 +119,19 @@ def extend(messages,context,start):
         messages.extend(assemble(messages,context,start,root))
     except (OSError,ValueError,subprocess.SubprocessError):
         logging.exception("SSDV assembly failed; keeping decoded frames")
+
+
+def packet_progress(parts):
+    ends = [i for i,p in parts.items() if p[11]&4]
+    known = len(ends)==1 and ends[0]==max(parts)
+    stop = max(parts, default=-1)+1
+    return dict(received=len(parts), expected=stop if known else None,
+                missing=[i for i in range(stop) if i not in parts],
+                percent=round(100*len(parts)/stop, 2) if known else None)
+
+
+def compatible(a,b):
+    # Image IDs wrap. Require an identical shared packet and no conflicting IDs.
+    overlap = a.keys() & b.keys()
+    return bool(overlap) and all(a[k] == b[k] for k in overlap) and all(
+        packet(p) == p and i == int.from_bytes(p[7:9],"big") for i,p in b.items())

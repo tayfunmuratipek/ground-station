@@ -168,6 +168,17 @@ def public_message(row, include_payload):
         message["media"] = [item]
         message["decoded_message"] = f"{item['label']} received from satellite ({item['size_bytes']} bytes)."
         if row["decoder"] == "satdump" and row["protocol"] == "LRPT":
+            image = json.loads(row["metadata"]).get("image_product")
+            if isinstance(image,dict) and image.get("kind") in ("natural_color","false_color","thermal","infrared","projected","msu_mr","weather"):
+                description=image["kind"].replace("_"," ").upper()
+                if image.get("channel") in range(1,7):
+                    description += f" channel {image['channel']}"
+                message["decoded_message"] = f"METEOR · {description} · LRPT"
+                bounds=image.get("bounds")
+                if (image.get("crs")=="EPSG:4326" and isinstance(bounds,list) and len(bounds)==4
+                        and all(type(v) in (float,int) for v in bounds)
+                        and -180<=bounds[0]<bounds[2]<=180 and -90<=bounds[1]<bounds[3]<=90):
+                    message["image_bounds_wgs84"]=bounds
             strip = json.loads(row["metadata"]).get("lrpt_strip")
             if isinstance(strip, dict):
                 ch, width = strip.get("channel"), strip.get("width")

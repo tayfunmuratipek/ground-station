@@ -209,12 +209,12 @@ def full_rows(path):
     return int(max(np.diff(boundaries)-1)*8)
 
 
-def attempt(recording, raw, context, counts):
-    if (context.get('protocol') != 'LRPT' or float(context['frequency_hz']) != 137900000
+def attempt(recording, raw, context, counts, provider=None):
+    if (context.get('protocol') != 'LRPT' or float(context['frequency_hz']) not in (137900000,137100000)
             or raw['sample_rate_hz'] != 2000000 or raw.get('sample_format') != 'ci8_interleaved'
             or not recording.get('iq_file_path')):
         return []
-    offset = 137900000 - float(raw['center_frequency_hz'])
+    offset = float(context["frequency_hz"]) - float(raw['center_frequency_hz'])
     size = recording['file_size_bytes']
     if (abs(offset)>900000 or offset%6250 or size%2 or not 4000000 <= size <= 3200000000
             or shutil.disk_usage(SCRATCH).free < size*0.625+2**30):
@@ -241,6 +241,9 @@ def attempt(recording, raw, context, counts):
         ch, cf = work/'channel.s8', work/'input.cf32'
         def direct():
             supplement_raw(src, work, offset, pool, size/4000000, deadline, counts)
+            if ch.is_file():
+                tracked_trial(ch, work/'tracked.cf32', work, raw, context['frequency_hz'], provider,
+                              size/4000000, pool, counts, deadline)
 
         try:
             extract(src, ch, offset)
@@ -252,6 +255,8 @@ def attempt(recording, raw, context, counts):
         frames = ordered(pool, size/4000000)
         if not frames:
             return []
+        span = (int.from_bytes(frames[-1][6:9],'big')-int.from_bytes(frames[0][6:9],'big')) % 2**24 + 1
+        counts['vcid5_gaps'] = span-len(frames)
         counts['cadu_merged'] = len(frames)
         counts['cadu_conflicts'] = sum(v is None for v in pool.values())
         merged = work/'merged.cadu'
@@ -271,3 +276,33 @@ def attempt(recording, raw, context, counts):
             item['metadata'].update(pipeline='meteor_m2-x_lrpt',trial='merged',cadu_blocks=len(frames))
         LOG.info('LRPT merge %s images=%s', counts, len(products))
         return products
+
+
+def tracked_trial(channel, target, work, raw, frequency, provider, seconds, pool, counts, deadline):
+    """Integrate Doppler at 1 Hz, interpolate continuous phase at millisecond knots."""
+    from datetime import datetime, timedelta
+    from app.iq_channelizer import DopplerTrack
+    import numpy as np
+    if not provider or deadline-time.monotonic() < 30:
+        return
+    try:
+        start = datetime.fromisoformat(raw['started_at'])
+        track = DopplerTrack([[t, provider(raw['norad_id'], frequency, start+timedelta(seconds=t))['doppler_shift_hz']]
+                              for t in [*range(int(np.ceil(seconds))), seconds]])
+        with channel.open('rb') as src, target.open('wb') as out:
+            offset = 0
+            while chunk := src.read(500000):
+                if time.monotonic() >= deadline:
+                    return
+                samples = np.frombuffer(chunk, 'i1').astype('f').view('F')/128
+                knots = np.arange(0,len(samples)+250,250)
+                cycles = track.phase_cycles(np.minimum((offset+knots)/250000,seconds))
+                phase = np.interp(np.arange(len(samples)), knots, cycles)
+                (samples*np.exp(-2j*np.pi*phase)).astype('F').tofile(out)
+                offset += len(samples)
+        if deadline-time.monotonic() > 5:
+            directory = work/'tracked'
+            invoke(target, directory, min(150,deadline-time.monotonic()), .7)
+            counts['tracked_added'] = add_trial(pool, directory.glob('*.cadu'), seconds)
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError, subprocess.SubprocessError) as exc:
+        LOG.warning('Supplementary Doppler trial skipped: %s', exc)

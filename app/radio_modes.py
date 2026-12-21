@@ -145,11 +145,19 @@ def decode(mode, iq, rate, start, frequency):
     fm_audio(pcm, rate, wav)
     out = iq.parent / "images"
     out.mkdir()
+    from app.image_products import credible_sstv
+    modes = {}
     for i, image in enumerate(sstv.decode_from_wav(str(wav))):
         selected = image.info.get("sstv_mode")
-        if selected and image.size == (selected.image_width, selected.image_height):
-            image.save(out / f"{i}.png")
-    return collect(out, start)
+        if selected and credible_sstv(image) and image.size == (selected.image_width, selected.image_height):
+            path = out / f"{i}.png"
+            image.save(path)
+            import hashlib
+            modes[hashlib.sha256(path.read_bytes()).hexdigest()] = str(selected)
+    results = collect(out, start)
+    for result in results:
+        result["metadata"]["sstv_mode"] = modes[result["message_content"].split()[-1]]
+    return results
 
 
 def available(protocol):
