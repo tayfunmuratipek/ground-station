@@ -334,7 +334,13 @@ def attempt(recording, raw, context, counts, provider=None):
             f.writelines(frames)
         invoke(merged, work/'merged', 120)
         directory = work/'merged'/'MSU-MR'
-        products = collect(directory, raw['started_at'], weather=True)
+        from app.meteor_media import collect_meteor
+
+        products = collect_meteor(
+            directory,
+            raw['started_at'],
+            vcid5_blocks=len(frames),
+        )
         for channel in range(1, 7):
             image = directory / f'MSU-MR-{channel}.png'
             if image.is_file() and not image.is_symlink():

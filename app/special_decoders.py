@@ -102,7 +102,13 @@ class Meteor(ChannelDecoder):
                     vcid5 = sum(frame is not None for frame in pool.values())
                     if not vcid5:
                         continue
-                    images = collect(out/"MSU-MR",start,weather=True)
+                    from app.meteor_media import collect_meteor
+
+                    images = collect_meteor(
+                        out/"MSU-MR",
+                        start,
+                        vcid5_blocks=vcid5,
+                    )
                     log.info("SatDump %s trial=%s CADU blocks=%d images=%d",pipeline,trial,frames,len(images))
                     for image in images:
                         image["metadata"].update(pipeline=pipeline,cadu_blocks=frames,vcid5_blocks=vcid5,trial=trial)
