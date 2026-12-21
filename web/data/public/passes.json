@@ -2,6 +2,33 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:59051",
+      "start": 1797826499,
+      "end": 1797827139,
+      "name": "METEOR-M2 4",
+      "items": [
+        {
+          "id": "msg-6565",
+          "received_at": "2026-12-21T04:15:03.075882+00:00",
+          "archive_page": "2026-12-21/page-001-6083e10df3569f6809c5db0483496d2353ad1cc67235de6d75f4ef002acc13b8.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "Image received from satellite (212381 bytes).",
+          "media": [
+            {
+              "path": "media/505a1da8d30b1b2199d6528a8f4350ede61df1b8fbedb19c01909d01d1a01eb7.png",
+              "label": "Image",
+              "size_bytes": 212381
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:42829",
       "start": 1797825115,
       "end": 1797825525,
