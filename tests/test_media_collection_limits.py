@@ -138,7 +138,7 @@ class MediaCollectionLimitsTests(unittest.TestCase):
                     root, START, vcid5_blocks=1294
                 )
 
-            self.assertEqual(len(products), 3)
+            self.assertEqual(len(products), len(APPROVED_PRODUCTS))
 
             self.assertCountEqual(
                 [payload(item) for item in products],
@@ -157,7 +157,7 @@ class MediaCollectionLimitsTests(unittest.TestCase):
                     sum(len(payload(p)) for p in products)
                     / 1024**2, 2
                 ),
-                "MiB, 3 images",
+                f"MiB, {len(products)} images",
             )
 
     def test_native_meteor_multiple_images_no_total_limit(self):

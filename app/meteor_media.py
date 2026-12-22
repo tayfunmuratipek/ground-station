@@ -26,6 +26,13 @@ APPROVED_PRODUCTS = {
     },
 }
 
+APPROVED_PRODUCTS["MSU-MR-4-Infrared-Enhanced.png"] = {
+    "kind": "infrared",
+    "variant": "ch4_enhanced",
+    "mode": "L",
+    "width": 1568,
+}
+
 
 def product_metadata(filename):
     spec = APPROVED_PRODUCTS.get(filename)
@@ -180,6 +187,12 @@ def optimize_native_image(data):
 
     if not native_scan(data):
         raise ValueError("Invalid native Meteor scan")
+
+    from app.meteor_quality import assess_channel
+
+    with Image.open(io.BytesIO(data)) as image:
+        if assess_channel(image)["status"] == "noise":
+            raise ValueError("Meteor channel sensor noise")
 
     original_size = len(data)
 

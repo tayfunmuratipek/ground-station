@@ -228,6 +228,7 @@ def public_message(row, include_payload):
                     "123": "MSU-MR channels 1+2+3 merged",
                     "3a21_corrected": "AVHRR 3a21 false color corrected",
                     "221_corrected": "AVHRR 221 false color corrected",
+                    "ch4_enhanced": "MSU-MR channel 4 · 3.9 µm infrared (uncalibrated)",
                 }
 
                 description = descriptions[image["variant"]]

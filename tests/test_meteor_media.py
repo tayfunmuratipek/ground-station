@@ -199,7 +199,7 @@ class MeteorMediaTests(unittest.TestCase):
                 vcid5_blocks=100,
             )
 
-            self.assertEqual(len(products), 3)
+            self.assertEqual(len(products), len(APPROVED_PRODUCTS))
             fallback.assert_not_called()
 
             self.assertEqual(

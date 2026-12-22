@@ -16,9 +16,10 @@ RGB_PRODUCTS = (
 )
 
 MERGED_PRODUCT = "MSU-MR-123-Merged.png"
+INFRARED_PRODUCT = "MSU-MR-4-Infrared-Enhanced.png"
 
 
-def merge_channels(directory):
+def merge_channels(directory, *, excluded_channels=()):
     """Preserve reference tiles and fill gaps from other channels."""
     import cbor2
     from PIL import Image
@@ -40,7 +41,7 @@ def merge_channels(directory):
     for item in data["images"]:
         ch = int(item["name"])
 
-        if ch not in (1, 2, 3):
+        if ch not in (1, 2, 3) or ch in excluded_channels:
             continue
 
         if ch in channels:
@@ -287,7 +288,41 @@ def generate(directory, output, *, rotate_180=None):
         (output / filename).write_bytes(blob)
         return True
 
-    merged, stats = merge_channels(directory)
+    from app.meteor_quality import assess_channel
+
+    quality = {}
+
+    for ch in range(1, 7):
+        path = directory / f"MSU-MR-{ch}.png"
+
+        if not path.is_file() or path.is_symlink():
+            continue
+
+        with Image.open(path) as image:
+            quality[ch] = assess_channel(image)
+
+    excluded = {
+        ch for ch, result in quality.items()
+        if result["status"] == "noise"
+    }
+
+    merged = None
+    stats = {}
+
+    try:
+        merged, stats = merge_channels(
+            directory,
+            excluded_channels=excluded,
+        )
+    except ValueError as exc:
+        if str(exc) != "No valid scan timestamps":
+            raise
+
+    stats["channel_quality"] = {
+        str(ch): result
+        for ch, result in quality.items()
+    }
+    stats["excluded_channels"] = sorted(excluded)
 
     direction = orbital_direction(directory)
 
@@ -299,10 +334,17 @@ def generate(directory, output, *, rotate_180=None):
 
     products = []
 
-    if save(merged, MERGED_PRODUCT):
+    if merged is not None and save(merged, MERGED_PRODUCT):
         products.append(MERGED_PRODUCT)
 
     for filename in RGB_PRODUCTS:
+        required = (
+            {1, 2, 3} if "3a21" in filename else {1, 2}
+        )
+
+        if required & excluded:
+            continue
+
         path = directory / filename
 
         if not path.is_file() or path.is_symlink():
@@ -319,5 +361,21 @@ def generate(directory, output, *, rotate_180=None):
 
             if save(image, filename):
                 products.append(filename)
+
+    if quality.get(4, {}).get("status") == "candidate":
+        from app.meteor_infrared import enhance_infrared
+
+        path = directory / "MSU-MR-4.png"
+
+        try:
+            with Image.open(path) as image:
+                infrared, infrared_stats = enhance_infrared(image)
+
+            if save(infrared, INFRARED_PRODUCT):
+                products.append(INFRARED_PRODUCT)
+                stats["infrared"] = infrared_stats
+
+        except ValueError as exc:
+            stats["infrared_rejection"] = str(exc)
 
     return products, stats
