@@ -26,5 +26,20 @@
   "receiver": "RTL-SDR Blog V4L",
   "iq_verified": true,
   "station_name": "Canary Islands Ground Station",
-  "decoder_version": "1"
+  "decoder_version": "1",
+  "media": [
+    {
+      "path": "media/267d144a0a98293e7489704c9c2d226afa13bfd1dab8387e992c30430b6d239a.png",
+      "label": "Image",
+      "size_bytes": 35154
+    }
+  ],
+  "telemetry": {
+    "type": "satellite_media"
+  },
+  "image_product": {
+    "kind": "false_color",
+    "variant": "221_corrected",
+    "algorithm": "meteor_composite_v1"
+  }
 }
