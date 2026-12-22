@@ -2,6 +2,58 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "rf:0X26",
+      "start": 1797917375,
+      "end": 1797917408,
+      "name": "ORBCOMM (RF ID 0x26)",
+      "items": [
+        {
+          "id": "msg-10063",
+          "received_at": "2026-12-22T05:30:02.498495+00:00",
+          "archive_page": "2026-12-22/page-001-c411543054a5cc8a1046a2a03510debad82ed3d787a50b80bb4b392b687315a6.json",
+          "frequency_hz": 137460000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 18.66863°, 1.42702°. Altitude: 697.6 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x26",
+            "latitude_deg": 18.66863,
+            "longitude_deg": 1.42702,
+            "altitude_km": 697.582,
+            "speed_km_s": 7.1658
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-10062",
+          "received_at": "2026-12-22T05:29:58.498495+00:00",
+          "archive_page": "2026-12-22/page-001-c411543054a5cc8a1046a2a03510debad82ed3d787a50b80bb4b392b687315a6.json",
+          "frequency_hz": 137460000.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 18.88081°, 1.21684°. Altitude: 697.6 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x26",
+            "latitude_deg": 18.88081,
+            "longitude_deg": 1.21684,
+            "altitude_km": 697.606,
+            "speed_km_s": 7.1657
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:59051",
       "start": 1797911602,
       "end": 1797912241,
