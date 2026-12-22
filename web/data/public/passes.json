@@ -156,6 +156,30 @@
       "name": "METEOR-M2 3",
       "items": [
         {
+          "id": "msg-9551",
+          "received_at": "2026-12-21T21:51:12.308561+00:00",
+          "archive_page": "2026-12-21/page-001-50572e5e2e75b61e15286b9edd43e91005355d95c25f83a2ba16e44db8eda8dc.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+          "media": [
+            {
+              "path": "media/f44c1b3b51efe81c237bbff633e77f7380aeabe24d3796be57ca3363ddb0f9b8.png",
+              "label": "Image",
+              "size_bytes": 2934621
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
           "id": "msg-8780",
           "received_at": "2026-12-21T21:51:12.308561+00:00",
           "archive_page": "2026-12-21/page-001-32cd60e44068725fa08571be216a25ad6aef88ddd713fb50b801a3389b515cf7.json",
