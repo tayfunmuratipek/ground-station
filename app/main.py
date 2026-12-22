@@ -280,7 +280,8 @@ def start_ground_station():
             config_path=CONFIG_PATH,
             cpu_ids=available_cpus[1:4],
             max_workers=parallel_workers,
-            ready=lambda: bool(tracker.satellites) and not meteor_capture_guard(),
+            # Dedicated decoder CPUs remain available during LRPT capture.
+            ready=lambda: bool(tracker.satellites),
             cleanup=partial(
                 reclaim, iq_storage.base_dir, review=True,
                 min_free_bytes=iq_storage.min_free_bytes,
