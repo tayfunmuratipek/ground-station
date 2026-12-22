@@ -157,3 +157,145 @@ class TelegramQueueTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TelegramFormattingTests(unittest.TestCase):
+
+    BASE = "https://example.com/ground-station"
+
+    def message(self):
+        return {
+            "id": "msg-11803",
+            "satellite": {
+                "name": "DEKART",
+                "norad_id": 46493,
+            },
+            "frequency_hz": 437000000.0,
+            "modulation": "FSK",
+            "protocol": "MOBITEX",
+            "received_at": "2026-12-22T19:06:28.211000+00:00",
+            "decoded_message": "AABBCCDDEEFF0011",
+            "payload_hex": "AABBCCDDEEFF0011",
+            "observation": {
+                "label": "Frame Decoded",
+                "quality": 30,
+                "science_value": 5,
+            },
+        }
+
+    def test_real_public_fields(self):
+        from app.telegram_notify import format_message
+
+        result = format_message(self.message(), self.BASE)
+
+        for expected in (
+            "DEKART",
+            "NORAD: 46493",
+            "437.000000 MHz",
+            "Modulation: FSK",
+            "Protocol: MOBITEX",
+            "2026-12-22 19:06:28 UTC",
+            "Observation: Frame Decoded",
+            "Quality score: 30",
+            "Science score: 5",
+            "Binary frame decoded.",
+            "message.html?id=msg-11803",
+        ):
+            self.assertIn(expected, result)
+
+        self.assertNotIn("AABBCCDDEEFF0011", result)
+
+    def test_missing_norad(self):
+        from app.telegram_notify import format_message
+
+        message = self.message()
+        message["satellite"]["norad_id"] = None
+
+        result = format_message(message, self.BASE)
+        self.assertNotIn("NORAD:", result)
+
+    def test_meaningful_content_preserved(self):
+        from app.telegram_notify import format_message
+
+        message = self.message()
+        message["decoded_message"] = (
+            "Satellite-reported position: 17.806, -1.49011"
+        )
+
+        result = format_message(message, self.BASE)
+        self.assertIn(message["decoded_message"], result)
+
+    def test_long_caption_preserves_link(self):
+        from app.telegram_notify import format_message
+
+        message = self.message()
+        message["decoded_message"] = "Satellite telemetry " * 200
+
+        result = format_message(message, self.BASE)
+
+        self.assertLessEqual(
+            len(result.encode("utf-16-le")) // 2, 1000
+        )
+        self.assertTrue(result.endswith(
+            "message.html?id=msg-11803"
+        ))
+
+    def test_unicode_caption_limit(self):
+        from app.telegram_notify import format_message
+
+        message = self.message()
+        message["decoded_message"] = "🛰" * 2000
+
+        result = format_message(message, self.BASE)
+
+        self.assertLessEqual(
+            len(result.encode("utf-16-le")) // 2, 1000
+        )
+
+    def test_no_media(self):
+        from app.telegram_notify import verified_media
+
+        self.assertIsNone(verified_media(self.message()))
+
+    def test_real_published_media(self):
+        import base64
+        import hashlib
+        from app.telegram_notify import verified_media
+
+        root = Path(__file__).resolve().parents[1]
+        images = root / "web/data/public/media"
+
+        path = next(images.glob("*.png"), None)
+        self.assertIsNotNone(path)
+
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+
+        message = self.message()
+        message["media"] = [{
+            "path": f"media/{digest}.png",
+            "size_bytes": len(data),
+        }]
+        message["_product"] = base64.b64encode(data).decode()
+
+        self.assertEqual(verified_media(message), data)
+
+        message["media"][0]["size_bytes"] += 1
+
+        with self.assertRaises(ValueError):
+            verified_media(message)
+
+        message["media"][0]["size_bytes"] = len(data)
+        message["media"][0]["path"] = "media/invalid.png"
+
+        with self.assertRaises(ValueError):
+            verified_media(message)
+
+    def test_missing_media_payload_rejected(self):
+        from app.telegram_notify import verified_media
+
+        message = self.message()
+        message["media"] = [{"path": "media/test.png"}]
+
+        with self.assertRaises(ValueError):
+            verified_media(message)

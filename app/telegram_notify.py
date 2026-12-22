@@ -152,3 +152,131 @@ class TelegramQueue:
                 message_id,
                 str(chat_id),
             ))
+
+
+def message_url(base_url, message_id):
+    from urllib.parse import urlencode
+
+    identifier = str(message_id)
+    if not identifier.startswith("msg-"):
+        identifier = f"msg-{identifier}"
+
+    return (
+        base_url.rstrip("/")
+        + "/message.html?"
+        + urlencode({"id": identifier})
+    )
+
+
+def format_message(message, base_url, *, limit=1000):
+    import re
+
+    satellite = message.get("satellite") or {}
+    observation = message.get("observation") or {}
+
+    name = satellite.get("name") or "Unknown satellite"
+    lines = [f"🛰 {name}", ""]
+
+    norad = satellite.get("norad_id")
+    if norad is not None:
+        lines.append(f"NORAD: {norad}")
+
+    frequency = message.get("frequency_hz")
+    if isinstance(frequency, (int, float)):
+        lines.append(f"Frequency: {frequency / 1e6:.6f} MHz")
+
+    for key, label in (
+        ("modulation", "Modulation"),
+        ("protocol", "Protocol"),
+        ("received_at", "Received"),
+    ):
+        value = message.get(key)
+        if value is not None and value != "":
+            if key == "received_at":
+                try:
+                    value = datetime.fromisoformat(value).astimezone(
+                        timezone.utc
+                    ).strftime("%Y-%m-%d %H:%M:%S UTC")
+                except (ValueError, TypeError):
+                    pass
+            lines.append(f"{label}: {value}")
+
+    content = str(message.get("decoded_message") or "").strip()
+    payload = str(message.get("payload_hex") or "").strip()
+
+    if content and (
+        (payload and content.upper() == payload.upper())
+        or (
+            len(content) >= 16
+            and re.fullmatch(r"[0-9a-fA-F]+", content)
+        )
+    ):
+        content = "Binary frame decoded."
+
+    if content:
+        lines.extend(["", "📡 Reception", content])
+
+    if observation.get("label"):
+        lines.extend(["", f'Observation: {observation["label"]}'])
+
+    quality = observation.get("quality")
+    science = observation.get("science_value")
+
+    if quality is not None or science is not None:
+        lines.append("")
+
+    if quality is not None:
+        lines.append(f"Quality score: {quality}")
+
+    if science is not None:
+        lines.append(f"Science score: {science}")
+
+    url = message_url(base_url, message["id"])
+    footer = "\n\n🔗 Full reception record\n" + url
+
+    body = "\n".join(lines)
+
+    # Count UTF-16 units conservatively for Telegram.
+    available = limit - len(footer.encode("utf-16-le")) // 2
+
+    if available < 4:
+        raise ValueError("Notification URL exceeds text limit")
+
+    encoded = body.encode("utf-16-le")
+
+    if len(encoded) // 2 > available:
+        body = encoded[:(available - 1) * 2].decode(
+            "utf-16-le", errors="ignore"
+        ).rstrip() + "…"
+
+    return body + footer
+
+
+def verified_media(message):
+    import base64
+    import hashlib
+
+    media = message.get("media") or []
+    product = message.get("_product")
+
+    if not media and not product:
+        return None
+
+    if len(media) != 1 or not isinstance(product, str):
+        raise ValueError("Invalid publication media")
+
+    data = base64.b64decode(product, validate=True)
+    item = media[0]
+
+    if item.get("size_bytes") != len(data):
+        raise ValueError("Media size mismatch")
+
+    digest = hashlib.sha256(data).hexdigest()
+
+    if item.get("path") != f"media/{digest}.png":
+        raise ValueError("Media hash mismatch")
+
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Invalid PNG signature")
+
+    return data
