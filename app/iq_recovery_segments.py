@@ -281,6 +281,139 @@ def finalize_recovery_segment(storage, segment_id, iq_path, manifest_path, *, da
     return True
 
 
+
+def cleanup_finalized_partial(storage, manifest_path):
+    """Remove redundant partial IQ only after verified recovery."""
+    import hashlib
+    import logging
+    from pathlib import Path
+    from app.iq_recovery_manifest import read_manifest
+
+    logger = logging.getLogger(__name__)
+
+    try:
+        root = Path(storage.base_dir).resolve()
+        manifest_path = Path(manifest_path)
+
+        if (manifest_path.is_symlink()
+                or not manifest_path.resolve().is_relative_to(root)):
+            return False
+
+        manifest = read_manifest(manifest_path)
+        source = manifest["metadata"]
+        rid = manifest["recording_id"]
+        stem = manifest_path.name.removesuffix(".recovery.json")
+
+        if stem != "capture_" + rid:
+            return False
+
+        partial = manifest_path.with_name(stem + ".iq.partial")
+        recovered = manifest_path.with_name(stem + "_recovered.iq")
+
+        if (not partial.is_file() or partial.is_symlink()
+                or not recovered.is_file() or recovered.is_symlink()
+                or not partial.resolve().is_relative_to(root)
+                or not recovered.resolve().is_relative_to(root)):
+            return False
+
+        with database.get_connection() as db:
+            rows = db.execute("""
+                SELECT r.id,r.metadata,r.file_size_bytes
+                FROM capture_segments r
+                JOIN capture_segments o
+                  ON o.id=?
+                 AND o.capture_session_key=r.capture_session_key
+                JOIN capture_sessions c
+                  ON c.session_key=r.capture_session_key
+                WHERE r.status='completed'
+                  AND r.capture_session_key=?
+                  AND r.iq_file_path=?
+                  AND json_extract(r.metadata,'$.recovery_state')='finalized'
+                  AND json_extract(r.metadata,'$.iq_verified')=1
+                  AND json_extract(r.metadata,'$.original_capture_segment_id')=o.id
+                  AND json_extract(r.metadata,'$.recovery_original_recording_id')=?
+                  AND o.status IN ('completed','failed','cancelled')
+                  AND c.status IN ('completed','failed','cancelled','expired')
+                  AND c.next_retry_at IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM capture_segments x
+                      WHERE x.iq_file_path=?
+                  )
+            """, (
+                source["capture_segment_id"],
+                source["capture_session_key"],
+                str(recovered.resolve()),
+                rid,
+                str(partial.resolve()),
+            )).fetchall()
+
+        if len(rows) != 1:
+            return False
+
+        row = rows[0]
+        meta = json.loads(row["metadata"])
+
+        before = partial.stat()
+
+        if before.st_size != row["file_size_bytes"]:
+            return False
+
+        verified = storage.read_recording(str(recovered))
+        info = verified["metadata"]
+
+        if (verified["sha256"] != meta.get("iq_sha256")
+                or verified["file_size_bytes"] != before.st_size
+                or info.get("capture_segment_id") != row["id"]
+                or info.get("original_recording_id") != rid):
+            return False
+
+        digest = hashlib.sha256()
+
+        with partial.open("rb") as f:
+            while chunk := f.read(1024 * 1024):
+                digest.update(chunk)
+
+        if digest.hexdigest() != verified["sha256"]:
+            return False
+
+        with database.get_connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+
+            current = db.execute("""
+                SELECT 1 FROM capture_segments
+                WHERE id=? AND iq_file_path=?
+                  AND status='completed'
+                  AND json_extract(metadata,'$.recovery_state')='finalized'
+                  AND json_extract(metadata,'$.iq_sha256')=?
+            """, (
+                row["id"],
+                str(recovered.resolve()),
+                verified["sha256"],
+            )).fetchone()
+
+            referenced = db.execute("""
+                SELECT 1 FROM capture_segments
+                WHERE iq_file_path=?
+            """, (str(partial.resolve()),)).fetchone()
+
+            after = partial.stat()
+
+            if (not current or referenced or not recovered.is_file()
+                    or before.st_ino != after.st_ino
+                    or before.st_size != after.st_size
+                    or before.st_mtime_ns != after.st_mtime_ns):
+                return False
+
+            partial.unlink()
+
+        logger.info("Removed verified redundant partial IQ: %s", partial)
+        return True
+
+    except Exception as exc:
+        logger.warning("Partial IQ cleanup deferred: %s", exc)
+        return False
+
+
 def recover_one_interrupted(storage, stop_event=None):
     """Bound each worker sweep to one copy and avoid busy receiver windows."""
     import logging
@@ -308,7 +441,12 @@ def recover_one_interrupted(storage, stop_event=None):
             break
         stem = path.name.removesuffix(".recovery.json")
         rid = stem.removeprefix("capture_")
-        if rid in done or rid.endswith("_recovered") or path.is_symlink():
+        if rid.endswith("_recovered") or path.is_symlink():
+            continue
+
+        if rid in done:
+            if cleanup_finalized_partial(storage, path):
+                return True
             continue
         if path.with_name(stem + ".json").exists():
             continue
@@ -324,7 +462,10 @@ def recover_one_interrupted(storage, stop_event=None):
                     or not data.get("capture_session_key") or data.get("recovered_partial")):
                 continue
             sid = reserve_recovery_segment(data["capture_segment_id"], rid)
-            return finalize_recovery_segment(storage, sid, iq, path)
+            finalized = finalize_recovery_segment(storage, sid, iq, path)
+            if finalized:
+                cleanup_finalized_partial(storage, path)
+            return finalized
         except Exception as exc:
             logging.getLogger(__name__).warning("IQ recovery deferred for %s: %s", rid, exc)
     return False

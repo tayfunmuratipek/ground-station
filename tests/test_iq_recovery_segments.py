@@ -444,6 +444,81 @@ class RecoverySegmentTests(unittest.TestCase):
         self.assertTrue(all(j["status"] == "pending" and j["decoder_name"] == "satdump" for j in jobs))
         self.assertFalse(database.get_decode_jobs_for_segment(self.original))
         self.assertFalse(database.get_pending_decode_dispatches())
+        self.assertFalse(self.iq.exists())
+
+    def test_finalized_partial_cleanup(self):
+        from app.iq_recovery_segments import cleanup_finalized_partial
+
+        self.interrupted()
+        self.assertTrue(self.finish())
+
+        row = database.get_capture_segment(self.sid)
+        recovered = Path(row["iq_file_path"])
+
+        self.assertTrue(cleanup_finalized_partial(
+            self.storage, self.manifest))
+
+        self.assertFalse(self.iq.exists())
+        self.assertTrue(recovered.exists())
+        self.assertTrue(self.manifest.exists())
+
+        self.assertFalse(cleanup_finalized_partial(
+            self.storage, self.manifest))
+
+    def test_partial_cleanup_rejects_changed_original(self):
+        from app.iq_recovery_segments import cleanup_finalized_partial
+
+        self.interrupted()
+        self.assertTrue(self.finish())
+
+        self.iq.write_bytes(bytes(self.iq.stat().st_size))
+
+        self.assertFalse(cleanup_finalized_partial(
+            self.storage, self.manifest))
+
+        self.assertTrue(self.iq.exists())
+
+    def test_partial_cleanup_rejects_corrupt_recovery(self):
+        from app.iq_recovery_segments import cleanup_finalized_partial
+
+        self.interrupted()
+        self.assertTrue(self.finish())
+
+        row = database.get_capture_segment(self.sid)
+        recovered = Path(row["iq_file_path"])
+        recovered.write_bytes(bytes(recovered.stat().st_size))
+
+        self.assertFalse(cleanup_finalized_partial(
+            self.storage, self.manifest))
+
+        self.assertTrue(self.iq.exists())
+
+    def test_partial_cleanup_rejects_reserved_recovery(self):
+        from app.iq_recovery_segments import cleanup_finalized_partial
+
+        self.interrupted()
+
+        self.assertFalse(cleanup_finalized_partial(
+            self.storage, self.manifest))
+
+        self.assertTrue(self.iq.exists())
+
+    def test_partial_cleanup_rejects_referenced_original(self):
+        from app.iq_recovery_segments import cleanup_finalized_partial
+
+        self.interrupted()
+        self.assertTrue(self.finish())
+
+        with database.get_connection() as db:
+            db.execute("""
+                UPDATE capture_segments
+                SET iq_file_path=?
+                WHERE id=?
+            """, (str(self.iq.resolve()), self.original))
+
+        self.assertFalse(cleanup_finalized_partial(
+            self.storage, self.manifest))
+
         self.assertTrue(self.iq.exists())
 
     def test_busy_receiver_defers_copy(self):
