@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-22T12:29:54+00:00",
-  "total_messages": 810,
+  "updated_at": "2026-12-22T12:32:55+00:00",
+  "total_messages": 811,
   "receptions": [
+    {
+      "id": "msg-11083",
+      "received_at": "2026-12-22T12:29:03.625211+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E18 (TAT-A)",
+        "norad_id": 62686
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-11082",
       "received_at": "2026-12-22T12:28:12.430529+00:00",
@@ -677,24 +689,46 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-10427",
-      "received_at": "2026-12-22T08:43:07.447166+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-11083",
+      "received_at": "2026-12-22T12:29:03.625211+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E18 (TAT-A)",
+        "norad_id": 62686
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 16,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 16,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+      "payload_hex": "464F30313804166D2A6BFFFFC9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797942256,
+        1797942651
+      ],
+      "archive_page": "2026-12-22/page-001-1664f3ebaa1f4e464b4bcae9bbb975a6a8330f0672ab71c08a1a6f1965d81629.json"
+    },
     {
       "id": "msg-11082",
       "received_at": "2026-12-22T12:28:12.430529+00:00",
@@ -2616,53 +2650,6 @@
         1797929271
       ],
       "archive_page": "2026-12-22/page-001-7c65c6917f486d88b61379bbccfec7cb439a0118eb92c3fef933d1ded44bd6b0.json"
-    },
-    {
-      "id": "msg-10427",
-      "received_at": "2026-12-22T08:43:07.447166+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 20.8971,
-        "longitude_deg": -9.42663,
-        "altitude_km": 697.17,
-        "speed_km_s": 7.1659
-      },
-      "satellite_position": {
-        "latitude": 20.8971,
-        "longitude": -9.42663,
-        "altitude_km": 697.17,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 20.89710°, -9.42663°. Altitude: 697.2 km. Earth-fixed speed: 7.166 km/s.",
-      "payload_hex": "1F288E3A3E746F6B659A9B6F466E7DD1CF9C1D0392096DC7",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1797928755,
-        1797929271
-      ],
-      "archive_page": "2026-12-22/page-001-7c65c6917f486d88b61379bbccfec7cb439a0118eb92c3fef933d1ded44bd6b0.json"
     }
   ],
   "demo": false,
@@ -2673,6 +2660,26 @@
       "end": 1797942651,
       "name": "FOSSASAT-2E18 (TAT-A)",
       "items": [
+        {
+          "id": "msg-11083",
+          "received_at": "2026-12-22T12:29:03.625211+00:00",
+          "archive_page": "2026-12-22/page-001-1664f3ebaa1f4e464b4bcae9bbb975a6a8330f0672ab71c08a1a6f1965d81629.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
         {
           "id": "msg-11082",
           "received_at": "2026-12-22T12:28:12.430529+00:00",
