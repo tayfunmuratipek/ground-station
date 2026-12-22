@@ -538,3 +538,104 @@ def deliver_pending(queue, client, base_url, limit=20):
         time.sleep(1.1)
 
     return sent, failed
+
+
+def main():
+    import argparse
+    import logging
+    import os
+    import time
+    import re
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(
+        description="Ground Station Telegram notification worker"
+    )
+
+    parser.add_argument("--db", required=True)
+    parser.add_argument("--queue-db", required=True)
+    parser.add_argument("--pages-url", required=True)
+    parser.add_argument("--interval", type=float, default=10)
+    parser.add_argument("--once", action="store_true")
+
+    args = parser.parse_args()
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+    )
+
+    log = logging.getLogger("telegram-notify")
+
+    if os.environ.get("TELEGRAM_ENABLED", "").lower() != "true":
+        log.info("Telegram notifications disabled")
+        return 0
+
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+
+    chat_ids = list(dict.fromkeys(
+        item.strip()
+        for item in os.environ.get(
+            "TELEGRAM_CHAT_IDS", ""
+        ).split(",")
+        if item.strip()
+    ))
+
+    if not token or not chat_ids:
+        log.error("Missing Telegram configuration")
+        return 1
+
+    if any(not re.fullmatch(r"-?[0-9]+", item) for item in chat_ids):
+        log.error("Invalid Telegram chat configuration")
+        return 1
+
+    if args.interval <= 0:
+        log.error("Invalid polling interval")
+        return 1
+
+    if not Path(args.db).is_file():
+        log.error("Publication database not found")
+        return 1
+
+    queue = TelegramQueue(args.queue_db)
+    client = TelegramClient(token)
+
+    log.info(
+        "Telegram worker started: recipients=%d interval=%ss",
+        len(chat_ids),
+        args.interval,
+    )
+
+    log.info(
+        "Notification activation time: %s",
+        queue.activation_time(),
+    )
+
+    while True:
+        try:
+            enrolled = queue.enroll(args.db, chat_ids)
+
+            sent, failed = deliver_pending(
+                queue, client, args.pages_url
+            )
+
+            if enrolled or sent or failed:
+                log.info(
+                    "Telegram cycle: enrolled=%d sent=%d failed=%d",
+                    enrolled, sent, failed,
+                )
+
+        except sqlite3.Error:
+            log.warning("Temporary notification database error")
+
+            if args.once:
+                return 1
+
+        if args.once:
+            return 0
+
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

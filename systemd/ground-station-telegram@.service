@@ -1,0 +1,30 @@
+[Unit]
+Description=Ground Station Telegram notification worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/opt/ground-station
+
+EnvironmentFile=/etc/ground-station/telegram.env
+
+StateDirectory=ground-station-telegram
+StateDirectoryMode=0700
+UMask=0077
+
+ExecStart=/opt/ground-station/.venv/bin/python -u -m app.telegram_notify --db /var/lib/ground-station/database/groundstation.db --queue-db /var/lib/ground-station-telegram/notifications.db --pages-url https://tayfunmuratipek.github.io/ground-station/ --interval 10
+
+Restart=on-failure
+RestartSec=15s
+
+Nice=10
+IOSchedulingClass=idle
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

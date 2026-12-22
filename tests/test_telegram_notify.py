@@ -525,3 +525,127 @@ class TelegramAPITests(TelegramQueueTests):
 
         restarted = TelegramQueue(self.target)
         self.assertEqual(len(restarted.pending()), 0)
+
+
+class TelegramWorkerTests(unittest.TestCase):
+
+    def test_disabled_worker(self):
+        from unittest.mock import patch
+        from app.telegram_notify import main
+
+        args = [
+            "telegram_notify",
+            "--db", "/nonexistent/source.db",
+            "--queue-db", "/nonexistent/queue.db",
+            "--pages-url", "https://example.com",
+            "--once",
+        ]
+
+        with patch("sys.argv", args), patch.dict(
+            "os.environ", {"TELEGRAM_ENABLED": "false"},
+            clear=True,
+        ):
+            self.assertEqual(main(), 0)
+
+    def test_missing_configuration(self):
+        from unittest.mock import patch
+        from app.telegram_notify import main
+
+        args = [
+            "telegram_notify",
+            "--db", "source.db",
+            "--queue-db", "queue.db",
+            "--pages-url", "https://example.com",
+            "--once",
+        ]
+
+        with patch("sys.argv", args), patch.dict(
+            "os.environ", {"TELEGRAM_ENABLED": "true"},
+            clear=True,
+        ):
+            self.assertEqual(main(), 1)
+
+    def test_worker_end_to_end(self):
+        from unittest.mock import patch
+        from app.telegram_notify import main, TelegramClient
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.db"
+            target = root / "telegram.db"
+
+            queue = TelegramQueue(target)
+
+            confirmed_at = (
+                datetime.fromisoformat(queue.activation_time())
+                + timedelta(seconds=1)
+            ).isoformat()
+
+            with closing(sqlite3.connect(source)) as db, db:
+                db.executescript("""
+                    CREATE TABLE public_publish_batches (
+                        id TEXT PRIMARY KEY,
+                        confirmed_at TEXT
+                    );
+
+                    CREATE TABLE public_publish_queue (
+                        message_id INTEGER PRIMARY KEY,
+                        batch_id TEXT,
+                        message TEXT NOT NULL
+                    );
+                """)
+
+                db.execute(
+                    "INSERT INTO public_publish_batches VALUES (?, ?)",
+                    ("batch-100", confirmed_at),
+                )
+
+                db.execute(
+                    "INSERT INTO public_publish_queue VALUES (?, ?, ?)",
+                    (100, "batch-100", json.dumps({
+                        "id": "msg-100",
+                        "satellite": {"name": "TEST SAT"},
+                        "decoded_message": "Telemetry received",
+                    })),
+                )
+
+            args = [
+                "telegram_notify",
+                "--db", str(source),
+                "--queue-db", str(target),
+                "--pages-url", "https://example.com",
+                "--once",
+            ]
+
+            env = {
+                "TELEGRAM_ENABLED": "true",
+                "TELEGRAM_BOT_TOKEN": "test-token",
+                "TELEGRAM_CHAT_IDS": "123,456",
+            }
+
+            with patch("sys.argv", args), patch.dict(
+                "os.environ", env, clear=True
+            ), patch.object(
+                TelegramClient, "request", return_value=789
+            ) as request, patch("time.sleep"):
+
+                self.assertEqual(main(), 0)
+                self.assertEqual(request.call_count, 2)
+
+                self.assertEqual(main(), 0)
+                self.assertEqual(request.call_count, 2)
+
+            with queue.connect() as db:
+                rows = db.execute("""
+                    SELECT chat_id, status, telegram_message_id
+                    FROM notification_queue
+                    ORDER BY chat_id
+                """).fetchall()
+
+            self.assertEqual(
+                [tuple(row) for row in rows],
+                [
+                    ("123", "sent", 789),
+                    ("456", "sent", 789),
+                ],
+            )
