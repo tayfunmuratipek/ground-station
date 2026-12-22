@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-22",
+  "messages": [
+    {
+      "id": "msg-12335",
+      "received_at": "2026-12-22T21:28:05.700424+00:00",
+      "satellite": {
+        "name": "METEOR-M2 3",
+        "norad_id": 57166
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/c032de7aba088154269e5fa529ae39e04bbf30f3f07359dd2c400d668c1c03c7.png",
+          "label": "Image",
+          "size_bytes": 1909954
+        }
+      ],
+      "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
+      "image_product": {
+        "kind": "false_color",
+        "variant": "mcir_corrected",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797974882,
+        1797975508
+      ]
+    }
+  ]
+}

@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-22T22:11:29+00:00",
-  "total_messages": 1028,
+  "updated_at": "2026-12-22T23:02:57+00:00",
+  "total_messages": 1029,
   "receptions": [
+    {
+      "id": "msg-12335",
+      "received_at": "2026-12-22T21:28:05.700424+00:00",
+      "satellite": {
+        "name": "METEOR-M2 3",
+        "norad_id": 57166
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-12147",
       "received_at": "2026-12-22T21:28:05.700424+00:00",
@@ -614,21 +626,49 @@
       "modulation": "FSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-11010",
-      "received_at": "2026-12-22T12:07:35.670000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-12335",
+      "received_at": "2026-12-22T21:28:05.700424+00:00",
+      "satellite": {
+        "name": "METEOR-M2 3",
+        "norad_id": 57166
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/c032de7aba088154269e5fa529ae39e04bbf30f3f07359dd2c400d668c1c03c7.png",
+          "label": "Image",
+          "size_bytes": 1909954
+        }
+      ],
+      "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
+      "image_product": {
+        "kind": "false_color",
+        "variant": "mcir_corrected",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797974882,
+        1797975508
+      ],
+      "archive_page": "2026-12-22/page-001-a72dc776454f0d1ca9d9b6b314cb989020e755a7fa7e4fd1c9fd5a6d8d7f794c.json"
+    },
     {
       "id": "msg-12147",
       "received_at": "2026-12-22T21:28:05.700424+00:00",
@@ -2435,32 +2475,6 @@
         1797941361
       ],
       "archive_page": "2026-12-22/page-001-b97f71e843e39b14e16b80bae187ca8e815513261e9fe67028e7e7ab503095d7.json"
-    },
-    {
-      "id": "msg-11010",
-      "received_at": "2026-12-22T12:07:35.670000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047a00010301000000000000005d001e682a6b56b7df002900000003000000f1a4000000000e007f20a823ee14a02701000200000000000100501c0302940049020000020000001e008d",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087047A00010301000000000000005D001E682A6B56B7DF002900000003000000F1A4000000000E007F20A823EE14A02701000200000000000100501C0302940049020000020000001E008D",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1797941028,
-        1797941361
-      ],
-      "archive_page": "2026-12-22/page-001-b97f71e843e39b14e16b80bae187ca8e815513261e9fe67028e7e7ab503095d7.json"
     }
   ],
   "demo": false,
@@ -2471,6 +2485,30 @@
       "end": 1797975508,
       "name": "METEOR-M2 3",
       "items": [
+        {
+          "id": "msg-12335",
+          "received_at": "2026-12-22T21:28:05.700424+00:00",
+          "archive_page": "2026-12-22/page-001-a72dc776454f0d1ca9d9b6b314cb989020e755a7fa7e4fd1c9fd5a6d8d7f794c.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
+          "media": [
+            {
+              "path": "media/c032de7aba088154269e5fa529ae39e04bbf30f3f07359dd2c400d668c1c03c7.png",
+              "label": "Image",
+              "size_bytes": 1909954
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
         {
           "id": "msg-12147",
           "received_at": "2026-12-22T21:28:05.700424+00:00",
