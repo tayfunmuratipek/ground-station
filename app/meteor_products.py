@@ -13,6 +13,7 @@ MAX_PIXELS = 32_000_000
 RGB_PRODUCTS = (
     "msu_mr_rgb_AVHRR_3a21_False_Color_corrected.png",
     "msu_mr_rgb_AVHRR_221_False_Color_corrected.png",
+    "msu_mr_rgb_MCIR_corrected.png",
 )
 
 MERGED_PRODUCT = "MSU-MR-123-Merged.png"
@@ -273,7 +274,9 @@ def generate(directory, output, *, rotate_180=None):
     output.mkdir(parents=True, exist_ok=True)
 
     def save(image, filename):
-        if rotate_180:
+        # SatDump's corrected MCIR is already geographically oriented.
+        # Avoid applying the orbital rotation a second time.
+        if rotate_180 and filename != "msu_mr_rgb_MCIR_corrected.png":
             image = image.transpose(
                 Image.Transpose.ROTATE_180
             )
@@ -341,6 +344,11 @@ def generate(directory, output, *, rotate_180=None):
         required = (
             {1, 2, 3} if "3a21" in filename else {1, 2}
         )
+
+        if filename == "msu_mr_rgb_MCIR_corrected.png":
+            required = {4}
+            if quality.get(4, {}).get("status") != "candidate":
+                continue
 
         if required & excluded:
             continue

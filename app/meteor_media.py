@@ -6,6 +6,12 @@ import io
 METEOR_IMAGE_LIMIT = 8 * 1024**2
 
 APPROVED_PRODUCTS = {
+    "msu_mr_rgb_MCIR_corrected.png": {
+        "kind": "false_color",
+        "variant": "mcir_corrected",
+        "mode": "RGB",
+        "width": 2800,
+    },
     "MSU-MR-123-Merged.png": {
         "kind": "msu_mr_merged",
         "variant": "123",
@@ -283,7 +289,14 @@ def collect_meteor(directory, start, *, vcid5_blocks):
                 meta = {
                     "vcid5_blocks": vcid5_blocks,
                     "image_product": product_metadata(name),
-                    "meteor_processing": stats,
+                    "meteor_processing": {
+                        **stats,
+                        **(
+                            {"rotation_degrees": 0}
+                            if name == "msu_mr_rgb_MCIR_corrected.png"
+                            else {}
+                        ),
+                    },
                 }
 
                 if not verified_composite(data, meta, original=True):

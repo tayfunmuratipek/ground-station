@@ -183,7 +183,13 @@ class MeteorProductsTests(unittest.TestCase):
 
         products, _ = generate(self.src, self.dst)
 
-        expected = {MERGED_PRODUCT, *RGB_PRODUCTS}
+        expected = {
+            MERGED_PRODUCT,
+            *(
+                name for name in RGB_PRODUCTS
+                if name != "msu_mr_rgb_MCIR_corrected.png"
+            ),
+        }
 
         self.assertEqual(set(products), expected)
 
@@ -202,6 +208,79 @@ class MeteorProductsTests(unittest.TestCase):
 
         self.assertNotIn(RGB_PRODUCTS[0], products)
         self.assertIn(RGB_PRODUCTS[1], products)
+
+    def test_mcir_valid_channel4(self):
+        import numpy as np
+
+        self.fixture()
+        self.channel(4, [0, 1, 2], [])
+        a = np.tile(
+            np.linspace(40, 210, 1568).astype("uint8"),
+            (24, 1),
+        )
+        Image.fromarray(a).save(self.src / "MSU-MR-4.png")
+
+        name = "msu_mr_rgb_MCIR_corrected.png"
+        self.rgb(name)
+
+        products, stats = generate(self.src, self.dst)
+
+        self.assertEqual(
+            stats["channel_quality"]["4"]["status"],
+            "candidate",
+        )
+        self.assertIn(name, products)
+        self.assertTrue((self.dst / name).is_file())
+
+    def test_mcir_missing_channel4(self):
+        self.fixture()
+
+        name = "msu_mr_rgb_MCIR_corrected.png"
+        self.rgb(name)
+
+        products, _ = generate(self.src, self.dst)
+
+        self.assertNotIn(name, products)
+        self.assertFalse((self.dst / name).exists())
+
+    def test_mcir_noise_channel4(self):
+        import numpy as np
+
+        self.fixture()
+        self.channel(4, [0, 1, 2], [])
+
+        rng = np.random.default_rng(42)
+        a = rng.integers(
+            4, 12, size=(24, 1568), dtype=np.uint8
+        )
+        Image.fromarray(a).save(self.src / "MSU-MR-4.png")
+
+        name = "msu_mr_rgb_MCIR_corrected.png"
+        self.rgb(name)
+
+        products, stats = generate(self.src, self.dst)
+
+        self.assertEqual(
+            stats["channel_quality"]["4"]["status"],
+            "noise",
+        )
+        self.assertNotIn(name, products)
+        self.assertFalse((self.dst / name).exists())
+
+    def test_mcir_empty_channel4(self):
+        self.fixture()
+        self.channel(4, [0, 1, 2], [])
+
+        name = "msu_mr_rgb_MCIR_corrected.png"
+        self.rgb(name)
+
+        products, stats = generate(self.src, self.dst)
+
+        self.assertEqual(
+            stats["channel_quality"]["4"]["status"],
+            "unknown",
+        )
+        self.assertNotIn(name, products)
 
     def test_lossless_rotation(self):
         self.fixture()
@@ -223,9 +302,12 @@ class MeteorProductsTests(unittest.TestCase):
         for name in products:
             with Image.open(normal / name) as original:
                 with Image.open(rotated / name) as result:
-                    restored = result.transpose(
-                        Image.Transpose.ROTATE_180
-                    )
+                    if name == "msu_mr_rgb_MCIR_corrected.png":
+                        restored = result.copy()
+                    else:
+                        restored = result.transpose(
+                            Image.Transpose.ROTATE_180
+                        )
 
                     self.assertIsNone(
                         ImageChops.difference(
