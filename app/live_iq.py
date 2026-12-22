@@ -115,7 +115,7 @@ def review_samples(db, budget=20 * 1024**3):
           AND j.next_retry_at IS NULL
           AND (
               (j.status='failed'
-               AND datetime(j.completed_at)>=datetime('now','-7 days'))
+               AND datetime(j.completed_at)>=datetime('now','-24 hours'))
               OR
               (j.status='partial'
                AND datetime(j.completed_at)>=datetime('now','-24 hours'))

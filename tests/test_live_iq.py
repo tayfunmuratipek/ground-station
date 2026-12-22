@@ -84,7 +84,7 @@ class LiveIQTest(unittest.TestCase):
             self.assertEqual(metadata["original_iq_bytes"],2)
             self.assertTrue(metadata["iq_reclaimed_at"])
 
-    def test_review_failed_seven_day_retention(self):
+    def test_review_failed_twenty_four_hour_retention(self):
         from app.live_iq import review_samples
 
         jid = database.create_decode_job(
@@ -97,7 +97,7 @@ class LiveIQTest(unittest.TestCase):
             db.execute("""
                 UPDATE decode_jobs
                 SET next_retry_at=NULL,
-                    completed_at=datetime('now','-6 days')
+                    completed_at=datetime('now','-23 hours')
                 WHERE id=?
             """, (jid,))
 
@@ -105,7 +105,7 @@ class LiveIQTest(unittest.TestCase):
 
             db.execute("""
                 UPDATE decode_jobs
-                SET completed_at=datetime('now','-8 days')
+                SET completed_at=datetime('now','-25 hours')
                 WHERE id=?
             """, (jid,))
 
