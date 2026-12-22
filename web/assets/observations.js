@@ -193,7 +193,6 @@ function renderTopic(){
   $('science-more').hidden=matches.length<=visibleRows;
 }
 
-let rates, lastCheck=0;
 function renderMetrics(rows){
   const period=$('period');
   period.onchange=()=>renderMetrics(catalogue);
@@ -202,10 +201,6 @@ function renderMetrics(rows){
   const eligible=recent.filter(r=>!isUnverifiedPacket(r.item));
   const science=eligible.filter(r=>hasInstrumentReadings(r.item)||r.topics.includes('earth'));
   const count=topic=>distinct(recent.filter(r=>r.topics.includes(topic)),r=>r.item.media[0]?.path||r.item.id);
-  const ratio=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
-  const fallback=lastStation?.observation_rates;
-  const fresh=Math.abs(Date.now()-Date.parse(lastStation?.receiver?.checked_at))<1800000;
-  const attempts=rates?.[period.value] ?? (fresh?fallback?.[period.value]:null);
   const metrics={
     'Meaningful messages':topicRows(recent,'text').length,
     'Scientific satellites':distinct(science,r=>r.g.identity),
@@ -214,16 +209,8 @@ function renderMetrics(rows){
     'Audio recordings':count('audio'),
     'Interpreted payloads':eligible.filter(r=>r.important||r.topics.includes('telemetry')||r.item.telemetry?.type==='orbcomm_ephemeris').length,
     'Science data types':new Set(science.flatMap(r=>r.topics.includes('earth')?['earth']:measurementCategories(r.item))).size,
-    'Science success':attempts?.attempts?ratio(attempts.successful,attempts.attempts)+' · '+attempts.successful+'/'+attempts.attempts:'—',
     'Unverified packets':recent.filter(r=>r.item.verification?.publication_status==='unverified_eligible').length,
-    'Raw transport records':recent.filter(r=>r.item.verification?.publication_status==='raw_transport_eligible').length,
-    'Meaningful content':ratio(eligible.filter(r=>r.important).length,eligible.length)
+    'Raw transport records':recent.filter(r=>r.item.verification?.publication_status==='raw_transport_eligible').length
   };
   $('insight-values').innerHTML=Object.entries(metrics).map(([k,v])=>`<div><strong>${esc(v)}</strong>${esc(k)}</div>`).join('');
-  if(Date.now()-lastCheck>60000){
-    lastCheck=Date.now();
-    getJSON('https://raw.githubusercontent.com/tayfunmuratipek/ground-station/live-journal/journal.json')
-      .then(data=>{rates=Math.abs(Date.now()/1000-data.generated)<900?data.observation_rates:null;renderMetrics(catalogue)})
-      .catch(()=>{rates=null;renderMetrics(catalogue)});
-  }
 }
