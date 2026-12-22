@@ -656,10 +656,10 @@ def publish_metadata(db_path, config_path, cache):
             "--detach", str(checkout), revision)
 
         try:
-            target = checkout / PUBLIC_PATH / "metadata"
-            target.mkdir(parents=True, exist_ok=True)
+            metadata_dir = checkout / PUBLIC_PATH / "metadata"
+            metadata_dir.mkdir(parents=True, exist_ok=True)
 
-            registry_path = target.parent / "retractions.json"
+            registry_path = metadata_dir.parent / "retractions.json"
             withdrawn = {}
 
             if registry_path.is_file():
@@ -722,7 +722,7 @@ def publish_metadata(db_path, config_path, cache):
                         continue
 
                     try:
-                        path = target / f"msg-{row['id']}.json"
+                        path = metadata_dir / f"msg-{row['id']}.json"
 
                         segment = reception_segment(conn, row)
 
@@ -788,13 +788,13 @@ def publish_metadata(db_path, config_path, cache):
                                 data.get(key) == value
                                 for key, value in fields.items()
                             ):
-                                target = public / fields["media"][0]["path"]
+                                media_target = public / fields["media"][0]["path"]
 
-                                if target.is_symlink() or target.parent.is_symlink():
+                                if media_target.is_symlink() or media_target.parent.is_symlink():
                                     raise ValueError("Unsafe media path")
 
-                                if target.exists():
-                                    if target.read_bytes() != image_data:
+                                if media_target.exists():
+                                    if media_target.read_bytes() != image_data:
                                         raise ValueError("Media content mismatch")
                                 else:
                                     product = {
