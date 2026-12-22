@@ -151,7 +151,7 @@ def supplement_raw(src, work, offset, pool, seconds, deadline, counts):
                 cwd=out,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.STDOUT,
-                timeout=min(210, remaining - 25),
+                timeout=min(600, remaining - 25),
                 check=True,
             )
 
@@ -275,7 +275,7 @@ def attempt(recording, raw, context, counts, provider=None):
         counts["gain_tenths_db"] = round(float(raw["requested_gain_db"])*10)
     del values, raw_iq
     pool = {}
-    deadline = time.monotonic()+720
+    deadline = time.monotonic()+2700
     with tempfile.TemporaryDirectory(dir=SCRATCH, prefix='gs-lrpt-') as name:
         work = Path(name)
         ch, cf = work/'channel.s8', work/'input.cf32'
@@ -284,7 +284,7 @@ def attempt(recording, raw, context, counts, provider=None):
         # Reserve part of the existing budget for legacy recovery.
         direct_deadline = min(
             deadline - 180,
-            time.monotonic() + 540,
+            time.monotonic() + 2500,
         )
 
         # Prioritize the original IQ before expensive channel extraction.

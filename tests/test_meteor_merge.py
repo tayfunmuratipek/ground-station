@@ -115,7 +115,7 @@ class DirectTrial(unittest.TestCase):
 
                         self.assertIn("cs8", cmd)
                         self.assertGreater(kwargs["timeout"], 0)
-                        self.assertLessEqual(kwargs["timeout"], 210)
+                        self.assertLessEqual(kwargs["timeout"], 600)
 
                         pll = float(cmd[cmd.index("--pll_bw")+1])
                         order.append(pll)
@@ -217,6 +217,49 @@ class DirectTrial(unittest.TestCase):
             self.assertEqual(
                 counts["direct_pll_0.003_added"], 1
             )
+
+    def test_four_pll_trials_receive_full_600_second_timeout(self):
+        import subprocess
+        from app.meteor_merge import supplement_raw
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            pool = {}
+            counts = {}
+            calls = []
+            clock = [100.0]
+
+            def run(cmd, **kwargs):
+                timeout = kwargs["timeout"]
+                calls.append((
+                    float(cmd[cmd.index("--pll_bw")+1]),
+                    timeout,
+                ))
+                clock[0] += timeout
+                raise subprocess.TimeoutExpired(cmd, timeout)
+
+            with patch(
+                "app.meteor_merge.time.monotonic",
+                side_effect=lambda: clock[0],
+            ), patch(
+                "app.meteor_merge.subprocess.run",
+                side_effect=run,
+            ):
+                supplement_raw(
+                    root / "raw.iq",
+                    root, 393750, pool, 400,
+                    2600.0, counts,
+                )
+
+            self.assertEqual(calls, [
+                (0.002, 600),
+                (0.0015, 600),
+                (0.001, 600),
+                (0.003, 600),
+            ])
+            self.assertEqual(counts["lrpt_trial_errors"], 4)
+            self.assertEqual(clock[0], 2500.0)
+            self.assertEqual(pool, {})
 
     def test_expired_budget_prevents_trials(self):
         import time
