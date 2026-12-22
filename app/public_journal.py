@@ -66,6 +66,7 @@ def job_reason(row):
     if row["status"] == "partial" and label in (None, "No valid frame"):
         return {
             "cw": "No verified Morse text",
+            "science_beacon": "No reliable beacon detected",
             "sstv": "No usable SSTV image",
             "lora": "No accepted LoRa packet",
             "direwolf": "No valid AX.25 packet",

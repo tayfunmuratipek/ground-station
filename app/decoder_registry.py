@@ -216,6 +216,15 @@ class DecoderRegistry:
             if (definition.supported_norad_ids is not None
                     and normalized_norad_id not in definition.supported_norad_ids):
                 continue
+            # FORMOSAT-7 FM1 transmits a continuous scientific
+            # RF beacon, not a keyed Morse message.
+            if (
+                definition.name == "cw"
+                and normalized_norad_id == 44349
+                and frequency_hz == 400900000
+            ):
+                continue
+
             carriers = definition.carriers
             if carriers and frequency_hz is not None:
                 if frequency_hz not in carriers.get(normalized_norad_id, ()):

@@ -26,6 +26,23 @@ def classify(message):
         result["publication_status"] = "technical_only"
         return result
 
+    if (
+        message.get("decoder") == "science_beacon"
+        and message.get("message_type") == "rf_beacon_observation"
+    ):
+        result.update({
+            "frame_status": "not_applicable",
+            "integrity_status": "not_applicable",
+            "payload_status": "not_applicable",
+            "publication_status": "technical_only",
+            "review_status": "unverified",
+            "review_reason": (
+                "Ground station RF observation; "
+                "scientific validation pending"
+            ),
+        })
+        return result
+
     crc_values = [
         meta.get("crc_valid"),
         meta.get("crc_ok"),

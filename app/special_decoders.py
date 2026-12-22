@@ -169,6 +169,9 @@ class RadioMode(ChannelDecoder):
 def register_special(registry, doppler_at=None, *, audio_review_enabled=False):
     from app.extra_radio import register_extra
     register_extra(registry, doppler_at, audio_review_enabled=audio_review_enabled)
+    from app.science_beacon import register_science_beacon
+    register_science_beacon(registry, doppler_at)
+
     from app.radio_modes import available
     for protocol, modulation in (("LORA", "LORA"), ("CW", "CW"), ("SSTV", "FM")):
         ready = available(protocol)
