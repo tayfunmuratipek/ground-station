@@ -35,12 +35,80 @@ class LiveIQTest(unittest.TestCase):
             db.execute("UPDATE capture_segments SET status='completed',iq_file_path=?,file_size_bytes=2,metadata=?",
                        (str(self.iq),json.dumps({'iq_sha256':'test'})))
 
-    def test_recovery_copy_survives_completed_job(self):
-        jid = database.create_decode_job(self.sid, 'session', 123, 'gr-satellites')
+    def prepare_finalized_recovery(self):
+        jid = database.create_decode_job(
+            self.sid, 'session', 123, 'gr-satellites'
+        )
         database.claim_decode_job(jid)
         database.finish_decode_job(jid, 'partial')
+
         with database.get_connection() as db:
-            db.execute("UPDATE capture_segments SET metadata=json_set(metadata,'$.recovery_state','finalized')")
+            db.execute("""
+                UPDATE capture_segments
+                SET metadata=json_set(metadata,
+                    '$.recovery_state','finalized',
+                    '$.iq_verified',1),
+                    ended_at=NULL,
+                    started_at=datetime('now','-23 hours')
+            """)
+
+    def test_recovery_copy_survives_completed_job(self):
+        self.prepare_finalized_recovery()
+        self.assertEqual(reclaim(self.root), 0)
+        self.assertTrue(self.iq.exists())
+
+    def test_finalized_recovery_expires_after_24_hours(self):
+        self.prepare_finalized_recovery()
+
+        with database.get_connection() as db:
+            db.execute("""
+                UPDATE capture_segments
+                SET started_at=datetime('now','-25 hours')
+            """)
+
+        self.assertEqual(reclaim(self.root), 1)
+        self.assertFalse(self.iq.exists())
+
+    def test_reserved_recovery_is_protected(self):
+        self.prepare_finalized_recovery()
+
+        with database.get_connection() as db:
+            db.execute("""
+                UPDATE capture_segments
+                SET started_at=datetime('now','-25 hours'),
+                    metadata=json_set(metadata,
+                        '$.recovery_state','reserved')
+            """)
+
+        self.assertEqual(reclaim(self.root), 0)
+        self.assertTrue(self.iq.exists())
+
+    def test_unverified_recovery_is_protected(self):
+        self.prepare_finalized_recovery()
+
+        with database.get_connection() as db:
+            db.execute("""
+                UPDATE capture_segments
+                SET started_at=datetime('now','-25 hours'),
+                    metadata=json_set(metadata,'$.iq_verified',0)
+            """)
+
+        self.assertEqual(reclaim(self.root), 0)
+        self.assertTrue(self.iq.exists())
+
+    def test_expired_recovery_with_pending_job_is_protected(self):
+        self.prepare_finalized_recovery()
+
+        with database.get_connection() as db:
+            db.execute("""
+                UPDATE capture_segments
+                SET started_at=datetime('now','-25 hours')
+            """)
+
+        database.create_decode_job(
+            self.sid, 'session', 124, 'gr-satellites'
+        )
+
         self.assertEqual(reclaim(self.root), 0)
         self.assertTrue(self.iq.exists())
 
