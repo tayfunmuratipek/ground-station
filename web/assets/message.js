@@ -436,6 +436,134 @@ function protocolAnalysisPanel(message) {
 
 
 
+
+function funcubeThermalChart(records, component) {
+  if (!Array.isArray(records)) return '';
+  if (!['panel', 'chassis'].includes(component)) return '';
+
+  const samples = new Map();
+
+  for (const record of records.slice(0, 104)) {
+    const index = record?.sample_index;
+
+    if (!Number.isInteger(index) || index < 0 || index >= 104)
+      continue;
+
+    if (!samples.has(index)) samples.set(index, record);
+  }
+
+  const series = [
+    {
+      label: 'Black ' + component,
+      field: 'black_' + component + '_temperature_c',
+      color: '#57b9ff'
+    },
+    {
+      label: 'Silver ' + component,
+      field: 'silver_' + component + '_temperature_c',
+      color: '#f5bc65'
+    }
+  ].map(s => ({
+    ...s,
+    points: [...samples.entries()]
+      .filter(([, r]) => Number.isFinite(r[s.field]))
+      .map(([index, r]) => ({index, value: r[s.field]}))
+      .sort((a, b) => a.index - b.index)
+  }));
+
+  const values = series.flatMap(s => s.points.map(p => p.value));
+
+  if (!values.length) return '';
+
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+
+  const padding = Math.max(0.5, (max - min) * 0.1);
+
+  min -= padding;
+  max += padding;
+
+  const x = index => 52 + 640 * index / 103;
+  const y = value => 170 - 145 * (value - min) / (max - min);
+
+  const grid = Array.from({length: 5}, (_, i) => {
+    const value = min + (max - min) * i / 4;
+
+    return `<line x1="52" x2="692" y1="${y(value)}"
+      y2="${y(value)}" stroke="currentColor" opacity=".15"/>
+      <text x="44" y="${y(value) + 4}" text-anchor="end"
+      fill="currentColor" font-size="10">${value.toFixed(1)}</text>`;
+  }).join('');
+
+  const lines = series.map(s => {
+    const segments = [];
+    let segment = [];
+
+    for (const point of s.points) {
+      if (segment.length &&
+          point.index !== segment.at(-1).index + 1) {
+        segments.push(segment);
+        segment = [];
+      }
+
+      segment.push(point);
+    }
+
+    if (segment.length) segments.push(segment);
+
+    return segments.map(points => `
+      <polyline fill="none" stroke="${s.color}"
+        stroke-width="2"
+        points="${points.map(p =>
+          `${x(p.index)},${y(p.value)}`
+        ).join(' ')}"/>
+      ${points.map(p => `
+        <circle cx="${x(p.index)}" cy="${y(p.value)}"
+          r="2.8" fill="${s.color}">
+          <title>${esc(s.label)} · Sample ${p.index + 1}
+          · ${p.value.toFixed(2)} °C</title>
+        </circle>`).join('')}
+    `).join('');
+  }).join('');
+
+  return `<figure style="margin:18px 0">
+    <h3>${esc(component === 'panel'
+      ? 'Panel thermal experiment'
+      : 'Chassis thermal experiment')}</h3>
+
+    <svg viewBox="0 0 720 215" role="img"
+      aria-label="${esc(component)} temperature by orbit sample"
+      style="display:block;width:100%;height:auto">
+
+      ${grid}
+      ${lines}
+
+      <g fill="currentColor" font-size="11">
+        <text x="10" y="14">°C</text>
+        <text x="52" y="188">1</text>
+        <text x="372" y="188" text-anchor="middle">52</text>
+        <text x="692" y="188" text-anchor="end">104</text>
+        <text x="372" y="208" text-anchor="middle">
+          Whole Orbit sample
+        </text>
+      </g>
+    </svg>
+
+    <div style="display:flex;gap:18px;flex-wrap:wrap">
+      ${series.map(s => `
+        <span style="color:${s.color}">
+          ● ${esc(s.label)} (${s.points.length})
+        </span>`).join('')}
+    </div>
+
+    <figcaption class="panel-note">
+      Experimental parser-derived temperatures.
+      Measurement timestamps unknown.
+      Missing samples are not interpolated.
+    </figcaption>
+  </figure>`;
+}
+
 function funcubeTelemetryPanel(message) {
   const app = message.application_telemetry;
 
@@ -536,6 +664,10 @@ function funcubeTelemetryPanel(message) {
           Individual frame samples. These may also appear in
           the reconstructed Whole Orbit dataset.
         </p>
+        ${!validAssembly ? `
+          ${funcubeThermalChart(app.records, 'panel')}
+          ${funcubeThermalChart(app.records, 'chassis')}
+        ` : ''}
         ${sampleRows(app.records, 20)}
       ` : ''}
 
@@ -564,6 +696,9 @@ function funcubeTelemetryPanel(message) {
           Reception timestamps are not measurement timestamps.
           Reconstructed samples are not additional satellite messages.
         </p>
+
+        ${funcubeThermalChart(assembly.records, 'panel')}
+        ${funcubeThermalChart(assembly.records, 'chassis')}
 
         <details style="margin-top:15px">
           <summary>View reconstructed measurements

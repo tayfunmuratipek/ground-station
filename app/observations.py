@@ -105,7 +105,7 @@ def public_readings(meta):
     if not isinstance(report,dict) or not isinstance(report.get("measurements"),list):
         return []
     items=[]
-    for field in report["measurements"][:512]:
+    for field in report["measurements"][:1024]:
         if not isinstance(field,dict) or field.get("quality_status") in ("questionable","invalid"):
             continue
         category=field.get("category")
@@ -120,9 +120,33 @@ def public_readings(meta):
         source=field.get("provenance") or {}
         if not isinstance(source,dict):
             continue
-        items.append(dict(name=name,value=value,unit=field.get("unit"),category=category,
-                          calibration=field.get("calibration_status"),source=field.get("calibration_source"),
-                          method=source.get("method"),verified=field.get("science_verified") is True))
+        item = dict(
+            name=name,
+            value=value,
+            unit=field.get("unit"),
+            category=category,
+            calibration=field.get("calibration_status"),
+            source=field.get("calibration_source"),
+            method=source.get("method"),
+            verified=field.get("science_verified") is True,
+        )
+
+        index = field.get("sample_index")
+
+        if (
+            field.get("sample_kind") == "whole_orbit"
+            and type(index) is int
+            and 0 <= index < 104
+        ):
+            item["sample_index"] = index
+            item["sample_kind"] = "whole_orbit"
+            item["measurement_time_status"] = "unknown"
+
+            sequence = field.get("sequence_candidate")
+            if type(sequence) is int and sequence >= 0:
+                item["sequence_candidate"] = sequence
+
+        items.append(item)
     return items
 
 
@@ -138,12 +162,61 @@ def science_headline(readings):
             return f"Experimental · Gamma detector recorded {value:.5g} counts per second. This is not a dose measurement."
         if r["unit"] == "count" and value >= 0 and int(value) == value:
             return f"Experimental · Radiation detector recorded {int(value)} counts. The dose is unknown."
+    historical = {}
+
+    for reading in readings:
+        if reading.get("sample_kind") != "whole_orbit":
+            continue
+
+        key = (
+            reading.get("sequence_candidate"),
+            reading["sample_index"],
+        )
+
+        historical.setdefault(key, {})[reading["name"]] = reading
+
+    if historical:
+        for component in ("panel", "chassis"):
+            differences = []
+
+            for sample in historical.values():
+                pair = [
+                    sample.get(f"{color}_{component}_temperature_c")
+                    for color in ("black", "silver")
+                ]
+
+                if all(r and r["unit"] == "degC" for r in pair):
+                    black, silver = [r["value"] for r in pair]
+                    differences.append(abs(black - silver))
+
+            if differences:
+                return (
+                    f"Experimental · Whole Orbit thermal experiment: "
+                    f"{len(differences)} paired {component} samples. "
+                    f"Temperature difference "
+                    f"{min(differences):.4g}–{max(differences):.4g} °C. "
+                    f"Measurement times unknown."
+                )
+
+        return (
+            f"Experimental · Whole Orbit: "
+            f"{len(historical)} historical samples. "
+            f"Measurement times unknown."
+        )
+
     for component in ("panel", "chassis"):
-        pair = [by_name.get(f"{color}_{component}_temperature_c") for color in ("black", "silver")]
+        pair = [
+            by_name.get(f"{color}_{component}_temperature_c")
+            for color in ("black", "silver")
+        ]
+
         if all(r and r["unit"] == "degC" for r in pair):
             black, silver = [r["value"] for r in pair]
-            return (f"Experimental · Black {component} {black:g} °C, silver {component} {silver:g} °C. "
-                    f"Temperature difference {abs(black-silver):.4g} °C.")
+            return (
+                f"Experimental · Black {component} {black:g} °C, "
+                f"silver {component} {silver:g} °C. "
+                f"Temperature difference {abs(black-silver):.4g} °C."
+            )
     top = next((r for r in readings if r["unit"]), readings[0])
     unit = "°C" if top["unit"] == "degC" else top["unit"] or "(scale unknown)"
     return f"Experimental · {top['name'].replace('_',' ')} {top['value']} {unit}"
@@ -156,9 +229,36 @@ def summary(msg, public):
     readings=public_readings(meta)
     report=meta.get("science_measurements") or {}
     result=dict(label=label,quality=quality,science_value=score)
-    if readings:
-        result.update(readings=readings[:32],measurement_count=len(readings),
-                      measured_at=report.get("measured_at"))
+    if readings and label == "Scientific Measurement":
+        historical = [
+            r for r in readings
+            if msg.get("norad_id") == 39444
+            and r.get("sample_kind") == "whole_orbit"
+        ]
+
+        current = [
+            r for r in readings
+            if not (
+                msg.get("norad_id") == 39444
+                and r.get("sample_kind") == "whole_orbit"
+            )
+        ]
+
+        result.update(
+            readings=current[:32],
+            measurement_count=len(readings),
+            measured_at=report.get("measured_at"),
+            measurement_categories=sorted({
+                r["category"] for r in readings
+            }),
+        )
+
+        if historical:
+            result.update(
+                historical_measurement_count=len(historical),
+                historical_measurement_time_status="unknown",
+            )
+
         if not public.get("media") and not public.get("content_type"):
             public["decoded_message"]=science_headline(readings)
     elif label in ("Image Recovered","Audio Recovered") and not public.get("media"):

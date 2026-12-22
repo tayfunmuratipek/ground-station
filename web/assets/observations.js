@@ -5,11 +5,36 @@ const scienceSections = {
   cosmic:'Cosmic Events', lab:'Scientific Experiments', text:'Messages from Space',
   audio:'Voices from Space', telemetry:'Satellite Telemetry', technical:'Technical Archive'
 };
+function measurementCategories(item) {
+  const report = item.observation || {};
+
+  const categories = [
+    ...(Array.isArray(report.measurement_categories)
+      ? report.measurement_categories : []),
+    ...(Array.isArray(report.readings)
+      ? report.readings.map(f => f?.category) : [])
+  ];
+
+  return [...new Set(categories.filter(
+    k => typeof k === 'string' && k.length > 0
+  ))];
+}
+
+function hasInstrumentReadings(item) {
+  const report = item.observation || {};
+
+  return (
+    Number.isFinite(report.measurement_count)
+    && report.measurement_count > 0
+  ) || (
+    Array.isArray(report.readings)
+    && report.readings.length > 0
+  );
+}
+
 function classifyItem(item, group) {
-  const reading = item.observation?.readings || [];
   const topics = new Set();
-  for (const field of reading) {
-    const k=field.category;
+  for (const k of measurementCategories(item)) {
     topics.add(({magnetic_field:'magnetic',solar_uv:'solar',solar_euv:'solar',solar_xray:'solar',
       energetic_particles:'weather',plasma:'weather',ionosphere:'weather',radiation:'radiation'})[k] ||
       (k.startsWith('gamma')?'radiation':'lab'));
@@ -79,6 +104,9 @@ function showObservations(rows) {
 function seriesFor(rows) {
   const sets=new Map();
   for(const {item,g} of rows) for(const field of item.observation?.readings||[]) {
+    // Historical orbit samples have no verified measurement epoch.
+    // They belong in the sample-index chart, not reception-time history.
+    if(field.sample_kind==='whole_orbit')continue;
     if(!Number.isFinite(field.value))continue;
     const label=[g.name,field.name,field.unit||'unscaled',field.source,field.calibration,
       item.observation.measured_at?'measurement UTC':'reception UTC'].filter(Boolean).join(' · ');
@@ -160,7 +188,7 @@ function renderMetrics(rows){
   period.onchange=()=>renderMetrics(catalogue);
   const recent=rows.filter(r=>Date.parse(r.item.received_at)>=Date.now()-Number(period.value)*86400000);
   const distinct=(list,fn)=>new Set(list.map(fn)).size;
-  const science=recent.filter(r=>r.item.observation?.readings?.length||r.topics.includes('earth'));
+  const science=recent.filter(r=>hasInstrumentReadings(r.item)||r.topics.includes('earth'));
   const count=topic=>distinct(recent.filter(r=>r.topics.includes(topic)),r=>r.item.media[0]?.path||r.item.id);
   const ratio=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
   const fallback=lastStation?.observation_rates;
@@ -173,7 +201,7 @@ function renderMetrics(rows){
     'Confirmed events':count('cosmic'),'Earth images':count('earth'),'Space photographs':count('photo'),
     'Audio recordings':count('audio'),
     'Interpreted payloads':recent.filter(r=>r.important||r.topics.includes('telemetry')||r.item.telemetry?.type==='orbcomm_ephemeris').length,
-    'Science data types':new Set(science.flatMap(r=>r.topics.includes('earth')?['earth']:(r.item.observation?.readings||[]).map(f=>f.category))).size,
+    'Science data types':new Set(science.flatMap(r=>r.topics.includes('earth')?['earth']:measurementCategories(r.item))).size,
     'Science success':attempts?.attempts?ratio(attempts.successful,attempts.attempts)+' · '+attempts.successful+'/'+attempts.attempts:'—',
     'Meaningful content':ratio(recent.filter(r=>r.important).length,recent.length)
   };

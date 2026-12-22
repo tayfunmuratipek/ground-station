@@ -9,7 +9,7 @@ from app.science_calibration import (
 
 from app.science_provenance import provenance
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 SUPPORTED_DECODERS = frozenset({
     "funcube_1",
@@ -73,7 +73,7 @@ def normalize(application):
 
     if decoder == "funcube_1":
         if not isinstance(fields, dict):
-            return None
+            fields = {}
 
         for name, value in list(fields.items())[:MAX_FIELDS]:
             if not isinstance(name, str):
@@ -106,6 +106,72 @@ def normalize(application):
                     calibration_status="raw",
                     quality_status=quality,
                 ))
+
+        # Whole Orbit records are historical instrument samples.
+        # Keep their sample identity without inventing measurement epochs.
+        packet_type = application.get("packet_type", "")
+        records = application.get("records", [])
+
+        thermal_fields = (
+            "black_chassis_temperature_c",
+            "silver_chassis_temperature_c",
+            "black_panel_temperature_c",
+            "silver_panel_temperature_c",
+            "panel_x_positive_temperature_c",
+            "panel_x_negative_temperature_c",
+            "panel_y_positive_temperature_c",
+            "panel_y_negative_temperature_c",
+        )
+
+        if (
+            isinstance(packet_type, str)
+            and packet_type.startswith("WO")
+            and isinstance(records, list)
+        ):
+            seen = set()
+
+            for record in records[:104]:
+                if not isinstance(record, dict):
+                    continue
+
+                index = record.get("sample_index")
+
+                if type(index) is not int or not 0 <= index < 104:
+                    continue
+
+                if index in seen:
+                    continue
+
+                seen.add(index)
+
+                for name in thermal_fields:
+                    value = record.get(name)
+
+                    if not valid_number(value):
+                        continue
+
+                    item = measurement(
+                        name,
+                        value,
+                        category=(
+                            "thermal_experiment"
+                            if name.startswith(("black_", "silver_"))
+                            else "temperature"
+                        ),
+                        unit="degC",
+                        calibration_status="parser_defined",
+                        calibration_source="gr-satellites.funcube",
+                        quality_status=quality,
+                    )
+
+                    item["sample_index"] = index
+                    item["sample_kind"] = "whole_orbit"
+                    item["measurement_time_status"] = "unknown"
+                    item["sequence_candidate"] = application.get(
+                        "sequence_candidate"
+                    )
+
+                    result.append(item)
 
     else:
         if not isinstance(fields, list):
