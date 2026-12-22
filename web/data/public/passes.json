@@ -2,6 +2,98 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:55012",
+      "start": 1797941028,
+      "end": 1797941361,
+      "name": "CONNECTA T1.2",
+      "items": [
+        {
+          "id": "msg-11000",
+          "received_at": "2026-12-22T12:05:53.824000+00:00",
+          "archive_page": "2026-12-22/page-001-fd9e6b0523918bb9bdd9a70888d21a4617ff04f4f12374d9f812b83b5a052ca6.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001010000002b00020000000000000000001e5c648c137e141e5c64db0000000000050505053a532b",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-10999",
+          "received_at": "2026-12-22T12:05:53.681000+00:00",
+          "archive_page": "2026-12-22/page-001-fd9e6b0523918bb9bdd9a70888d21a4617ff04f4f12374d9f812b83b5a052ca6.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047000010301000000000000005d00e2672a6b1ab7df00290000000300000038a5000000000e00e245883d8b10404230002c00700000003000371c19000000670300000100000022008a",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-10998",
+          "received_at": "2026-12-22T12:05:53.482000+00:00",
+          "archive_page": "2026-12-22/page-001-fd9e6b0523918bb9bdd9a70888d21a4617ff04f4f12374d9f812b83b5a052ca6.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078fef9e0e2fbf0f8ff0955010f0001014313",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-10997",
+          "received_at": "2026-12-22T12:05:53.359000+00:00",
+          "archive_page": "2026-12-22/page-001-fd9e6b0523918bb9bdd9a70888d21a4617ff04f4f12374d9f812b83b5a052ca6.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046f00010300000000000000005000ff8603307a994c0070ee0900000000005c5c010000f4ff043c0f6acc00e2672a6b48562a6b0100000085100000000046040000000000000000e3b4",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-10996",
+          "received_at": "2026-12-22T12:05:46.488000+00:00",
+          "archive_page": "2026-12-22/page-001-fd9e6b0523918bb9bdd9a70888d21a4617ff04f4f12374d9f812b83b5a052ca6.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001018f0000002f00020000000000000000001a5c64911382141a5c64db0000000000040405043a3eec",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-10995",
+          "received_at": "2026-12-22T12:05:46.142000+00:00",
+          "archive_page": "2026-12-22/page-001-fd9e6b0523918bb9bdd9a70888d21a4617ff04f4f12374d9f812b83b5a052ca6.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078fef9dfe1fbeff8ff0955010f000101b468",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:57166",
       "start": 1797934449,
       "end": 1797935088,
