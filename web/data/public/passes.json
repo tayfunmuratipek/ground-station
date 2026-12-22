@@ -2,6 +2,38 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:57166",
+      "start": 1797974882,
+      "end": 1797975508,
+      "name": "METEOR-M2 3",
+      "items": [
+        {
+          "id": "msg-12147",
+          "received_at": "2026-12-22T21:28:05.700424+00:00",
+          "archive_page": "2026-12-22/page-001-aa1b7e5a137b1805f7190758936ebaccb20bd4a715fe525f55e234263b224d23.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+          "media": [
+            {
+              "path": "media/e3125110942b1dfc5defb99afc967212af21096fd874e8b03eee35cb754bbd86.png",
+              "label": "Image",
+              "size_bytes": 491018
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:46493",
       "start": 1797966354,
       "end": 1797966548,
