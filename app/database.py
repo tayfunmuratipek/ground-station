@@ -3711,12 +3711,76 @@ _legacy_frame_keys = ContextVar("legacy_frame_keys", default=(frozenset(), None)
 
 
 @contextmanager
-def reconcile_legacy_frame_keys(keys, timestamp):
-    token = _legacy_frame_keys.set((keys, timestamp))
+def reconcile_legacy_frame_keys(keys, timestamp, kiss_identity=None):
+    token = _legacy_frame_keys.set((keys, timestamp, kiss_identity))
     try:
         yield
     finally:
         _legacy_frame_keys.reset(token)
+
+
+def _verified_legacy_kiss_frames(connection, message, identity):
+    """Find old KISS frames with cryptographically verified signal ownership."""
+    import hashlib
+
+    def digest(parts):
+        return hashlib.sha256(
+            json.dumps(
+                parts,
+                separators=(",", ":"),
+                ensure_ascii=True,
+            ).encode("utf-8")
+        ).hexdigest()
+
+    rows = connection.execute("""
+        SELECT id, dedupe_key, captured_at,
+               json_extract(
+                   metadata, '$.duplicate_reception.original_message_id'
+               ) AS duplicate_of
+        FROM messages
+        WHERE capture_segment_id = ?
+          AND norad_id = ?
+          AND decoder = ?
+          AND decoder_version IS ?
+          AND capture_session_key IS ?
+          AND message_type = 'kiss_frame'
+          AND decode_status = 'decoded'
+          AND payload_hex = ?
+          AND json_extract(metadata, '$.decoder_output_format') = 'kiss'
+        ORDER BY id
+    """, (
+        message["capture_segment_id"],
+        message["norad_id"],
+        message["decoder"],
+        message["decoder_version"],
+        message["capture_session_key"],
+        message["payload_hex"],
+    )).fetchall()
+
+    verified = []
+
+    for row in rows:
+        if row["duplicate_of"] is not None:
+            continue
+        for timestamp in (row["captured_at"], None):
+            for occurrence in range(len(rows)):
+                expected = digest([
+                    "frame-v2",
+                    *identity,
+                    message["message_type"],
+                    message["payload_hex"],
+                    None,
+                    timestamp,
+                    occurrence,
+                ])
+                if expected == row["dedupe_key"]:
+                    verified.append(row["id"])
+                    break
+            else:
+                continue
+            break
+
+    return verified
 
 
 def _reuse_legacy_frame(connection, message, keys, timestamp):
@@ -3730,6 +3794,9 @@ def _reuse_legacy_frame(connection, message, keys, timestamp):
           AND payload_hex IS ?
           AND (? IS NOT NULL OR message_content IS ?)
           AND (? IS NULL OR captured_at = ?)
+          AND json_extract(
+              metadata, '$.duplicate_reception.original_message_id'
+          ) IS NULL
         ORDER BY id
     """, (
         message["capture_segment_id"], message["message_type"],
@@ -3767,8 +3834,12 @@ def save_message(message):
 
     with get_connection() as connection:
         claim = _decode_claim.get()
-        legacy_keys, timestamp = _legacy_frame_keys.get()
-        if claim is not None or legacy_keys or orbit:
+        reconciliation = _legacy_frame_keys.get()
+        legacy_keys, timestamp = reconciliation[:2]
+        kiss_identity = (
+            reconciliation[2] if len(reconciliation) > 2 else None
+        )
+        if claim is not None or legacy_keys or orbit or kiss_identity is not None:
             connection.execute("BEGIN IMMEDIATE")
         if claim is not None:
             owner = connection.execute("""
@@ -3794,6 +3865,27 @@ def save_message(message):
                 existing_id = row["id"]
             if existing_id is not None:
                 return existing_id
+
+        if kiss_identity is not None and normalized["dedupe_key"] is not None:
+            existing = connection.execute(
+                "SELECT id FROM messages WHERE dedupe_key = ?",
+                (normalized["dedupe_key"],),
+            ).fetchone()
+
+            if existing is not None:
+                return existing["id"]
+
+            candidates = _verified_legacy_kiss_frames(
+                connection, normalized, kiss_identity
+            )
+
+            if candidates:
+                connection.execute(
+                    "UPDATE messages SET dedupe_key = ? WHERE id = ?",
+                    (normalized["dedupe_key"], candidates[0]),
+                )
+                connection.commit()
+                return candidates[0]
 
         if legacy_keys and normalized["dedupe_key"] is not None:
             existing = connection.execute(

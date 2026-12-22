@@ -200,6 +200,97 @@ def retract(public, message_ids, reason):
     }
 
 
+def verified_duplicate_reception(db, message_id):
+    """Validate an explicitly marked duplicate against its original."""
+    row = db.execute("""
+        SELECT original.id
+        FROM messages duplicate
+        JOIN messages original
+          ON original.id = json_extract(
+              duplicate.metadata,
+              '$.duplicate_reception.original_message_id'
+          )
+        JOIN public_publish_queue q
+          ON q.message_id = original.id
+        JOIN public_publish_batches b
+          ON b.id = q.batch_id
+        WHERE duplicate.id = ?
+          AND original.id < duplicate.id
+          AND duplicate.capture_segment_id IS NOT NULL
+          AND original.capture_segment_id = duplicate.capture_segment_id
+          AND original.capture_session_key IS duplicate.capture_session_key
+          AND original.norad_id = duplicate.norad_id
+          AND original.decoder = 'gr-satellites'
+          AND duplicate.decoder = original.decoder
+          AND original.decoder_version IS duplicate.decoder_version
+          AND original.message_type = 'kiss_frame'
+          AND duplicate.message_type = original.message_type
+          AND original.decode_status = 'decoded'
+          AND duplicate.decode_status = original.decode_status
+          AND original.payload_hex IS NOT NULL
+          AND length(original.payload_hex) > 0
+          AND original.payload_hex = duplicate.payload_hex
+          AND json_extract(
+              original.metadata, '$.decoder_output_format'
+          ) = 'kiss'
+          AND json_extract(
+              duplicate.metadata, '$.decoder_output_format'
+          ) = 'kiss'
+          AND json_extract(
+              original.metadata,
+              '$.duplicate_reception.original_message_id'
+          ) IS NULL
+          AND json_extract(
+              duplicate.metadata,
+              '$.duplicate_reception.reason'
+          ) = 'kiss_reprocessing_timestamp_drift'
+          AND b.confirmed_at IS NOT NULL
+    """, (message_id,)).fetchone()
+
+    return row[0] if row is not None else None
+
+
+def duplicate_original_is_public(public, original_id, targets):
+    """Ensure the canonical reception remains in the public archive."""
+    public = Path(public)
+    original = f"msg-{original_id}"
+
+    if original_id in targets:
+        return False
+
+    registry_path = public / "retractions.json"
+
+    if registry_path.exists():
+        registry = read_json(registry_path)
+
+        if registry.get("schema_version") != 1:
+            raise ValueError("Invalid retraction registry version")
+
+        withdrawn = registry.get("messages")
+
+        if not isinstance(withdrawn, dict):
+            raise ValueError("Invalid retraction registry")
+
+        if original in withdrawn:
+            return False
+
+    archive = public / "messages"
+    index = load_index((archive / "index.json").read_bytes())
+
+    matches = 0
+
+    for path in index:
+        messages = page_messages(
+            path, (archive / path).read_bytes()
+        )
+        matches += sum(
+            message["id"] == original
+            for message in messages
+        )
+
+    return matches == 1
+
+
 def main():
     parser = argparse.ArgumentParser()
 
@@ -245,11 +336,32 @@ def main():
                     WHERE m.id = ?
                 """, (mid,)).fetchone()
 
+                duplicate_eligible = False
+
+                if (
+                    row
+                    and row[1]
+                    and args.reason == "kiss_reprocessing_timestamp_drift"
+                ):
+                    original_id = verified_duplicate_reception(db, mid)
+
+                    if original_id is not None:
+                        duplicate_eligible = duplicate_original_is_public(
+                            args.public,
+                            original_id,
+                            set(args.message_id),
+                        )
+
                 if (
                     not row
                     or not row[1]
                     or (
-                        row[0] != 0
+                        args.reason == "kiss_reprocessing_timestamp_drift"
+                        and not duplicate_eligible
+                    )
+                    or (
+                        args.reason != "kiss_reprocessing_timestamp_drift"
+                        and row[0] != 0
                         and row[2] != "technical_only"
                     )
                 ):

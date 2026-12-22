@@ -142,14 +142,34 @@ class DecoderPipeline:
         timestamp = normalized["captured_at"] if decoder_timestamp is not None else None
         payload = normalized["payload_hex"]
         content = normalized["message_content"] if payload is None else None
-        frame = (normalized["message_type"], payload, content, timestamp)
+        # gr-satellites KISS timestamps reflect decoder processing
+        # time rather than a deterministic IQ sample position.
+        unstable_kiss_timestamp = (
+            normalized["decoder"] == "gr-satellites"
+            and normalized["message_type"] == "kiss_frame"
+            and normalized["decode_status"] == "decoded"
+            and normalized["metadata"].get("decoder_output_format") == "kiss"
+            and bool(payload)
+        )
+
+        if unstable_kiss_timestamp:
+            frame = (normalized["message_type"], payload, content, None)
+            identity_version = "kiss-frame-v3"
+        else:
+            frame = (normalized["message_type"], payload, content, timestamp)
+            identity_version = "frame-v2"
+
         occurrence = occurrences[frame]
         occurrences[frame] += 1
         normalized["dedupe_key"] = self._hash_message_identity([
-            "frame-v2", *identity, *frame, occurrence,
+            identity_version, *identity, *frame, occurrence,
         ])
 
-        with database.reconcile_legacy_frame_keys(legacy_keys, timestamp):
+        with database.reconcile_legacy_frame_keys(
+            legacy_keys,
+            timestamp,
+            kiss_identity=identity if unstable_kiss_timestamp else None,
+        ):
             return self.message_saver(normalized)
 
     def _save_status(

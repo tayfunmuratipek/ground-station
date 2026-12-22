@@ -2817,6 +2817,542 @@ class TestDecoderPipelineDatabaseIntegration(unittest.TestCase):
 
         self.assertEqual(count, 1)
 
+    def _kiss_test_message(self, timestamp, payload="aabb"):
+        return {
+            **self.context,
+            "decoder": "gr-satellites",
+            "decoder_version": "unknown",
+            "message_type": "kiss_frame",
+            "decode_status": "decoded",
+            "payload_hex": payload,
+            "captured_at": timestamp,
+            "metadata": {"decoder_output_format": "kiss"},
+        }
+
+    def _kiss_test_identity(self, signal="test-signal"):
+        return [
+            self.context.get("capture_session_key"),
+            self.context["capture_segment_id"],
+            self.context["norad_id"],
+            signal,
+            "gr-satellites",
+            "unknown",
+        ]
+
+    def _save_test_kiss(self, message, identity, occurrences):
+        return self.make_pipeline()._save_decoded_message(
+            message,
+            message["captured_at"],
+            identity,
+            occurrences,
+            frozenset(),
+        )
+
+    def test_kiss_partial_retry_preserves_ids(self):
+        from collections import Counter
+
+        identity = self._kiss_test_identity()
+
+        def run(payloads, second):
+            occurrences = Counter()
+            return [
+                self._save_test_kiss(
+                    self._kiss_test_message(
+                        f"2026-12-07T10:00:{second:02d}Z",
+                        payload,
+                    ),
+                    identity, occurrences,
+                )
+                for payload in payloads
+            ]
+
+        first = run(["aabb", "ccdd"], 1)
+        second = run(["ccdd", "aabb", "eeff"], 5)
+        third = run(["eeff", "ccdd", "aabb"], 9)
+
+        self.assertEqual(second[:2], first[::-1])
+        self.assertEqual(third, [second[2], second[0], second[1]])
+        self.assertEqual(len(database.get_messages()), 3)
+
+    def test_kiss_legacy_multiple_occurrences_preserve_ids(self):
+        from collections import Counter
+        from app.message_archive import normalize_message
+
+        identity = self._kiss_test_identity()
+        pipeline = self.make_pipeline()
+        original_ids = []
+
+        for second in (1, 2, 3):
+            old = normalize_message(self._kiss_test_message(
+                f"2026-12-07T10:00:{second:02d}Z"
+            ))
+
+            old["dedupe_key"] = pipeline._hash_message_identity([
+                "frame-v2", *identity,
+                old["message_type"], old["payload_hex"],
+                None, old["captured_at"], 0,
+            ])
+
+            original_ids.append(database.save_message(old))
+
+        occurrences = Counter()
+        new_ids = [
+            self._save_test_kiss(
+                self._kiss_test_message(
+                    f"2026-12-07T10:00:{second:02d}Z"
+                ),
+                identity, occurrences,
+            )
+            for second in (4, 5, 6)
+        ]
+
+        self.assertEqual(new_ids, original_ids)
+        self.assertEqual(len(database.get_messages()), 3)
+
+    def test_kiss_legacy_other_signal_is_not_adopted(self):
+        from collections import Counter
+        from app.message_archive import normalize_message
+
+        pipeline = self.make_pipeline()
+        old = normalize_message(self._kiss_test_message(
+            "2026-12-07T10:00:00Z"
+        ))
+
+        old["dedupe_key"] = pipeline._hash_message_identity([
+            "frame-v2",
+            *self._kiss_test_identity("signal-a"),
+            old["message_type"], old["payload_hex"],
+            None, old["captured_at"], 0,
+        ])
+
+        original_id = database.save_message(old)
+
+        new_id = self._save_test_kiss(
+            self._kiss_test_message("2026-12-07T10:00:03Z"),
+            self._kiss_test_identity("signal-b"),
+            Counter(),
+        )
+
+        self.assertNotEqual(original_id, new_id)
+        self.assertEqual(len(database.get_messages()), 2)
+
+    def test_kiss_concurrent_writes(self):
+        from collections import Counter
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        identity = self._kiss_test_identity()
+        barrier = Barrier(3, timeout=10)
+
+        def worker(index):
+            barrier.wait()
+            return self._save_test_kiss(
+                self._kiss_test_message(
+                    f"2026-12-07T10:00:{index:02d}Z"
+                ),
+                identity, Counter(),
+            )
+
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            ids = list(executor.map(worker, range(3)))
+
+        self.assertEqual(len(set(ids)), 1)
+        self.assertEqual(len(database.get_messages()), 1)
+
+    def test_kiss_concurrent_legacy_adoption(self):
+        from collections import Counter
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from app.message_archive import normalize_message
+
+        identity = self._kiss_test_identity()
+        pipeline = self.make_pipeline()
+
+        old = normalize_message(self._kiss_test_message(
+            "2026-12-07T10:00:00Z"
+        ))
+
+        old["dedupe_key"] = pipeline._hash_message_identity([
+            "frame-v2", *identity,
+            old["message_type"], old["payload_hex"],
+            None, old["captured_at"], 0,
+        ])
+
+        original_id = database.save_message(old)
+        barrier = Barrier(3, timeout=10)
+
+        def worker(index):
+            barrier.wait()
+            return self._save_test_kiss(
+                self._kiss_test_message(
+                    f"2026-12-07T10:01:{index:02d}Z"
+                ),
+                identity, Counter(),
+            )
+
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            ids = list(executor.map(worker, range(3)))
+
+        self.assertEqual(ids, [original_id] * 3)
+        self.assertEqual(len(database.get_messages()), 1)
+
+    def test_kiss_streaming_timestamp_drift(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            storage = IQStorage(
+                base_dir=Path(temp_dir) / "raw",
+                max_storage_bytes=1024 * 1024,
+                min_free_bytes=0,
+                chunk_size=4,
+            )
+
+            recording = storage.write_recording(
+                b"\\x01\\x02\\x03\\x04",
+                {
+                    "norad_id": 25544,
+                    "satellite_name": "ISS",
+                    "center_frequency_hz": 145800000,
+                    "sample_rate_hz": 48000,
+                    "sample_format": "ci8_interleaved",
+                    "device_name": "Test Source",
+                },
+                recording_id="kiss-stream-drift",
+            )
+
+            calls = 0
+
+            def decoder(chunks, context):
+                nonlocal calls
+                list(chunks)
+                calls += 1
+
+                return [
+                    {
+                        "message_type": "kiss_frame",
+                        "decode_status": "decoded",
+                        "payload_hex": payload,
+                        "captured_at": (
+                            f"2026-12-07T10:00:{calls * 10 + index:02d}Z"
+                        ),
+                        "metadata": {
+                            "decoder_output_format": "kiss"
+                        },
+                    }
+                    for index, payload in enumerate(
+                        ["aabb", "aabb", "ccdd"]
+                    )
+                ]
+
+            registry = DecoderRegistry()
+            registry.register(
+                DecoderDefinition(
+                    name="gr-satellites",
+                    protocols={"AX25"},
+                    modulations={"AFSK"},
+                    description="Synthetic KISS streaming test",
+                    available=True,
+                    decoder=decoder,
+                    metadata={"version": "unknown"},
+                )
+            )
+
+            pipeline = DecoderPipeline(
+                registry=registry,
+                message_saver=database.save_message,
+                iq_storage=storage,
+            )
+
+            context = {
+                **self.context,
+                "capture_session_key": "kiss-stream-session",
+                "capture_segment_id": 506,
+            }
+
+            def snapshot():
+                with database.get_connection() as connection:
+                    return [
+                        tuple(row)
+                        for row in connection.execute(
+                            "SELECT id, payload_hex, dedupe_key "
+                            "FROM messages ORDER BY id"
+                        ).fetchall()
+                    ]
+
+            first = pipeline.process_recording(
+                recording["iq_file_path"],
+                context,
+                chunk_size=4,
+            )
+
+            original = snapshot()
+
+            second = pipeline.process_recording(
+                recording["iq_file_path"],
+                context,
+                chunk_size=4,
+            )
+
+            self.assertEqual(first["status"], "decoded")
+            self.assertEqual(second["status"], "decoded")
+            self.assertEqual(calls, 2)
+            self.assertEqual(len(original), 3)
+            self.assertEqual(snapshot(), original)
+            self.assertEqual(
+                len({row[2] for row in original}), 3
+            )
+            self.assertEqual(
+                [row[1].lower() for row in original],
+                ["aabb", "aabb", "ccdd"],
+            )
+
+    def test_kiss_marked_duplicate_is_not_adopted(self):
+        from collections import Counter
+        from app.message_archive import normalize_message
+
+        identity = self._kiss_test_identity()
+        pipeline = self.make_pipeline()
+        original_ids = []
+
+        for second in (1, 2):
+            old = normalize_message(self._kiss_test_message(
+                f"2026-12-07T10:00:{second:02d}Z"
+            ))
+
+            old["dedupe_key"] = pipeline._hash_message_identity([
+                "frame-v2", *identity,
+                old["message_type"], old["payload_hex"],
+                None, old["captured_at"], 0,
+            ])
+
+            if original_ids:
+                old["metadata"]["duplicate_reception"] = {
+                    "original_message_id": original_ids[0],
+                    "reason": "kiss_reprocessing_timestamp_drift",
+                }
+
+            original_ids.append(database.save_message(old))
+
+        occurrences = Counter()
+
+        first = self._save_test_kiss(
+            self._kiss_test_message("2026-12-07T10:00:03Z"),
+            identity, occurrences,
+        )
+
+        second = self._save_test_kiss(
+            self._kiss_test_message("2026-12-07T10:00:04Z"),
+            identity, occurrences,
+        )
+
+        self.assertEqual(first, original_ids[0])
+        self.assertNotIn(second, original_ids)
+        self.assertEqual(len(database.get_messages()), 3)
+
+    def test_kiss_marked_v1_duplicate_is_not_adopted(self):
+        from collections import Counter
+        from app.message_archive import normalize_message
+
+        identity = self._kiss_test_identity()
+        pipeline = self.make_pipeline()
+
+        original = normalize_message(self._kiss_test_message(
+            "2026-12-07T10:00:00Z"
+        ))
+        original["dedupe_key"] = pipeline._hash_message_identity([
+            "frame-v2", *identity,
+            original["message_type"], original["payload_hex"],
+            None, original["captured_at"], 0,
+        ])
+        original_id = database.save_message(original)
+
+        old = normalize_message(self._kiss_test_message(
+            "2026-12-07T10:00:01Z"
+        ))
+        old["dedupe_key"] = pipeline._hash_message_identity([
+            *identity, 1,
+        ])
+        old["metadata"]["duplicate_reception"] = {
+            "original_message_id": original_id,
+            "reason": "kiss_reprocessing_timestamp_drift",
+        }
+
+        duplicate_id = database.save_message(old)
+
+        occurrences = Counter()
+
+        first = self._save_test_kiss(
+            self._kiss_test_message("2026-12-07T10:00:02Z"),
+            identity, occurrences,
+        )
+        self.assertEqual(first, original_id)
+
+        message = self._kiss_test_message(
+            "2026-12-07T10:00:01Z"
+        )
+
+        second = pipeline._save_decoded_message(
+            message,
+            message["captured_at"],
+            identity,
+            occurrences,
+            frozenset({old["dedupe_key"]}),
+        )
+
+        self.assertNotIn(second, [original_id, duplicate_id])
+        self.assertEqual(len(database.get_messages()), 3)
+
+    def test_kiss_marked_rows_preserve_occurrence_search_bound(self):
+        from collections import Counter
+        from app.message_archive import normalize_message
+
+        identity = self._kiss_test_identity()
+        pipeline = self.make_pipeline()
+        ids = []
+
+        for occurrence in range(3):
+            old = normalize_message(self._kiss_test_message(
+                "2026-12-07T10:00:00Z"
+            ))
+
+            old["dedupe_key"] = pipeline._hash_message_identity([
+                "frame-v2", *identity,
+                old["message_type"], old["payload_hex"],
+                None, old["captured_at"], occurrence,
+            ])
+
+            if occurrence == 1:
+                old["metadata"]["duplicate_reception"] = {
+                    "original_message_id": ids[0],
+                    "reason": "kiss_reprocessing_timestamp_drift",
+                }
+
+            ids.append(database.save_message(old))
+
+        occurrences = Counter()
+
+        result = [
+            self._save_test_kiss(
+                self._kiss_test_message(
+                    "2026-12-07T10:00:05Z"
+                ),
+                identity, occurrences,
+            )
+            for _ in range(2)
+        ]
+
+        self.assertEqual(result, [ids[0], ids[2]])
+        self.assertEqual(len(database.get_messages()), 3)
+
+    def test_kiss_timestamp_drift_reuses_message_id(self):
+        from collections import Counter
+
+        identity = self._kiss_test_identity()
+
+        first = self._save_test_kiss(
+            self._kiss_test_message("2026-12-07T10:00:00Z"),
+            identity, Counter(),
+        )
+        second = self._save_test_kiss(
+            self._kiss_test_message("2026-12-07T10:00:03Z"),
+            identity, Counter(),
+        )
+
+        self.assertEqual(first, second)
+        self.assertEqual(len(database.get_messages()), 1)
+
+    def test_kiss_real_repetitions_are_preserved(self):
+        from collections import Counter
+
+        identity = self._kiss_test_identity()
+
+        def run(seconds):
+            occurrences = Counter()
+            return [
+                self._save_test_kiss(
+                    self._kiss_test_message(
+                        f"2026-12-07T10:00:{second:02d}Z"
+                    ),
+                    identity, occurrences,
+                )
+                for second in seconds
+            ]
+
+        first = run([1, 2, 3])
+        second = run([4, 5, 6])
+
+        self.assertEqual(len(set(first)), 3)
+        self.assertEqual(first, second)
+        self.assertEqual(len(database.get_messages()), 3)
+
+    def test_kiss_different_signals_remain_independent(self):
+        from collections import Counter
+
+        message = self._kiss_test_message(
+            "2026-12-07T10:00:00Z"
+        )
+
+        first = self._save_test_kiss(
+            message, self._kiss_test_identity("signal-a"), Counter(),
+        )
+        second = self._save_test_kiss(
+            message, self._kiss_test_identity("signal-b"), Counter(),
+        )
+
+        self.assertNotEqual(first, second)
+        self.assertEqual(len(database.get_messages()), 2)
+
+    def test_kiss_new_payload_is_saved(self):
+        from collections import Counter
+
+        identity = self._kiss_test_identity()
+        occurrences = Counter()
+
+        first = self._save_test_kiss(
+            self._kiss_test_message(
+                "2026-12-07T10:00:00Z", "aabb"
+            ),
+            identity, occurrences,
+        )
+        second = self._save_test_kiss(
+            self._kiss_test_message(
+                "2026-12-07T10:00:00Z", "ccdd"
+            ),
+            identity, occurrences,
+        )
+
+        self.assertNotEqual(first, second)
+        self.assertEqual(len(database.get_messages()), 2)
+
+    def test_kiss_legacy_frame_reuses_original_id(self):
+        from collections import Counter
+        from app.message_archive import normalize_message
+
+        identity = self._kiss_test_identity()
+        pipeline = self.make_pipeline()
+
+        old = normalize_message(self._kiss_test_message(
+            "2026-12-07T10:00:00Z"
+        ))
+
+        old["dedupe_key"] = pipeline._hash_message_identity([
+            "frame-v2",
+            *identity,
+            old["message_type"],
+            old["payload_hex"],
+            None,
+            old["captured_at"],
+            0,
+        ])
+
+        original_id = database.save_message(old)
+
+        new_id = self._save_test_kiss(
+            self._kiss_test_message("2026-12-07T10:00:03Z"),
+            identity, Counter(),
+        )
+
+        self.assertEqual(original_id, new_id)
+        self.assertEqual(len(database.get_messages()), 1)
+
     def test_reordered_frames_reuse_ids_and_keep_real_repetitions(self):
         first_frame = {"payload_hex": "aabb", "captured_at": "2026-12-07T10:00:00Z"}
         repeated_later = {**first_frame, "captured_at": "2026-12-07T10:00:01Z"}
