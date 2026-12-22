@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-22",
+  "messages": [
+    {
+      "id": "msg-11532",
+      "received_at": "2026-12-22T16:31:48.396000+00:00",
+      "satellite": {
+        "name": "TIGRISAT",
+        "norad_id": 40043
+      },
+      "frequency_hz": 435000000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "86a24040404060909c82a8928ee103f01300000000000000ff000100010000000101a000fff000000000000000000000000000000000000000000020000000d6a7510000000000000000000000000000",
+      "payload_hex": "86A24040404060909C82A8928EE103F01300000000000000FF000100010000000101A000FFF000000000000000000000000000000000000000000020000000D6A7510000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797956821,
+        1797957306
+      ]
+    },
+    {
+      "id": "msg-11533",
+      "received_at": "2026-12-22T16:31:48.399000+00:00",
+      "satellite": {
+        "name": "TIGRISAT",
+        "norad_id": 40043
+      },
+      "frequency_hz": 435000000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "86a24040404060909c82a8928ee103f000",
+      "payload_hex": "86A24040404060909C82A8928EE103F000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797956821,
+        1797957306
+      ]
+    }
+  ]
+}
