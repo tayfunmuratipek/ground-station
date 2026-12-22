@@ -2,6 +2,28 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:42829",
+      "start": 1797959065,
+      "end": 1797959528,
+      "name": "TECHNOSAT",
+      "items": [
+        {
+          "id": "msg-11587",
+          "received_at": "2026-12-22T17:05:46.615000+00:00",
+          "archive_page": "2026-12-22/page-001-53694351e4551d74a288be4c6bfd2a0860c302e9bdcfada009af61226088ad8e.json",
+          "frequency_hz": 435950000.0,
+          "protocol": "MOBITEX",
+          "decoded_message": "30fc420d16bde0e3963f755340798f03d5b13593ff64c74e7ad827c5a5b04891b930dd948c9f8abbbbf831808e641bd7f78b747dc4439d613da7310bbbd53b45a56d83eda4b528b9b37227a91de20eb4d089b2fd7ead2b0cf659a1544cece96fbb0e5d367f351232f3ce3d1a55a2632ce35502c4419a40de65f09d342f74662ea26780656bd066a1f757c30b4f4dfbe49a4110a9ab19048e8fbf9ceee6c9afb45d5ac093677f31cb4fa9021c30d1e984631cd84431b4ab25300f7473a3e3c598e11d2f5e27b707b388f7e931b7efcc6d1e03ab515d7b99ca817c91b41cbf78db4f42b0a41f16124760e0a941450400441855d16b9034d82978468befb808722cea0af976ceba008e2f0c89773435ec5080122385866163e1adf395d75efdc030dff3f6fc31e4d8e5a6f912a344ca885b4b5111cdfdff73c5b093b7c4aaffff0100bb",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X1C",
       "start": 1797956966,
       "end": 1797957496,
