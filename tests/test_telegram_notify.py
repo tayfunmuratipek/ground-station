@@ -299,3 +299,229 @@ class TelegramFormattingTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             verified_media(message)
+
+
+class TelegramAPITests(TelegramQueueTests):
+
+    def test_text_delivery(self):
+        from unittest.mock import patch
+        from app.telegram_notify import TelegramClient
+
+        client = TelegramClient("test-token")
+
+        message = {
+            "id": "msg-100",
+            "satellite": {"name": "TEST SAT"},
+            "decoded_message": "Telemetry received",
+        }
+
+        with patch.object(client, "request", return_value=123) as request:
+            self.assertEqual(
+                client.send("123", message, "https://example.com"),
+                123,
+            )
+
+        method, fields = request.call_args.args
+
+        self.assertEqual(method, "sendMessage")
+        self.assertEqual(fields["chat_id"], "123")
+        self.assertIn("TEST SAT", fields["text"])
+
+    def test_photo_delivery(self):
+        import struct
+        from unittest.mock import patch
+        from app.telegram_notify import TelegramClient
+
+        client = TelegramClient("test-token")
+
+        data = (
+            b"\x89PNG\r\n\x1a\n"
+            + struct.pack(">I", 13)
+            + b"IHDR"
+            + struct.pack(">II", 1000, 1000)
+        )
+
+        message = {
+            "id": "msg-101",
+            "satellite": {"name": "METEOR-M2 3"},
+        }
+
+        with patch(
+            "app.telegram_notify.verified_media",
+            return_value=data,
+        ), patch.object(
+            client, "request", return_value=124
+        ) as request:
+            client.send("123", message, "https://example.com")
+
+        self.assertEqual(request.call_args.args[0], "sendPhoto")
+        self.assertEqual(
+            request.call_args.kwargs["attachment"][2], data
+        )
+
+    def test_large_image_sent_as_document(self):
+        import struct
+        from unittest.mock import patch
+        from app.telegram_notify import TelegramClient
+
+        client = TelegramClient("test-token")
+
+        data = (
+            b"\x89PNG\r\n\x1a\n"
+            + struct.pack(">I", 13)
+            + b"IHDR"
+            + struct.pack(">II", 1000, 15000)
+        )
+
+        message = {
+            "id": "msg-102",
+            "satellite": {"name": "METEOR-M2 4"},
+        }
+
+        with patch(
+            "app.telegram_notify.verified_media",
+            return_value=data,
+        ), patch.object(
+            client, "request", return_value=125
+        ) as request:
+            client.send("123", message, "https://example.com")
+
+        self.assertEqual(request.call_args.args[0], "sendDocument")
+
+    def test_http_success(self):
+        from unittest.mock import patch, MagicMock
+        from app.telegram_notify import TelegramClient
+
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = (
+            b'{"ok":true,"result":{"message_id":456}}'
+        )
+
+        with patch(
+            "urllib.request.urlopen", return_value=response
+        ):
+            result = TelegramClient("test-token").request(
+                "sendMessage", {"chat_id": "123", "text": "Test"}
+            )
+
+        self.assertEqual(result, 456)
+
+    def test_network_error_does_not_expose_token(self):
+        from unittest.mock import patch
+        from urllib.error import URLError
+        from app.telegram_notify import TelegramClient, TelegramError
+
+        with patch(
+            "urllib.request.urlopen",
+            side_effect=URLError("secret-test-token"),
+        ):
+            with self.assertRaises(TelegramError) as error:
+                TelegramClient("secret-test-token").request(
+                    "sendMessage", {}
+                )
+
+        self.assertNotIn("secret-test-token", str(error.exception))
+
+    def test_http_429(self):
+        import io
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        from app.telegram_notify import TelegramClient, TelegramError
+
+        error = HTTPError(
+            "https://example.com",
+            429,
+            "Too Many Requests",
+            {},
+            io.BytesIO(
+                b'{"ok":false,"parameters":{"retry_after":60}}'
+            ),
+        )
+
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(TelegramError) as caught:
+                TelegramClient("test-token").request("sendMessage", {})
+
+        self.assertEqual(caught.exception.retry_after, 60)
+
+    def test_retry_backoff(self):
+        from app.telegram_notify import retry_delay
+
+        self.assertEqual(retry_delay(0), 15)
+        self.assertEqual(retry_delay(1), 30)
+        self.assertEqual(retry_delay(2), 60)
+        self.assertEqual(retry_delay(100), 3600)
+        self.assertEqual(retry_delay(0, 120), 121)
+
+    def test_successful_delivery_updates_queue(self):
+        from unittest.mock import Mock, patch
+        from app.telegram_notify import deliver_pending
+
+        self.publish(20)
+        self.queue.enroll(self.source, self.chats)
+
+        client = Mock()
+        client.send.return_value = 456
+
+        with patch("time.sleep"):
+            result = deliver_pending(
+                self.queue, client, "https://example.com"
+            )
+
+        self.assertEqual(result, (2, 0))
+        self.assertEqual(len(self.queue.pending()), 0)
+        self.assertEqual(client.send.call_count, 2)
+
+    def test_failed_recipient_does_not_block_other(self):
+        from unittest.mock import Mock, patch
+        from app.telegram_notify import deliver_pending, TelegramError
+
+        self.publish(21)
+        self.queue.enroll(self.source, self.chats)
+
+        client = Mock()
+        client.send.side_effect = [
+            TelegramError("Network error"),
+            456,
+        ]
+
+        with patch("time.sleep"):
+            result = deliver_pending(
+                self.queue, client, "https://example.com"
+            )
+
+        self.assertEqual(result, (1, 1))
+
+        with self.queue.connect() as db:
+            statuses = db.execute("""
+                SELECT status FROM notification_queue
+                ORDER BY chat_id
+            """).fetchall()
+
+        self.assertEqual(
+            [row[0] for row in statuses],
+            ["pending", "sent"],
+        )
+
+    def test_global_rate_limit_survives_restart(self):
+        from unittest.mock import Mock, patch
+        from app.telegram_notify import deliver_pending, TelegramError
+
+        self.publish(22)
+        self.queue.enroll(self.source, self.chats)
+
+        client = Mock()
+        client.send.side_effect = TelegramError(
+            "Telegram HTTP 429", retry_after=60
+        )
+
+        with patch("time.sleep"):
+            result = deliver_pending(
+                self.queue, client, "https://example.com"
+            )
+
+        self.assertEqual(result, (0, 1))
+        self.assertEqual(client.send.call_count, 1)
+
+        restarted = TelegramQueue(self.target)
+        self.assertEqual(len(restarted.pending()), 0)

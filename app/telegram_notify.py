@@ -105,18 +105,31 @@ class TelegramQueue:
 
         return inserted
 
+    def pause_until(self, timestamp):
+        with self.connect() as db:
+            db.execute("""
+                INSERT INTO notification_settings (key, value)
+                VALUES ('pause_until', ?)
+                ON CONFLICT(key) DO UPDATE SET value =
+                    MAX(value, excluded.value)
+            """, (timestamp,))
+
     def pending(self, limit=20):
         with self.connect() as db:
             return db.execute("""
                 SELECT * FROM notification_queue
                 WHERE status = 'pending'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM notification_settings
+                    WHERE key = 'pause_until' AND value > ?
+                  )
                   AND (
                     next_attempt IS NULL
                     OR next_attempt <= ?
                   )
                 ORDER BY confirmed_at, message_id, chat_id
                 LIMIT ?
-            """, (utc_now(), limit)).fetchall()
+            """, (utc_now(), utc_now(), limit)).fetchall()
 
     def mark_sent(self, message_id, chat_id, telegram_message_id):
         with self.connect() as db:
@@ -280,3 +293,248 @@ def verified_media(message):
         raise ValueError("Invalid PNG signature")
 
     return data
+
+
+class TelegramError(Exception):
+    def __init__(self, message, retry_after=None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class TelegramClient:
+    def __init__(self, token, timeout=30):
+        if not token:
+            raise ValueError("Telegram bot token is missing")
+
+        self.token = token
+        self.timeout = timeout
+
+    def request(self, method, fields, attachment=None):
+        import json
+        import uuid
+        from urllib.request import Request, urlopen
+        from urllib.error import HTTPError, URLError
+
+        url = f"https://api.telegram.org/bot{self.token}/{method}"
+
+        if attachment is None:
+            body = json.dumps(fields).encode("utf-8")
+            content_type = "application/json"
+        else:
+            field, filename, data = attachment
+            boundary = uuid.uuid4().hex
+            parts = []
+
+            for key, value in fields.items():
+                parts.append(
+                    (
+                        f"--{boundary}\r\n"
+                        f'Content-Disposition: form-data; name="{key}"\r\n'
+                        f"\r\n{value}\r\n"
+                    ).encode("utf-8")
+                )
+
+            parts.append(
+                (
+                    f"--{boundary}\r\n"
+                    f'Content-Disposition: form-data; name="{field}"; '
+                    f'filename="{filename}"\r\n'
+                    "Content-Type: image/png\r\n\r\n"
+                ).encode("utf-8")
+            )
+
+            parts.extend([
+                data,
+                f"\r\n--{boundary}--\r\n".encode("utf-8"),
+            ])
+
+            body = b"".join(parts)
+            content_type = f"multipart/form-data; boundary={boundary}"
+
+        request = Request(
+            url,
+            data=body,
+            headers={"Content-Type": content_type},
+            method="POST",
+        )
+
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                result = json.loads(response.read())
+
+        except HTTPError as exc:
+            try:
+                result = json.loads(exc.read())
+            except (ValueError, OSError):
+                result = {}
+            finally:
+                exc.close()
+
+            retry_after = (
+                result.get("parameters") or {}
+            ).get("retry_after")
+
+            raise TelegramError(
+                f"Telegram HTTP {exc.code}",
+                retry_after=retry_after,
+            ) from None
+
+        except (URLError, TimeoutError, OSError):
+            raise TelegramError(
+                "Telegram network error"
+            ) from None
+
+        except ValueError:
+            raise TelegramError(
+                "Invalid Telegram response"
+            ) from None
+
+        if not isinstance(result, dict):
+            raise TelegramError("Invalid Telegram response")
+
+        if result.get("ok") is not True:
+            raise TelegramError(
+                f'Telegram API error {result.get("error_code", "unknown")}',
+                retry_after=(
+                    result.get("parameters") or {}
+                ).get("retry_after"),
+            )
+
+        message_id = (result.get("result") or {}).get("message_id")
+
+        if not isinstance(message_id, int):
+            raise TelegramError("Missing Telegram message ID")
+
+        return message_id
+
+    @staticmethod
+    def photo_compatible(data):
+        import struct
+
+        if len(data) < 24 or len(data) > 10_000_000:
+            return False
+
+        if data[12:16] != b"IHDR":
+            return False
+
+        width, height = struct.unpack(">II", data[16:24])
+
+        if not width or not height:
+            return False
+
+        return (
+            width + height <= 10000
+            and max(width, height) / min(width, height) <= 20
+        )
+
+    def send(self, chat_id, message, base_url):
+        media = verified_media(message)
+
+        if media is None:
+            return self.request(
+                "sendMessage",
+                {
+                    "chat_id": str(chat_id),
+                    "text": format_message(
+                        message, base_url, limit=4000
+                    ),
+                    "link_preview_options": {
+                        "is_disabled": True
+                    },
+                },
+            )
+
+        caption = format_message(
+            message, base_url, limit=1000
+        )
+
+        filename = f'{message["id"]}.png'
+
+        if self.photo_compatible(media):
+            method = "sendPhoto"
+            field = "photo"
+        else:
+            method = "sendDocument"
+            field = "document"
+
+        return self.request(
+            method,
+            {
+                "chat_id": str(chat_id),
+                "caption": caption,
+            },
+            attachment=(field, filename, media),
+        )
+
+
+def retry_delay(attempts, retry_after=None):
+    delay = min(3600, 15 * (2 ** min(max(attempts, 0), 8)))
+
+    if isinstance(retry_after, (int, float)):
+        delay = max(delay, retry_after + 1)
+
+    return delay
+
+
+def deliver_pending(queue, client, base_url, limit=20):
+    import json
+    import time
+    from datetime import timedelta
+
+    sent = 0
+    failed = 0
+
+    for row in queue.pending(limit):
+        try:
+            message = json.loads(row["message"])
+
+            telegram_id = client.send(
+                row["chat_id"],
+                message,
+                base_url,
+            )
+
+        except (TelegramError, ValueError, KeyError, TypeError) as exc:
+            delay = retry_delay(
+                row["attempts"],
+                getattr(exc, "retry_after", None),
+            )
+
+            next_attempt = (
+                datetime.now(timezone.utc)
+                + timedelta(seconds=delay)
+            ).isoformat()
+
+            reason = (
+                str(exc)
+                if isinstance(exc, TelegramError)
+                else "Invalid publication data"
+            )
+
+            queue.defer(
+                row["message_id"],
+                row["chat_id"],
+                next_attempt,
+                reason,
+            )
+
+            failed += 1
+
+            # Respect Telegram-wide flood control.
+            if getattr(exc, "retry_after", None) is not None:
+                queue.pause_until(next_attempt)
+                break
+
+        else:
+            queue.mark_sent(
+                row["message_id"],
+                row["chat_id"],
+                telegram_id,
+            )
+
+            sent += 1
+
+        # Conservative delivery rate for private chats.
+        time.sleep(1.1)
+
+    return sent, failed
