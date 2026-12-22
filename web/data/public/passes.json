@@ -2,6 +2,62 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:57166",
+      "start": 1797934449,
+      "end": 1797935088,
+      "name": "METEOR-M2 3",
+      "items": [
+        {
+          "id": "msg-10984",
+          "received_at": "2026-12-22T10:14:18.491033+00:00",
+          "archive_page": "2026-12-22/page-001-c24993e24990ba7f49832b24e15fe46d2df34f435cae79e003bb86317e647670.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+          "media": [
+            {
+              "path": "media/8d48d43ed10494146476f157c357e7c7985bec79f7d5c1b277fc021d05882ca7.png",
+              "label": "Image",
+              "size_bytes": 1398094
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-10983",
+          "received_at": "2026-12-22T10:14:18.491033+00:00",
+          "archive_page": "2026-12-22/page-001-c24993e24990ba7f49832b24e15fe46d2df34f435cae79e003bb86317e647670.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
+          "media": [
+            {
+              "path": "media/cec583676f51eac4fed2daba085d51bc2c5bf4679d6e3de93ff63ef00c5aa46b.png",
+              "label": "Image",
+              "size_bytes": 362997
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X28",
       "start": 1797928755,
       "end": 1797929271,
