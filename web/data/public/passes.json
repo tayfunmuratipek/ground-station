@@ -2,6 +2,38 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:59051",
+      "start": 1797911602,
+      "end": 1797912241,
+      "name": "METEOR-M2 4",
+      "items": [
+        {
+          "id": "msg-9907",
+          "received_at": "2026-12-22T03:53:26.038725+00:00",
+          "archive_page": "2026-12-22/page-001-aef4f65ac25c09f0e9af5f933b9fc767f7a8eebecaaacec78add0e616b1ab1a0.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+          "media": [
+            {
+              "path": "media/0a0c3643be1bda4d01a87079760118bfdd839fee68ba262d93b15be89bc00f2f.png",
+              "label": "Image",
+              "size_bytes": 4621230
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2B",
       "start": 1797906976,
       "end": 1797907471,
