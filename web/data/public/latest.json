@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-22T12:10:29+00:00",
-  "total_messages": 809,
+  "updated_at": "2026-12-22T12:29:54+00:00",
+  "total_messages": 810,
   "receptions": [
+    {
+      "id": "msg-11082",
+      "received_at": "2026-12-22T12:28:12.430529+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E18 (TAT-A)",
+        "norad_id": 62686
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-11013",
       "received_at": "2026-12-22T12:07:36.116000+00:00",
@@ -680,24 +692,46 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-10426",
-      "received_at": "2026-12-22T08:43:03.447166+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-11082",
+      "received_at": "2026-12-22T12:28:12.430529+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E18 (TAT-A)",
+        "norad_id": 62686
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 16,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 16,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+      "payload_hex": "464F30313804F16C2A6BFFFFC9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797942256,
+        1797942651
+      ],
+      "archive_page": "2026-12-22/page-001-08407d4c9aac1d33d7808d37e1fcf2403339499b62ad565f219f73e25c2841c3.json"
+    },
     {
       "id": "msg-11013",
       "received_at": "2026-12-22T12:07:36.116000+00:00",
@@ -2629,57 +2663,38 @@
         1797929271
       ],
       "archive_page": "2026-12-22/page-001-7c65c6917f486d88b61379bbccfec7cb439a0118eb92c3fef933d1ded44bd6b0.json"
-    },
-    {
-      "id": "msg-10426",
-      "received_at": "2026-12-22T08:43:03.447166+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 20.72976,
-        "longitude_deg": -9.59943,
-        "altitude_km": 697.161,
-        "speed_km_s": 7.1659
-      },
-      "satellite_position": {
-        "latitude": 20.72976,
-        "longitude": -9.59943,
-        "altitude_km": 697.161,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 20.72976°, -9.59943°. Altitude: 697.2 km. Earth-fixed speed: 7.166 km/s.",
-      "payload_hex": "1F28823B8E226FB8603A0B70D16C9D01D0981D039209B45E",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1797928755,
-        1797929271
-      ],
-      "archive_page": "2026-12-22/page-001-7c65c6917f486d88b61379bbccfec7cb439a0118eb92c3fef933d1ded44bd6b0.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:62686",
+      "start": 1797942256,
+      "end": 1797942651,
+      "name": "FOSSASAT-2E18 (TAT-A)",
+      "items": [
+        {
+          "id": "msg-11082",
+          "received_at": "2026-12-22T12:28:12.430529+00:00",
+          "archive_page": "2026-12-22/page-001-08407d4c9aac1d33d7808d37e1fcf2403339499b62ad565f219f73e25c2841c3.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:55012",
       "start": 1797941028,
@@ -5093,64 +5108,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:57166",
-      "start": 1797889869,
-      "end": 1797890503,
-      "name": "METEOR-M2 3",
-      "items": [
-        {
-          "id": "msg-9551",
-          "received_at": "2026-12-21T21:51:12.308561+00:00",
-          "archive_page": "2026-12-21/page-001-50572e5e2e75b61e15286b9edd43e91005355d95c25f83a2ba16e44db8eda8dc.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
-          "media": [
-            {
-              "path": "media/f44c1b3b51efe81c237bbff633e77f7380aeabe24d3796be57ca3363ddb0f9b8.png",
-              "label": "Image",
-              "size_bytes": 2934621
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-8780",
-          "received_at": "2026-12-21T21:51:12.308561+00:00",
-          "archive_page": "2026-12-21/page-001-32cd60e44068725fa08571be216a25ad6aef88ddd713fb50b801a3389b515cf7.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · INFRARED channel 4 · LRPT",
-          "media": [
-            {
-              "path": "media/253a953520f73819b06a9974cc56f15f89f0834b1430adbb176d86d070b80c90.png",
-              "label": "Image",
-              "size_bytes": 466698
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 75,
+  "total_passes": 76,
   "total_satellites": 18
 }
