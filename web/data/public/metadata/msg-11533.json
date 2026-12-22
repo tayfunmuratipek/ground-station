@@ -1,0 +1,52 @@
+{
+  "id": "msg-11533",
+  "received_at": "2026-12-22T16:31:48.399000+00:00",
+  "satellite": {
+    "cospar_id": "2014-033AK",
+    "orbit_type": "LEO"
+  },
+  "satellite_position": {
+    "latitude": 24.8369,
+    "longitude": -12.8009,
+    "altitude_km": 582.218,
+    "azimuth_deg": 142.94,
+    "elevation_deg": 49.37,
+    "distance_km": 744.399,
+    "timestamp": "2026-12-22T16:31:48.399000+00:00",
+    "orbital_elements_epoch": "2026-12-22T09:22:08.082048+00:00",
+    "source": "SGP4 estimate / cubesat.csv"
+  },
+  "rf": {
+    "doppler_hz": -4429.72,
+    "doppler_source": "SGP4 prediction",
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 435510473.0,
+    "capture_bandwidth_hz": 2000000.0,
+    "symbol_rate_baud": 9600.0
+  },
+  "packet_length_bytes": 17,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station",
+  "protocol_analysis": {
+    "protocol": "AX25",
+    "structure_valid": true,
+    "source": {
+      "callsign": "HNATIG",
+      "ssid": 0
+    },
+    "destination": {
+      "callsign": "CQ",
+      "ssid": 0
+    },
+    "digipeaters": [],
+    "control": "0x03",
+    "pid": "0xF0",
+    "frame_type": "UI",
+    "address_bytes": 14,
+    "header_bytes": 16,
+    "frame_bytes": 17,
+    "information_bytes": 1,
+    "content_type": "binary"
+  }
+}
