@@ -359,6 +359,56 @@ class LiveIQTest(unittest.TestCase):
         self.assertTrue(self.iq.exists())
         self.assertEqual(reclaim(self.root),1)
 
+    def test_missing_iq_reference_is_reconciled(self):
+        self.finished()
+        self.iq.unlink()
+
+        self.assertEqual(reclaim(self.root), 1)
+
+        with database.get_connection() as db:
+            row = db.execute("""
+                SELECT iq_file_path,file_size_bytes,
+                       json_extract(metadata,'$.iq_reclaimed_at')
+                FROM capture_segments WHERE id=?
+            """, (self.sid,)).fetchone()
+
+        self.assertIsNone(row[0])
+        self.assertIsNone(row[1])
+        self.assertIsNotNone(row[2])
+
+    def test_missing_iq_with_pending_job_is_protected(self):
+        self.finished()
+
+        database.create_decode_job(
+            self.sid, 'session', 124, 'gr-satellites'
+        )
+
+        self.iq.unlink()
+
+        self.assertEqual(reclaim(self.root), 0)
+
+        with database.get_connection() as db:
+            row = db.execute("""
+                SELECT iq_file_path FROM capture_segments WHERE id=?
+            """, (self.sid,)).fetchone()
+
+        self.assertIsNotNone(row[0])
+
+    def test_missing_iq_without_sidecar_is_protected(self):
+        self.finished()
+
+        self.iq.unlink()
+        self.iq.with_suffix('.json').unlink()
+
+        self.assertEqual(reclaim(self.root), 0)
+
+        with database.get_connection() as db:
+            row = db.execute("""
+                SELECT iq_file_path FROM capture_segments WHERE id=?
+            """, (self.sid,)).fetchone()
+
+        self.assertIsNotNone(row[0])
+
     def test_wrong_root(self):
         self.finished()
         folder=self.root/'other'

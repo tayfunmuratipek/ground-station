@@ -170,7 +170,7 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
             except FileNotFoundError:
                 sidecar_missing = True
 
-            if iq_missing or sidecar_missing:
+            if sidecar_missing:
                 missing_key = (
                     sid, path, iq_missing, sidecar_missing
                 )
@@ -192,7 +192,8 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
             info = json.loads(sidecar.read_text())
             if (info.get('capture_segment_id') != sid or info.get('file_path') != path
                     or info.get('sha256') != json.loads(metadata).get('iq_sha256')
-                    or not info.get('sha256') or iq.stat().st_size != size):
+                    or not info.get('sha256')
+                    or (not iq_missing and iq.stat().st_size != size)):
                 log.warning('IQ ownership mismatch for segment %s', sid)
                 continue
         except (OSError, ValueError, AttributeError):
@@ -202,6 +203,21 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
             db.execute("BEGIN IMMEDIATE")
             if not db.execute(READY + ' AND s.id=? AND s.iq_file_path=?', (sid,path)).fetchone():
                 continue
+            if iq_missing:
+                try:
+                    iq.lstat()
+                except FileNotFoundError:
+                    pass
+                else:
+                    continue
+
+                if not sidecar.is_file() or sidecar.is_symlink():
+                    continue
+
+                log.info(
+                    "Reconciling missing IQ reference for segment %s", sid
+                )
+
             db.execute("INSERT INTO iq_unlink_queue VALUES(?,?)", (sid,path))
             db.execute("""UPDATE capture_segments SET iq_file_path=NULL,file_size_bytes=NULL,
                 metadata=json_set(json_remove(metadata,'$.iq_metadata_file_path'),
