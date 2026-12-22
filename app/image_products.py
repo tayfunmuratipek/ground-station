@@ -53,9 +53,9 @@ def credible_sstv(image):
 def active_sstv(task, path=Path("/etc/ground-station/sstv-events.json")):
     import json
     from datetime import datetime
-    if not path.is_file():
-        return False
     try:
+        if not path.is_file():
+            return False
         events = json.loads(path.read_text())
         for event in events:
             if (int(task["norad_id"]) == int(event["norad_id"])
