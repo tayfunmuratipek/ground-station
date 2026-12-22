@@ -330,6 +330,29 @@ async function addReceptionMetadata(message) {
         message[key] = extra[key];
       }
     }
+    if (
+      (!Array.isArray(message.media) || !message.media.length) &&
+      Array.isArray(extra.media) &&
+      extra.media.length &&
+      extra.telemetry?.type === 'satellite_media' &&
+      extra.media.every(item =>
+        item &&
+        /^media\/[a-f0-9]{64}\.(png|jpe?g)$/.test(item.path) &&
+        Number.isSafeInteger(item.size_bytes) &&
+        item.size_bytes > 0 &&
+        item.size_bytes <= (
+          message.protocol === 'LRPT' ? 8 : 4
+        ) * 1024 * 1024
+      )
+    ) {
+      message.media = extra.media;
+      message.telemetry = extra.telemetry;
+
+      for (const key of ['image_product', 'image_optimization']) {
+        if (extra[key] != null) message[key] = extra[key];
+      }
+    }
+
     if (extra.application_telemetry?.decoder === 'funcube_1') {
       message.application_telemetry = extra.application_telemetry;
 
@@ -1009,7 +1032,18 @@ async function renderPass(params) {
     (await json('data/public/passes.json')).passes.find(match);
   if (!group) return false;
   // Match the original ID before filtering so old pass links still resolve.
-  const items = await visibleReadings(group.items);
+  const enriched = group.items.map(item => ({...item}));
+
+  await Promise.all(enriched.map(async item => {
+    if (
+      item.telemetry?.type === 'satellite_media' &&
+      !item.media?.length
+    ) {
+      await addReceptionMetadata(item);
+    }
+  }));
+
+  const items = await visibleReadings(enriched);
   if (!items.length) {
     $('message-subtitle').textContent = group.name;
     noVisibleImages();
@@ -1069,6 +1103,8 @@ async function renderPass(params) {
       return;
     }
     const original = await findMessage(id, params.get('page'));
+    if (original) await addReceptionMetadata(original);
+
     const [message] = original ? await visibleReadings([original]) : [];
     if (original && !message) {
       $('message-subtitle').textContent = original.satellite?.name || 'Meteor LRPT';
@@ -1081,7 +1117,6 @@ async function renderPass(params) {
     }
 
     await addPayload(message);
-    await addReceptionMetadata(message);
     const needsTiffIndex = Array.isArray(message.media) && message.media.some(item =>
       mediaType(item) === 'tiff' && !pngPreviewPath.test(item.preview?.path)
     );

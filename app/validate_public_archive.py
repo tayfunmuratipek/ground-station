@@ -113,6 +113,7 @@ def verify_public_archive(public):
     archive = public / "messages"
     index = load_index((archive / "index.json").read_bytes())
     indexed_messages = {}
+    indexed_records = {}
     verified_media = {}
     tiff_needing_preview = set()
 
@@ -163,6 +164,7 @@ def verify_public_archive(public):
                 if message_id in indexed_messages:
                     raise ValueError(f"Duplicate indexed message ID: {message_id}")
                 indexed_messages[message_id] = path
+                indexed_records[message_id] = message
         verify_media(entries, path)
 
     # Legacy detail links can still load a day file directly.
@@ -195,6 +197,57 @@ def verify_public_archive(public):
                 grouped[item["id"]] = item["archive_page"]
         if grouped != indexed_messages:
             raise ValueError("Pass archive does not cover indexed messages")
+    # Validate recovered media without modifying immutable pages.
+    metadata_dir = public / "metadata"
+
+    for file in sorted(metadata_dir.glob("msg-*.json")):
+        extra = read_json(file)
+
+        if not isinstance(extra, dict):
+            raise ValueError(f"Invalid metadata: {file.name}")
+
+        if "media" not in extra:
+            continue
+
+        media = extra["media"]
+
+        if not isinstance(media, list):
+            raise ValueError(f"Invalid recovered media: {file.name}")
+
+        if not media:
+            continue
+
+        if file.resolve() != file:
+            raise ValueError(f"Unsafe metadata path: {file.name}")
+
+        mid = extra.get("id")
+        original = indexed_records.get(mid)
+
+        if original is None or file.stem != mid:
+            raise ValueError(f"Unindexed media recovery: {file.name}")
+
+        if extra.get("received_at") != original.get("received_at"):
+            raise ValueError(f"Media reception mismatch: {mid}")
+
+        if original.get("media"):
+            raise ValueError(f"Recovered media replaces original: {mid}")
+
+        if extra.get("telemetry", {}).get("type") != "satellite_media":
+            raise ValueError(f"Invalid media telemetry: {mid}")
+
+        limit = (
+            8 if original.get("protocol") == "LRPT" else 4
+        ) * 1024**2
+
+        for item in media:
+            extension = verify_attachment(item, file.name)
+
+            if extension not in {".png", ".jpg", ".jpeg"}:
+                raise ValueError(f"Unsupported recovered image: {mid}")
+
+            if not 0 < item["size_bytes"] <= limit:
+                raise ValueError(f"Recovered image exceeds limit: {mid}")
+
     preview_index = public / "media/previews.json"
     if preview_index.exists():
         if preview_index.resolve() != preview_index:

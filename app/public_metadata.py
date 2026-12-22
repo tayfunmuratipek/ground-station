@@ -634,7 +634,12 @@ def preview(db_path, config_path, message_id):
 
 def publish_metadata(db_path, config_path, cache):
     import tempfile
-    from app.public_publish import git, PUBLIC_PATH
+    from app.public_publish import (
+        git, PUBLIC_PATH, load_index, page_messages,
+        prepare_products,
+    )
+    from app.public_media_recovery import recover_media
+    import base64
 
     git(cache, "fetch", "--no-tags",
         "origin", "refs/heads/main")
@@ -668,6 +673,19 @@ def publish_metadata(db_path, config_path, cache):
                     raise ValueError("Invalid retraction registry")
 
                 withdrawn = registry["messages"]
+
+            public = checkout / PUBLIC_PATH
+            archive = public / "messages"
+            index = load_index((archive / "index.json").read_bytes())
+            published_messages = {}
+
+            for page in index:
+                for message in page_messages(
+                    page, (archive / page).read_bytes()
+                ):
+                    if message["id"] in published_messages:
+                        raise ValueError("Duplicate archive message")
+                    published_messages[message["id"]] = message
 
             conn = sqlite3.connect(
                 Path(db_path).resolve().as_uri() + "?mode=ro",
@@ -718,6 +736,26 @@ def publish_metadata(db_path, config_path, cache):
 
                         fresh = enricher.enrich(row, segment, jobs)
 
+                        published = published_messages.get(fresh["id"])
+                        recovered = None
+
+                        if published is not None:
+                            recovered = recover_media(row, published)
+
+                        if recovered is not None:
+                            fields, image_data = recovered
+                            dark_path = checkout / "web/assets/dark-lrpt.json"
+                            hidden = set(json.loads(dark_path.read_text()))
+
+                            if any(
+                                item["path"] in hidden
+                                for item in fields["media"]
+                            ):
+                                recovered = None
+                            else:
+                                fresh.update(fields)
+
+                        existing = None
                         if path.exists():
                             existing = json.loads(path.read_text())
 
@@ -734,10 +772,50 @@ def publish_metadata(db_path, config_path, cache):
                                 existing, fresh
                             )
 
-                            if data == existing:
-                                continue
                         else:
-                            data = fresh
+                            data = dict(fresh)
+
+                        media_repaired = False
+
+                        if recovered is not None:
+                            fields, image_data = recovered
+                            previous = existing or {}
+
+                            if not previous.get("media"):
+                                data.update(fields)
+
+                            if all(
+                                data.get(key) == value
+                                for key, value in fields.items()
+                            ):
+                                target = public / fields["media"][0]["path"]
+
+                                if target.is_symlink() or target.parent.is_symlink():
+                                    raise ValueError("Unsafe media path")
+
+                                if target.exists():
+                                    if target.read_bytes() != image_data:
+                                        raise ValueError("Media content mismatch")
+                                else:
+                                    product = {
+                                        **published,
+                                        **fields,
+                                        "_product": base64.b64encode(
+                                            image_data
+                                        ).decode("ascii"),
+                                    }
+                                    prepare_products(public, [product])
+                                    media_repaired = True
+                            else:
+                                # Keep existing media evidence intact.
+                                for key in fields:
+                                    if key in previous:
+                                        data[key] = previous[key]
+                                    else:
+                                        data.pop(key, None)
+
+                        if data == existing and not media_repaired:
+                            continue
 
                         records.append((path, data))
 
@@ -781,7 +859,8 @@ def publish_metadata(db_path, config_path, cache):
 
             if count:
                 git(checkout, "add", "--",
-                    (PUBLIC_PATH / "metadata").as_posix())
+                    (PUBLIC_PATH / "metadata").as_posix(),
+                    (PUBLIC_PATH / "media").as_posix())
 
                 git(checkout, "commit", "-m",
                     f"Enrich {count} reception records")
