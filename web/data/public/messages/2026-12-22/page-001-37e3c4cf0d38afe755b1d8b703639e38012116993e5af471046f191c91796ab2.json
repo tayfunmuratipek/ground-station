@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-22",
+  "messages": [
+    {
+      "id": "msg-11331",
+      "received_at": "2026-12-22T14:25:37.317301+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E21",
+        "norad_id": 64536
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 16,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 16,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+      "payload_hex": "464F3032310481882A6BFFFFC9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797949205,
+        1797949646
+      ]
+    },
+    {
+      "id": "msg-11332",
+      "received_at": "2026-12-22T14:26:33.559567+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E21",
+        "norad_id": 64536
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 99,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 99,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 99 bytes · CRC verified.",
+      "payload_hex": "464F30323103AB882A6B030304001AB0E61EB768E943381326452ABD0A0000F85DB02E075573410180001A382C4CB747021B380A26A71B66180000A4140D789D8573410080001A086614B792B335380A26831B651B0000E913C9787F7F7341C9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797949205,
+        1797949646
+      ]
+    }
+  ]
+}
