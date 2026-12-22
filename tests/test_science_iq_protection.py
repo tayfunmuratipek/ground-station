@@ -21,6 +21,7 @@ class ScienceIQProtectionTests(unittest.TestCase):
         self.db.executescript("""
             CREATE TABLE capture_segments (
                 id INTEGER PRIMARY KEY,
+                started_at TEXT,
                 ended_at TEXT,
                 metadata TEXT
             );
@@ -55,7 +56,7 @@ class ScienceIQProtectionTests(unittest.TestCase):
         }
 
         self.db.execute("""
-            INSERT INTO capture_segments
+            INSERT INTO capture_segments (id, ended_at, metadata)
             VALUES (1, datetime('now', ?), ?)
         """, (f"-{hours} hours", json.dumps(metadata)))
 
@@ -94,6 +95,32 @@ class ScienceIQProtectionTests(unittest.TestCase):
 
     def test_science_eligible_after_24_hours(self):
         self.assertTrue(self.eligible(39444, hours=25))
+
+    def finalized_recovery_eligible(self, hours):
+        self.eligible(39444)
+
+        self.db.execute("""
+            UPDATE capture_segments
+            SET started_at=datetime('now', ?),
+                ended_at=NULL,
+                metadata=json_set(
+                    metadata,
+                    '$.recovery_state', 'finalized',
+                    '$.iq_verified', 1
+                )
+            WHERE id=1
+        """, (f"-{hours} hours",))
+
+        return bool(self.db.execute(
+            "SELECT s.id FROM capture_segments s "
+            "WHERE 1=1 " + SAFE_JOBS
+        ).fetchone())
+
+    def test_finalized_science_recovery_protected_at_23_hours(self):
+        self.assertFalse(self.finalized_recovery_eligible(23))
+
+    def test_finalized_science_recovery_eligible_after_24_hours(self):
+        self.assertTrue(self.finalized_recovery_eligible(25))
 
     def test_decoded_science_still_protected(self):
         self.assertFalse(
