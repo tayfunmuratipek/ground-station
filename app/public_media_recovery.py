@@ -38,12 +38,16 @@ def recover_media(row, published):
         candidate = dict(row)
         candidate["metadata"] = metadata
 
-        if classify(candidate)["publication_status"] == "technical_only":
+        if classify(candidate)["publication_status"] in (
+            "technical_only", "unverified_eligible", "raw_transport_eligible"
+        ):
             return None
 
         verification = metadata.get("verification") or {}
 
-        if verification.get("publication_status") == "technical_only":
+        if verification.get("publication_status") in (
+            "technical_only", "unverified_eligible", "raw_transport_eligible"
+        ):
             return None
 
         blob = metadata.get("satellite_media")

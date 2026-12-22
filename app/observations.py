@@ -45,7 +45,9 @@ def classify(msg):
     if msg.get("decode_status")!="decoded":
         return ("Signal Detected" if meta.get("signal_detected") is True else "Unconfirmed",0,0,None)
     from app.message_verification import classify as verification
-    if verification(msg)["publication_status"]=="technical_only":
+    if verification(msg)["publication_status"] in (
+        "technical_only", "unverified_eligible", "raw_transport_eligible"
+    ):
         return ("Frame Decoded",10,0,None)
     if meta.get("satellite_media"):
         try:

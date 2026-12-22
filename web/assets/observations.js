@@ -5,7 +5,16 @@ const scienceSections = {
   cosmic:'Cosmic Events', lab:'Scientific Experiments', text:'Messages from Space',
   audio:'Voices from Space', telemetry:'Satellite Telemetry', technical:'Technical Archive'
 };
+function isUnverifiedPacket(item) {
+  return [
+    'technical_only',
+    'unverified_eligible',
+    'raw_transport_eligible'
+  ].includes(item.verification?.publication_status);
+}
+
 function measurementCategories(item) {
+  if (isUnverifiedPacket(item)) return [];
   const report = item.observation || {};
 
   const categories = [
@@ -21,6 +30,7 @@ function measurementCategories(item) {
 }
 
 function hasInstrumentReadings(item) {
+  if (isUnverifiedPacket(item)) return false;
   const report = item.observation || {};
 
   return (
@@ -33,6 +43,7 @@ function hasInstrumentReadings(item) {
 }
 
 function classifyItem(item, group) {
+  if (isUnverifiedPacket(item)) return ['technical'];
   const topics = new Set();
   for (const k of measurementCategories(item)) {
     topics.add(({magnetic_field:'magnetic',solar_uv:'solar',solar_euv:'solar',solar_xray:'solar',
@@ -177,7 +188,7 @@ function renderTopic(){
     }).join('');
     return `<article>${media}<div><small>${fmtDate(item.received_at)}</small>
       <h3><a href="${esc(href)}">${esc(g.name)} ↗</a></h3>
-      <p>${esc(item.decoded_message||item.protocol)}</p></div></article>`;
+      <p>${item.verification?.publication_status === 'raw_transport_eligible' ? 'UNVERIFIED · RAW TRANSPORT · ' : item.verification?.publication_status === 'unverified_eligible' ? 'UNVERIFIED · ' : ''}${esc(item.decoded_message||item.protocol)}</p></div></article>`;
   }).join('') || '<p class="empty">No published observations in this category yet.</p>';
   $('science-more').hidden=matches.length<=visibleRows;
 }
@@ -188,7 +199,8 @@ function renderMetrics(rows){
   period.onchange=()=>renderMetrics(catalogue);
   const recent=rows.filter(r=>Date.parse(r.item.received_at)>=Date.now()-Number(period.value)*86400000);
   const distinct=(list,fn)=>new Set(list.map(fn)).size;
-  const science=recent.filter(r=>hasInstrumentReadings(r.item)||r.topics.includes('earth'));
+  const eligible=recent.filter(r=>!isUnverifiedPacket(r.item));
+  const science=eligible.filter(r=>hasInstrumentReadings(r.item)||r.topics.includes('earth'));
   const count=topic=>distinct(recent.filter(r=>r.topics.includes(topic)),r=>r.item.media[0]?.path||r.item.id);
   const ratio=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
   const fallback=lastStation?.observation_rates;
@@ -200,10 +212,12 @@ function renderMetrics(rows){
     'Instrument readings':science.reduce((s,r)=>s+(r.item.observation?.measurement_count||0),0),
     'Confirmed events':count('cosmic'),'Earth images':count('earth'),'Space photographs':count('photo'),
     'Audio recordings':count('audio'),
-    'Interpreted payloads':recent.filter(r=>r.important||r.topics.includes('telemetry')||r.item.telemetry?.type==='orbcomm_ephemeris').length,
+    'Interpreted payloads':eligible.filter(r=>r.important||r.topics.includes('telemetry')||r.item.telemetry?.type==='orbcomm_ephemeris').length,
     'Science data types':new Set(science.flatMap(r=>r.topics.includes('earth')?['earth']:measurementCategories(r.item))).size,
     'Science success':attempts?.attempts?ratio(attempts.successful,attempts.attempts)+' · '+attempts.successful+'/'+attempts.attempts:'—',
-    'Meaningful content':ratio(recent.filter(r=>r.important).length,recent.length)
+    'Unverified packets':recent.filter(r=>r.item.verification?.publication_status==='unverified_eligible').length,
+    'Raw transport records':recent.filter(r=>r.item.verification?.publication_status==='raw_transport_eligible').length,
+    'Meaningful content':ratio(eligible.filter(r=>r.important).length,eligible.length)
   };
   $('insight-values').innerHTML=Object.entries(metrics).map(([k,v])=>`<div><strong>${esc(v)}</strong>${esc(k)}</div>`).join('');
   if(Date.now()-lastCheck>60000){

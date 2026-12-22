@@ -25,7 +25,8 @@ class FinalPublicationVerificationTests(unittest.TestCase):
                     protocol TEXT,
                     metadata TEXT,
                     decoder TEXT,
-                    norad_id INTEGER
+                    norad_id INTEGER,
+                    payload_hex TEXT
                 );
 
                 CREATE TABLE public_publish_queue (
@@ -126,6 +127,128 @@ class FinalPublicationVerificationTests(unittest.TestCase):
 
     def test_lilacsat_removed(self):
         self.add_message(1, protocol="SATYAML.LILACSAT-1")
+        self.assertIsNone(self.queue.next_batch(100))
+        self.assertEqual(self.queued_ids(), [])
+
+    def add_unverified_payload(self, protocol, metadata=None):
+        self.add_message(
+            1,
+            protocol=protocol,
+            metadata=metadata,
+        )
+
+        with self.connect() as con:
+            con.execute(
+                "UPDATE messages SET payload_hex=? WHERE id=1",
+                ("0102030405060708",),
+            )
+
+    def prepare_unverified_queue(self):
+        from app.message_verification import classify
+
+        with self.connect() as con:
+            row = dict(con.execute(
+                "SELECT * FROM messages WHERE id=1"
+            ).fetchone())
+
+            row["metadata"] = json.loads(row["metadata"])
+
+            verification = classify(row)
+
+            queued = {
+                "payload_hex": row["payload_hex"].upper(),
+                "verification": verification,
+                "observation": {
+                    "label": "Frame Decoded",
+                    "science_value": 0,
+                    "quality": 0,
+                },
+            }
+
+            con.execute(
+                "UPDATE public_publish_queue SET message=? WHERE message_id=1",
+                (json.dumps(queued),),
+            )
+
+    def test_missing_unverified_label_rejected(self):
+        self.add_unverified_payload("SATYAML.U482C")
+        self.assertIsNone(self.queue.next_batch(100))
+        self.assertEqual(self.queued_ids(), [])
+
+    def test_stale_unverified_payload_rejected(self):
+        self.add_unverified_payload("SATYAML.U482C")
+        self.prepare_unverified_queue()
+
+        with self.connect() as con:
+            con.execute(
+                "UPDATE messages SET payload_hex='FFFF' WHERE id=1"
+            )
+
+        self.assertIsNone(self.queue.next_batch(100))
+        self.assertEqual(self.queued_ids(), [])
+
+    def test_unverified_telemetry_rejected(self):
+        self.add_unverified_payload("SATYAML.U482C")
+        self.prepare_unverified_queue()
+
+        with self.connect() as con:
+            queued = json.loads(con.execute(
+                "SELECT message FROM public_publish_queue WHERE message_id=1"
+            ).fetchone()[0])
+
+            queued["telemetry"] = {"temperature": 25}
+
+            con.execute(
+                "UPDATE public_publish_queue SET message=? WHERE message_id=1",
+                (json.dumps(queued),),
+            )
+
+        self.assertIsNone(self.queue.next_batch(100))
+        self.assertEqual(self.queued_ids(), [])
+
+    def test_u482c_with_payload_accepted(self):
+        self.add_unverified_payload("SATYAML.U482C")
+        self.prepare_unverified_queue()
+        self.assertIsNotNone(self.queue.next_batch(100))
+        self.assertEqual(self.queued_ids(), [1])
+
+    def test_lilacsat_with_payload_accepted(self):
+        self.add_unverified_payload("SATYAML.LILACSAT-1")
+        self.prepare_unverified_queue()
+        self.assertIsNotNone(self.queue.next_batch(100))
+        self.assertEqual(self.queued_ids(), [1])
+
+    def test_raw_transport_with_payload_accepted(self):
+        self.add_unverified_payload(
+            "SATYAML.LILACSAT-1",
+            {
+                "transport_analysis": {
+                    "status": "raw_transport_chunk"
+                }
+            },
+        )
+        self.prepare_unverified_queue()
+        self.assertIsNotNone(self.queue.next_batch(100))
+        self.assertEqual(self.queued_ids(), [1])
+
+    def test_unverified_crc_failure_removed(self):
+        self.add_unverified_payload(
+            "SATYAML.U482C",
+            {"crc_valid": False},
+        )
+        self.assertIsNone(self.queue.next_batch(100))
+        self.assertEqual(self.queued_ids(), [])
+
+    def test_unverified_manual_quarantine_removed(self):
+        self.add_unverified_payload(
+            "SATYAML.U482C",
+            {
+                "verification": {
+                    "publication_status": "technical_only",
+                    "review_reason": "Manual historical review",
+                }
+            },
+        )
         self.assertIsNone(self.queue.next_batch(100))
         self.assertEqual(self.queued_ids(), [])
 

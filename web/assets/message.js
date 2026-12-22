@@ -878,6 +878,16 @@ function renderMessage(message, previewIndex) {
         moveTelemetryDataPanel();
     });
 
+  const verificationStatus =
+    message.verification?.publication_status;
+
+  const verificationLabel =
+    verificationStatus === 'raw_transport_eligible'
+      ? 'UNVERIFIED · RAW TRANSPORT'
+      : verificationStatus === 'unverified_eligible'
+        ? 'UNVERIFIED'
+        : '';
+
   const satellite = message.satellite || {};
   const rf = message.rf || {};
   const position =
@@ -896,7 +906,7 @@ function renderMessage(message, previewIndex) {
     'Unknown satellite';
 
   $('message-subtitle').textContent =
-    `${satelliteName} · ${date(message.received_at)} · ${message.id}${message.demo ? ' · Demo reception' : ''}`;
+    `${satelliteName} · ${date(message.received_at)} · ${message.id}${message.demo ? ' · Demo reception' : ''}${verificationLabel ? ' · ' + verificationLabel : ''}`;
 
   document.title = `${satelliteName} · Ground Station`;
 
@@ -938,7 +948,7 @@ function renderMessage(message, previewIndex) {
             <h2>${esc(satelliteName)}</h2>
           </div>
           <span class="status-pill">
-            ${esc(message.status || 'RECORDED')}
+            ${esc(verificationLabel || message.status || 'RECORDED')}
           </span>
         </div>
 
@@ -1195,7 +1205,7 @@ async function renderPass(params) {
     return `<details class="pass-reading" name="readings" ${i===0?'open':''}>
       <summary><strong>${esc(date(item.received_at))}</strong>
         <span>${esc(item.protocol || item.decoder_name)} · ${esc(freq(item.frequency_hz))}</span></summary>
-      <div class="reading-body">${scienceReadings(item)}<div class="decoded-message">${esc(item.decoded_message||'Media reception')}</div>
+      <div class="reading-body">${scienceReadings(item)}<div class="decoded-message">${item.verification?.publication_status === 'raw_transport_eligible' ? 'UNVERIFIED · RAW TRANSPORT · ' : item.verification?.publication_status === 'unverified_eligible' ? 'UNVERIFIED · ' : ''}${esc(item.decoded_message||'Media reception')}</div>
         ${instrumentPanel(item.telemetry)}${renderMedia(item.media)}
         <a class="primary-link" href="message.html?${esc(query)}">Full reception record ↗</a>
       </div></details>`;

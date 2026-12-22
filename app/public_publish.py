@@ -98,7 +98,7 @@ def dashboard_passes(previous, added, *, limit=10):
             groups.append(group)
         group["items"].append({k: m[k] for k in (
             "id", "received_at", "archive_page", "frequency_hz", "protocol",
-            "decoded_message", "media", "decoder_name", "telemetry", "observation", "content_type", "image_bounds_wgs84") if k in m})
+            "decoded_message", "media", "decoder_name", "telemetry", "observation", "content_type", "image_bounds_wgs84", "verification") if k in m})
     def order(item):
         return datetime.fromisoformat(item["received_at"]), item["id"]
     for group in groups:
@@ -290,7 +290,8 @@ class PublicationQueue:
             ):
                 continue
 
-            if classify(candidate)["publication_status"] == "technical_only":
+            current_verification = classify(candidate)
+            if current_verification["publication_status"] == "technical_only":
                 continue
 
             if live and not metadata.get("content_text"):
@@ -340,6 +341,55 @@ class PublicationQueue:
                 message["observation"] = summary(candidate,message)
                 message["capture_mode"] = "live"
                 message["pass_window"] = pass_window(row)
+            publication_status = current_verification["publication_status"]
+
+            if publication_status in (
+                "unverified_eligible", "raw_transport_eligible"
+            ):
+                payload = candidate.get("payload_hex")
+
+                if not isinstance(payload, str) or not re.fullmatch(
+                    r"(?:[0-9a-fA-F]{2})+", payload
+                ):
+                    continue
+
+                if text and text.get("public") is not True:
+                    continue
+
+                for key in (
+                    "telemetry", "media", "_product",
+                    "content_type", "image_product",
+                    "image_optimization", "image_bounds_wgs84",
+                    "crc_valid"
+                ):
+                    message.pop(key, None)
+
+                message["payload_hex"] = payload.upper()
+                message["verification"] = {
+                    key: current_verification[key]
+                    for key in (
+                        "publication_status",
+                        "integrity_status",
+                        "identity_status",
+                        "structure_status",
+                        "review_status",
+                        "review_reasons"
+                    )
+                    if key in current_verification
+                }
+
+                message["decoded_message"] = (
+                    "Raw transport data"
+                    if publication_status == "raw_transport_eligible"
+                    else "Unverified packet candidate"
+                ) + f" · {len(payload) // 2} bytes"
+
+                message["observation"] = {
+                    "label": "Frame Decoded",
+                    "science_value": 0,
+                    "quality": 0
+                }
+
             # Both automatic and manual publication need
             # the original encoded media payload.
             if message.get("media"):
@@ -433,7 +483,7 @@ class PublicationQueue:
             candidates = connection.execute("""
                 SELECT q.message_id, q.message AS queued_message,
                        m.decode_status, m.protocol, m.metadata,
-                       m.decoder, m.norad_id
+                       m.decoder, m.norad_id, m.payload_hex
                 FROM public_publish_queue q
                 LEFT JOIN messages m ON m.id = q.message_id
                 WHERE q.batch_id IS NULL
@@ -452,7 +502,10 @@ class PublicationQueue:
 
                     candidate["metadata"] = metadata
 
-                    if classify(candidate)["publication_status"] == "technical_only":
+                    current_verification = classify(candidate)
+                    current_status = current_verification["publication_status"]
+
+                    if current_status == "technical_only":
                         rejected.append((row["message_id"],))
                         continue
 
@@ -460,6 +513,55 @@ class PublicationQueue:
 
                     if not isinstance(queued, dict):
                         raise ValueError("Invalid queued message")
+
+                    queued_verification = queued.get("verification") or {}
+                    queued_status = queued_verification.get("publication_status")
+
+                    restricted_statuses = {
+                        "unverified_eligible",
+                        "raw_transport_eligible",
+                    }
+
+                    if (
+                        current_status in restricted_statuses
+                        or queued_status in restricted_statuses
+                    ):
+                        if queued_status != current_status:
+                            raise ValueError("Stale queued verification status")
+
+                        payload = candidate.get("payload_hex")
+
+                        if not isinstance(payload, str) or not re.fullmatch(
+                            r"(?:[0-9a-fA-F]{2})+", payload
+                        ):
+                            raise ValueError("Invalid unverified payload")
+
+                        if queued.get("payload_hex") != payload.upper():
+                            raise ValueError("Stale queued payload")
+
+                        for key in (
+                            "integrity_status",
+                            "identity_status",
+                            "structure_status",
+                        ):
+                            if queued_verification.get(key) != current_verification.get(key):
+                                raise ValueError("Stale verification evidence")
+
+                        if any(key in queued for key in (
+                            "telemetry", "media", "_product",
+                            "content_type", "crc_valid",
+                            "image_product", "image_optimization",
+                            "image_bounds_wgs84",
+                        )):
+                            raise ValueError("Unverified interpretation")
+
+                        observation = queued.get("observation") or {}
+
+                        if (
+                            observation.get("science_value", 0) != 0
+                            or observation.get("readings")
+                        ):
+                            raise ValueError("Unverified scientific data")
 
                     media = queued.get("media")
                     telemetry = queued.get("telemetry") or {}

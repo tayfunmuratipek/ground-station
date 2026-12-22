@@ -25,7 +25,9 @@ def interpret(message):
     if not app and not ax:
         return
     from app.message_verification import classify
-    if classify(message)["publication_status"]=="technical_only":
+    if classify(message)["publication_status"] in (
+        "technical_only", "unverified_eligible", "raw_transport_eligible"
+    ):
         return
     kind, public, text="text",False,app.get("decoded_text")
     if (message.get("norad_id")==39444 and app.get("decoder")=="funcube_1"

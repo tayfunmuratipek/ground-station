@@ -419,6 +419,15 @@ class PublicMetadata:
 
 
 def public_analysis(meta):
+    verification = meta.get("verification") or {}
+
+    if verification.get("publication_status") in (
+        "technical_only",
+        "unverified_eligible",
+        "raw_transport_eligible",
+    ):
+        return {}
+
     result = {}
 
     protocol = meta.get("protocol_analysis")

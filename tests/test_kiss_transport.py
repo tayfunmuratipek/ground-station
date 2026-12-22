@@ -110,7 +110,7 @@ class InnerKISSTests(unittest.TestCase):
         self.assertEqual(first, [])
         self.assertEqual(second, [])
 
-    def test_candidate_remains_quarantined(self):
+    def test_candidate_publishable_but_unverified(self):
         from app.message_verification import classify
 
         messages = [{
@@ -125,7 +125,7 @@ class InnerKISSTests(unittest.TestCase):
 
         self.assertEqual(
             result["publication_status"],
-            "technical_only",
+            "unverified_eligible",
         )
         self.assertEqual(result["integrity_status"], "unknown")
 

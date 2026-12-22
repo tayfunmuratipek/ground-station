@@ -190,6 +190,14 @@ def format_message(message, base_url, *, limit=1000):
     name = satellite.get("name") or "Unknown satellite"
     lines = [f"🛰 {name}", ""]
 
+    verification = message.get("verification") or {}
+    status = verification.get("publication_status")
+
+    if status == "unverified_eligible":
+        lines.extend(["⚠️ UNVERIFIED", ""])
+    elif status == "raw_transport_eligible":
+        lines.extend(["⚠️ UNVERIFIED · RAW TRANSPORT", ""])
+
     norad = satellite.get("norad_id")
     if norad is not None:
         lines.append(f"NORAD: {norad}")

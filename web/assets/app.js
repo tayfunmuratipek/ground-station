@@ -42,12 +42,21 @@ function passEvents(groups, receptions) {
       mode:reception?.modulation || newest.protocol, snr:reception?.snr_db};
   });
 }
+function packetVerificationLabel(item) {
+  const status = item.verification?.publication_status;
+  if (status === 'raw_transport_eligible')
+    return 'UNVERIFIED · RAW TRANSPORT';
+  if (status === 'unverified_eligible')
+    return 'UNVERIFIED';
+  return '';
+}
+
 function passCards(events) {
   return events.map(e=>`
     <a class="message-card message-card-link pass-card" href="${esc(e.url)}">
       <strong>${esc(e.name)}</strong><span class="pass-date">${esc(e.range)}</span>
       <span class="message-title">${esc(e.protocol||e.decoder_name)} · ${esc(frequency(e.frequency_hz))}</span>
-      <span class="payload">${esc(e.decoded_message||mediaLabel(e)||'')}</span>
+      <span class="payload">${packetVerificationLabel(e) ? esc(packetVerificationLabel(e)) + ' · ' : ''}${esc(e.decoded_message||mediaLabel(e)||'')}</span>
       <span class="card-open">View message details <span>→</span></span>
     </a>`).join('');
 }
@@ -74,7 +83,7 @@ function renderLatest(data, highlights) {
   $('reception-rows').innerHTML = events.map(e=>`<tr>
     <td>${esc(fmtDate(e.received_at,{dateStyle:'short',timeStyle:'medium'}))}</td>
     <td>${esc(e.name)}</td><td>${esc(frequency(e.frequency_hz))}</td>
-    <td>${esc(e.mode)}</td><td><span class="tag good">Decoded</span></td></tr>`).join('') ||
+    <td>${esc(e.mode)}</td><td><span class="tag ${packetVerificationLabel(e) ? '' : 'good'}">${esc(packetVerificationLabel(e) || 'Decoded')}</span></td></tr>`).join('') ||
     '<tr><td colspan="5" class="empty">No receptions recorded yet.</td></tr>';
   $('message-list').innerHTML = passCards(highlights ?? events) || '<div class="empty">No science or media receptions yet.</div>';
   $('signal-list').innerHTML = events.map(e=>`<div class="signal-row">
