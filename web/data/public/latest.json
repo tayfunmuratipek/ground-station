@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-23T16:29:54+00:00",
-  "total_messages": 1118,
+  "updated_at": "2026-12-23T17:02:59+00:00",
+  "total_messages": 1119,
   "receptions": [
+    {
+      "id": "msg-14455",
+      "received_at": "2026-12-23T17:01:03.529000+00:00",
+      "satellite": {
+        "name": "TECHNOSAT",
+        "norad_id": 42829
+      },
+      "frequency_hz": 435950000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-14408",
       "received_at": "2026-12-23T16:26:03.517483+00:00",
@@ -692,24 +704,35 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-12776",
-      "received_at": "2026-12-23T01:39:40.465177+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-14455",
+      "received_at": "2026-12-23T17:01:03.529000+00:00",
+      "satellite": {
+        "name": "TECHNOSAT",
+        "norad_id": 42829
+      },
+      "frequency_hz": 435950000.0,
+      "modulation": "FSK",
+      "protocol": "MOBITEX",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "69f09edd83f3147de861784a73f413748bc4c8a28ddf7c08dfda3e8c0a860dedce628ec09672e24355e3669f9d266b9e796e995edd88ea85018960f32fb53554c8d7e4ca8f4767d50dbf86ce90fb2c572451824426f238f2363b1bd0e63dd5f35362c6b56de5ef6d1ae5628e19df209c86493beb72c56d9974f6092c8631c4fded5c6a667e58e361d0815cc9dd6d5fe55e22c7b5f5e97cbea468500edc95725f58a845434b72c3b7898b32a31173d663c904e56c982cf981813b2a80109eaaff030000bb",
+      "payload_hex": "69F09EDD83F3147DE861784A73F413748BC4C8A28DDF7C08DFDA3E8C0A860DEDCE628EC09672E24355E3669F9D266B9E796E995EDD88EA85018960F32FB53554C8D7E4CA8F4767D50DBF86CE90FB2C572451824426F238F2363B1BD0E63DD5F35362C6B56DE5EF6D1AE5628E19DF209C86493BEB72C56D9974F6092C8631C4FDED5C6A667E58E361D0815CC9DD6D5FE55E22C7B5F5E97CBEA468500EDC95725F58A845434B72C3B7898B32A31173D663C904E56C982CF981813B2A80109EAAFF030000BB",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798045183,
+        1798045648
+      ],
+      "archive_page": "2026-12-23/page-001-f3114454a67c3acc4d9e9e6e3935fa23ec6fec7c46fa8d9bab100ff541c8e01f.json"
+    },
     {
       "id": "msg-14408",
       "received_at": "2026-12-23T16:26:03.517483+00:00",
@@ -2863,57 +2886,32 @@
         1797990073
       ],
       "archive_page": "2026-12-23/page-001-9903d35af30aad3523549f897770e4dcdf4df7b678ac505005d950b5cd0598a9.json"
-    },
-    {
-      "id": "msg-12776",
-      "received_at": "2026-12-23T01:39:40.465177+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2B",
-        "latitude_deg": 18.15809,
-        "longitude_deg": -1.39996,
-        "altitude_km": 695.389,
-        "speed_km_s": 7.1683
-      },
-      "satellite_position": {
-        "latitude": 18.15809,
-        "longitude": -1.39996,
-        "altitude_km": 695.389,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 18.15809°, -1.39996°. Altitude: 695.4 km. Earth-fixed speed: 7.168 km/s.",
-      "payload_hex": "1F2BF96A9E7D7DC2178AEF669D20EDB5D2DC0B0492091E2E",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1797989856,
-        1797990073
-      ],
-      "archive_page": "2026-12-23/page-001-9903d35af30aad3523549f897770e4dcdf4df7b678ac505005d950b5cd0598a9.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:42829",
+      "start": 1798045183,
+      "end": 1798045648,
+      "name": "TECHNOSAT",
+      "items": [
+        {
+          "id": "msg-14455",
+          "received_at": "2026-12-23T17:01:03.529000+00:00",
+          "archive_page": "2026-12-23/page-001-f3114454a67c3acc4d9e9e6e3935fa23ec6fec7c46fa8d9bab100ff541c8e01f.json",
+          "frequency_hz": 435950000.0,
+          "protocol": "MOBITEX",
+          "decoded_message": "69f09edd83f3147de861784a73f413748bc4c8a28ddf7c08dfda3e8c0a860dedce628ec09672e24355e3669f9d266b9e796e995edd88ea85018960f32fb53554c8d7e4ca8f4767d50dbf86ce90fb2c572451824426f238f2363b1bd0e63dd5f35362c6b56de5ef6d1ae5628e19df209c86493beb72c56d9974f6092c8631c4fded5c6a667e58e361d0815cc9dd6d5fe55e22c7b5f5e97cbea468500edc95725f58a845434b72c3b7898b32a31173d663c904e56c982cf981813b2a80109eaaff030000bb",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X28",
       "start": 1798042789,
@@ -4699,40 +4697,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:40054",
-      "start": 1797988411,
-      "end": 1797988709,
-      "name": "AISAT",
-      "items": [
-        {
-          "id": "msg-12726",
-          "received_at": "2026-12-23T01:17:40.259000+00:00",
-          "archive_page": "2026-12-23/page-001-e69e4cb9f6630e606a9354d9e900a8d7cb4b81f1b51844f8b7ca9ccd2582c713.json",
-          "frequency_hz": 437250000.0,
-          "protocol": "SATYAML.U482C",
-          "decoded_message": "Unverified packet candidate · 11 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "unverified_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "u482c_integrity_identity_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 107,
+  "total_passes": 108,
   "total_satellites": 25
 }

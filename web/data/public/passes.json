@@ -2,6 +2,28 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:42829",
+      "start": 1798045183,
+      "end": 1798045648,
+      "name": "TECHNOSAT",
+      "items": [
+        {
+          "id": "msg-14455",
+          "received_at": "2026-12-23T17:01:03.529000+00:00",
+          "archive_page": "2026-12-23/page-001-f3114454a67c3acc4d9e9e6e3935fa23ec6fec7c46fa8d9bab100ff541c8e01f.json",
+          "frequency_hz": 435950000.0,
+          "protocol": "MOBITEX",
+          "decoded_message": "69f09edd83f3147de861784a73f413748bc4c8a28ddf7c08dfda3e8c0a860dedce628ec09672e24355e3669f9d266b9e796e995edd88ea85018960f32fb53554c8d7e4ca8f4767d50dbf86ce90fb2c572451824426f238f2363b1bd0e63dd5f35362c6b56de5ef6d1ae5628e19df209c86493beb72c56d9974f6092c8631c4fded5c6a667e58e361d0815cc9dd6d5fe55e22c7b5f5e97cbea468500edc95725f58a845434b72c3b7898b32a31173d663c904e56c982cf981813b2a80109eaaff030000bb",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X28",
       "start": 1798042789,
       "end": 1798043346,
