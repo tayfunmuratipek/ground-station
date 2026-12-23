@@ -8,6 +8,50 @@
       "name": "ORBCOMM (RF ID 0x28)",
       "items": [
         {
+          "id": "msg-14408",
+          "received_at": "2026-12-23T16:26:03.517483+00:00",
+          "archive_page": "2026-12-23/page-001-a32cf4a63a7acdc34cc17978c0b337e7183e3bd8964c1dce06c89cbd6b50da44.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 30.02756°, -5.87704°. Altitude: 696.5 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x28",
+            "latitude_deg": 30.02756,
+            "longitude_deg": -5.87704,
+            "altitude_km": 696.499,
+            "speed_km_s": 7.166
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-14407",
+          "received_at": "2026-12-23T16:25:59.517483+00:00",
+          "archive_page": "2026-12-23/page-001-a32cf4a63a7acdc34cc17978c0b337e7183e3bd8964c1dce06c89cbd6b50da44.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 30.17827°, -6.08151°. Altitude: 696.5 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x28",
+            "latitude_deg": 30.17827,
+            "longitude_deg": -6.08151,
+            "altitude_km": 696.54,
+            "speed_km_s": 7.166
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
           "id": "msg-14406",
           "received_at": "2026-12-23T16:25:03.482763+00:00",
           "archive_page": "2026-12-23/page-001-c8c164b02e265fbfb333355f7684d568833cff807a7adc2a13b56f4f37b03994.json",
