@@ -2,6 +2,38 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:39430",
+      "start": 1798054861,
+      "end": 1798055352,
+      "name": "GOMX-1",
+      "items": [
+        {
+          "id": "msg-14824",
+          "received_at": "2026-12-23T19:47:20.284000+00:00",
+          "archive_page": "2026-12-23/page-001-24fa9a7252d3751e750a7deb77df8fb43b96af45e4cb159db1e3648f53d58df1.json",
+          "frequency_hz": 437250000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 248 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:44530",
       "start": 1798052891,
       "end": 1798053403,
