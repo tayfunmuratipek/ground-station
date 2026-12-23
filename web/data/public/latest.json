@@ -1,8 +1,56 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-23T09:30:55+00:00",
-  "total_messages": 1108,
+  "updated_at": "2026-12-23T13:32:54+00:00",
+  "total_messages": 1112,
   "receptions": [
+    {
+      "id": "msg-14145",
+      "received_at": "2026-12-23T10:11:18.042956+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-14147",
+      "received_at": "2026-12-23T10:11:03.075148+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-14146",
+      "received_at": "2026-12-23T10:10:48.787276+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-14148",
+      "received_at": "2026-12-23T10:10:33.786700+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-13586",
       "received_at": "2026-12-23T09:28:31.484963+00:00",
@@ -659,69 +707,157 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-12781",
-      "received_at": "2026-12-23T01:39:25.465177+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137800000.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-12772",
-      "received_at": "2026-12-23T01:39:24.465177+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-12771",
-      "received_at": "2026-12-23T01:39:17.524223+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137800000.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-12759",
-      "received_at": "2026-12-23T01:39:16.524223+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-14145",
+      "received_at": "2026-12-23T10:11:18.042956+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBFEE810E22447170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798020179,
+        1798020852
+      ],
+      "archive_page": "2026-12-23/page-001-250e60f41b96fa86a82fafb3d023aa29469aab539773c8ea3211977c2c9cdbeb.json"
+    },
+    {
+      "id": "msg-14147",
+      "received_at": "2026-12-23T10:11:03.075148+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBFEA810E22438170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798020179,
+        1798020852
+      ],
+      "archive_page": "2026-12-23/page-001-250e60f41b96fa86a82fafb3d023aa29469aab539773c8ea3211977c2c9cdbeb.json"
+    },
+    {
+      "id": "msg-14146",
+      "received_at": "2026-12-23T10:10:48.787276+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBFE6810E22429170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798020179,
+        1798020852
+      ],
+      "archive_page": "2026-12-23/page-001-250e60f41b96fa86a82fafb3d023aa29469aab539773c8ea3211977c2c9cdbeb.json"
+    },
+    {
+      "id": "msg-14148",
+      "received_at": "2026-12-23T10:10:33.786700+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBFE2810E2241A170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798020179,
+        1798020852
+      ],
+      "archive_page": "2026-12-23/page-001-250e60f41b96fa86a82fafb3d023aa29469aab539773c8ea3211977c2c9cdbeb.json"
+    },
     {
       "id": "msg-13586",
       "received_at": "2026-12-23T09:28:31.484963+00:00",
@@ -2774,198 +2910,98 @@
         1797990073
       ],
       "archive_page": "2026-12-23/page-001-9903d35af30aad3523549f897770e4dcdf4df7b678ac505005d950b5cd0598a9.json"
-    },
-    {
-      "id": "msg-12781",
-      "received_at": "2026-12-23T01:39:25.465177+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137800000.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2B",
-        "latitude_deg": 17.51746,
-        "longitude_deg": -2.02354,
-        "altitude_km": 695.33,
-        "speed_km_s": 7.1684
-      },
-      "satellite_position": {
-        "latitude": 17.51746,
-        "longitude": -2.02354,
-        "altitude_km": 695.33,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 17.51746°, -2.02354°. Altitude: 695.3 km. Earth-fixed speed: 7.168 km/s.",
-      "payload_hex": "1F2B50703E5C7C72054AA468DD1E8D51D3CD0B049209727E",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1797989856,
-        1797990073
-      ],
-      "archive_page": "2026-12-23/page-001-9903d35af30aad3523549f897770e4dcdf4df7b678ac505005d950b5cd0598a9.json"
-    },
-    {
-      "id": "msg-12772",
-      "received_at": "2026-12-23T01:39:24.465177+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2B",
-        "latitude_deg": 17.47462,
-        "longitude_deg": -2.06487,
-        "altitude_km": 695.33,
-        "speed_km_s": 7.1684
-      },
-      "satellite_position": {
-        "latitude": 17.47462,
-        "longitude": -2.06487,
-        "altitude_km": 695.33,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 17.47462°, -2.06487°. Altitude: 695.3 km. Earth-fixed speed: 7.168 km/s.",
-      "payload_hex": "1F2BA870FE487C38046AC168BD1EBD5BD3CC0B0492093E93",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1797989856,
-        1797990073
-      ],
-      "archive_page": "2026-12-23/page-001-9903d35af30aad3523549f897770e4dcdf4df7b678ac505005d950b5cd0598a9.json"
-    },
-    {
-      "id": "msg-12771",
-      "received_at": "2026-12-23T01:39:17.524223+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137800000.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2B",
-        "latitude_deg": 17.17481,
-        "longitude_deg": -2.35404,
-        "altitude_km": 695.307,
-        "speed_km_s": 7.1685
-      },
-      "satellite_position": {
-        "latitude": 17.17481,
-        "longitude": -2.35404,
-        "altitude_km": 695.307,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 17.17481°, -2.35404°. Altitude: 695.3 km. Earth-fixed speed: 7.168 km/s.",
-      "payload_hex": "1F2B02731EC27BA0FBB98D69D21D3DA2D3C50B0492099FED",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1797989856,
-        1797990073
-      ],
-      "archive_page": "2026-12-23/page-001-9903d35af30aad3523549f897770e4dcdf4df7b678ac505005d950b5cd0598a9.json"
-    },
-    {
-      "id": "msg-12759",
-      "received_at": "2026-12-23T01:39:16.524223+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2B)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2B",
-        "latitude_deg": 17.13189,
-        "longitude_deg": -2.39524,
-        "altitude_km": 695.314,
-        "speed_km_s": 7.1685
-      },
-      "satellite_position": {
-        "latitude": 17.13189,
-        "longitude": -2.39524,
-        "altitude_km": 695.314,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 17.13189°, -2.39524°. Altitude: 695.3 km. Earth-fixed speed: 7.168 km/s.",
-      "payload_hex": "1F2B5773DEAE7B65FAE9AA69B01D3DACD3C40B049209A0F3",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1797989856,
-        1797990073
-      ],
-      "archive_page": "2026-12-23/page-001-a11fecc2ba959116988a991df0bb7f8e9bca7d8087de0f823ad1b0ab689bb24b.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:57794",
+      "start": 1798020179,
+      "end": 1798020852,
+      "name": "TIANQI-23",
+      "items": [
+        {
+          "id": "msg-14145",
+          "received_at": "2026-12-23T10:11:18.042956+00:00",
+          "archive_page": "2026-12-23/page-001-250e60f41b96fa86a82fafb3d023aa29469aab539773c8ea3211977c2c9cdbeb.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-14147",
+          "received_at": "2026-12-23T10:11:03.075148+00:00",
+          "archive_page": "2026-12-23/page-001-250e60f41b96fa86a82fafb3d023aa29469aab539773c8ea3211977c2c9cdbeb.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-14146",
+          "received_at": "2026-12-23T10:10:48.787276+00:00",
+          "archive_page": "2026-12-23/page-001-250e60f41b96fa86a82fafb3d023aa29469aab539773c8ea3211977c2c9cdbeb.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-14148",
+          "received_at": "2026-12-23T10:10:33.786700+00:00",
+          "archive_page": "2026-12-23/page-001-250e60f41b96fa86a82fafb3d023aa29469aab539773c8ea3211977c2c9cdbeb.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X28",
       "start": 1798017620,
@@ -4703,64 +4739,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:57166",
-      "start": 1797974882,
-      "end": 1797975508,
-      "name": "METEOR-M2 3",
-      "items": [
-        {
-          "id": "msg-12335",
-          "received_at": "2026-12-22T21:28:05.700424+00:00",
-          "archive_page": "2026-12-22/page-001-a72dc776454f0d1ca9d9b6b314cb989020e755a7fa7e4fd1c9fd5a6d8d7f794c.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
-          "media": [
-            {
-              "path": "media/c032de7aba088154269e5fa529ae39e04bbf30f3f07359dd2c400d668c1c03c7.png",
-              "label": "Image",
-              "size_bytes": 1909954
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-12147",
-          "received_at": "2026-12-22T21:28:05.700424+00:00",
-          "archive_page": "2026-12-22/page-001-aa1b7e5a137b1805f7190758936ebaccb20bd4a715fe525f55e234263b224d23.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
-          "media": [
-            {
-              "path": "media/e3125110942b1dfc5defb99afc967212af21096fd874e8b03eee35cb754bbd86.png",
-              "label": "Image",
-              "size_bytes": 491018
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 105,
-  "total_satellites": 24
+  "total_passes": 106,
+  "total_satellites": 25
 }
