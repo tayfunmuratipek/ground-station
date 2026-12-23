@@ -2,13 +2,16 @@
   "id": "msg-11326",
   "received_at": "2026-12-22T14:21:48.258015+00:00",
   "satellite": {
-    "cospar_id": "2025-135J"
+    "cospar_id": "2025-135J",
+    "orbit_type": "LEO"
   },
   "rf": {
     "bandwidth_hz": 125000.0,
     "sample_rate_hz": 2000000.0,
     "center_frequency_hz": 400899851.0,
-    "capture_bandwidth_hz": 2000000.0
+    "capture_bandwidth_hz": 2000000.0,
+    "doppler_hz": 8461.24,
+    "doppler_source": "SGP4 prediction"
   },
   "packet_length_bytes": 16,
   "crc_valid": true,
@@ -26,5 +29,16 @@
     "candidate_norad_id": 64536,
     "identity_status": "consistent",
     "science_payload_verified": false
+  },
+  "satellite_position": {
+    "latitude": 35.2527,
+    "longitude": -12.0944,
+    "altitude_km": 508.193,
+    "azimuth_deg": 20.89,
+    "elevation_deg": 25.74,
+    "distance_km": 1025.757,
+    "timestamp": "2026-12-22T14:21:48.258015+00:00",
+    "orbital_elements_epoch": "2026-12-22T13:43:47.901216+00:00",
+    "source": "SGP4 estimate / active.csv"
   }
 }

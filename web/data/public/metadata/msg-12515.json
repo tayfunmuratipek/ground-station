@@ -8,13 +8,16 @@
     "metadata_sources": [
       "https://plan.space/track-record/connecta-t1-2/",
       "https://space.skyrocket.de/doc_sdat/connecta-t1-2.htm"
-    ]
+    ],
+    "orbit_type": "LEO"
   },
   "rf": {
     "sample_rate_hz": 2000000.0,
     "center_frequency_hz": 401525001.0,
     "capture_bandwidth_hz": 2000000.0,
-    "symbol_rate_baud": 1200.0
+    "symbol_rate_baud": 1200.0,
+    "doppler_hz": 5591.83,
+    "doppler_source": "SGP4 prediction"
   },
   "packet_length_bytes": 35,
   "receiver": "RTL-SDR Blog V4L",
@@ -55,5 +58,16 @@
         "value": 41950
       }
     ]
+  },
+  "satellite_position": {
+    "latitude": 24.4999,
+    "longitude": -18.4274,
+    "altitude_km": 354.613,
+    "azimuth_deg": 217.66,
+    "elevation_deg": 32.66,
+    "distance_km": 619.073,
+    "timestamp": "2026-12-22T23:47:16.733000+00:00",
+    "orbital_elements_epoch": "2026-12-22T11:28:02.727840+00:00",
+    "source": "SGP4 estimate / active.csv"
   }
 }
