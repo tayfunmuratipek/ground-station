@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-23",
+  "messages": [
+    {
+      "id": "msg-13195",
+      "received_at": "2026-12-23T05:40:52.209000+00:00",
+      "satellite": {
+        "name": "TAURUS-1 (JINNIUZUO 1)",
+        "norad_id": 44530
+      },
+      "frequency_hz": 435840000.0,
+      "modulation": "BPSK",
+      "protocol": "SATYAML.LILACSAT-1",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Raw transport data · 81 bytes",
+      "payload_hex": "7D12F36A03DEB8AE40298694C7783A95FC6D2D9F3EB2C771F7921D2F258EF9929F5251646EB2317DD5FC17192A71E964C3D898A3277B48F76C8578811920B738782E4D52D5A53604DC0C34B66DCCAD6D3E",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798004029,
+        1798004504
+      ],
+      "verification": {
+        "publication_status": "raw_transport_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "transport_packet_unverified"
+        ]
+      }
+    }
+  ]
+}
