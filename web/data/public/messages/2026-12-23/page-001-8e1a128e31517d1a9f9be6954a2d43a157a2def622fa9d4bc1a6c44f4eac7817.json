@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-23",
+  "messages": [
+    {
+      "id": "msg-13032",
+      "received_at": "2026-12-23T03:32:07.293254+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/d23ff69547e29a059ae23c74f58fa6ffd9cfcdd71b244f33cbcefe142f292eb1.png",
+          "label": "Image",
+          "size_bytes": 1547576
+        }
+      ],
+      "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
+      "image_product": {
+        "kind": "false_color",
+        "variant": "mcir_corrected",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797996722,
+        1797997320
+      ]
+    },
+    {
+      "id": "msg-13033",
+      "received_at": "2026-12-23T03:32:07.293254+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/00c29b1d89a913ac003d9aeabe41d957ee3a4614d59124680d6321ff078e374a.png",
+          "label": "Image",
+          "size_bytes": 408215
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+      "image_product": {
+        "kind": "infrared",
+        "variant": "ch4_enhanced",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797996722,
+        1797997320
+      ]
+    }
+  ]
+}
