@@ -138,32 +138,147 @@ class Meteor(ChannelDecoder):
 
 
 class RadioMode(ChannelDecoder):
+
+    def _recover_lora(self, iq, rate, start, context):
+        from datetime import datetime, timedelta
+        from app.lora_recovery import recover
+
+        packets = recover(
+            iq=iq,
+            rate=rate,
+            frequency=context["frequency_hz"],
+            norad_id=context.get("norad_id"),
+            budget_seconds=90,
+        )
+
+        messages = []
+
+        for packet in packets:
+            if packet.get("crc_valid") is not True:
+                continue
+
+            payload = bytes.fromhex(packet["payload_hex"])
+
+            if not 1 <= len(payload) <= 255:
+                continue
+
+            sf = packet["sf"]
+            captured_at = start
+            burst_seconds = packet.get("burst_seconds")
+            if burst_seconds is not None:
+                base = (
+                    start if isinstance(start, datetime)
+                    else datetime.fromisoformat(
+                        str(start).replace("Z", "+00:00")
+                    )
+                )
+                captured_at = (
+                    base + timedelta(seconds=float(burst_seconds))
+                ).isoformat()
+
+            messages.append({
+                "message_type": "lora_frame",
+                "captured_at": captured_at,
+                "payload_hex": payload.hex(),
+                "message_content": (
+                    f"LoRa SF{sf}, {len(payload)} bytes"
+                ),
+                "metadata": {
+                    **packet,
+                    "crc_valid": True,
+                    "length": len(payload),
+                    "decoder_approach": "recovery",
+                    "timestamp_estimated": burst_seconds is not None,
+                },
+            })
+
+        return messages
+
     def process(self, iq, rate, start, context):
         from app.radio_modes import decode
+
         if context["protocol"] == "LORA":
             import json, sys
+            import os
             from app.lora_scan import ScanLimit
+
+            log = logging.getLogger(__name__)
+            primary_error = None
+
             try:
                 result = subprocess.run(
-                    [sys.executable, "-m", "app.lora_scan", str(iq.resolve()), str(rate),
+                    [sys.executable, "-m", "app.lora_scan",
+                     str(iq.resolve()), str(rate),
                      str(start), str(context["frequency_hz"])],
-                    cwd=Path(__file__).resolve().parents[1], capture_output=True,
+                    cwd=Path(__file__).resolve().parents[1],
+                    capture_output=True,
                     timeout=55, check=True, text=True)
+
+                messages = json.loads(result.stdout)
+
             except subprocess.TimeoutExpired as exc:
-                raise ScanLimit("LoRa worker timed out") from exc
+                primary_error = ScanLimit("LoRa worker timed out")
+                messages = []
+
             except subprocess.CalledProcessError as exc:
-                if exc.returncode == 42:
-                    raise ScanLimit("LoRa candidate budget exhausted") from exc
-                raise RuntimeError("LoRa worker failed: " + exc.stderr[-500:]) from exc
-            messages = json.loads(result.stdout)
-            if messages == []:
-                return []
+                if exc.returncode != 42:
+                    raise RuntimeError(
+                        "LoRa worker failed: " + exc.stderr[-500:]
+                    ) from exc
+
+                primary_error = ScanLimit(
+                    "LoRa candidate budget exhausted"
+                )
+                messages = []
+
+            if not messages:
+                recovery_ready = (
+                    Path(
+                        "/opt/ground-station-decoders/gr-lora-ready"
+                    ).is_file()
+                    or bool(os.environ.get(
+                        "GS_LORA_RECOVERY_PYTHON"
+                    ))
+                )
+
+                if recovery_ready and iq.is_file():
+                    log.info(
+                        "LoRa primary produced no packets; "
+                        "starting recovery"
+                    )
+
+                    messages = self._recover_lora(
+                        iq, rate, start, context
+                    )
+
+                    if messages:
+                        context["_fallback_engine"] = "lora_recovery"
+                        context.pop("_no_output", None)
+
+                        log.info(
+                            "LoRa recovery accepted %d packets",
+                            len(messages),
+                        )
+
+                if not messages:
+                    if primary_error is not None:
+                        raise primary_error
+
+                    return []
+
             from app.ssdv import extend
             from app.frame_tools import enrich
-            enrich(messages,None,context["norad_id"])
-            extend(messages,context,start)
+
+            enrich(messages, None, context["norad_id"])
+            extend(messages, context, start)
+
             return messages
-        return decode(context["protocol"], iq, rate, start, context["frequency_hz"])
+
+        return decode(
+            context["protocol"], iq, rate,
+            start, context["frequency_hz"]
+        )
+
 
 
 def register_special(registry, doppler_at=None, *, audio_review_enabled=False):
