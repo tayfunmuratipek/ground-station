@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-22T23:49:55+00:00",
-  "total_messages": 1039,
+  "updated_at": "2026-12-23T01:19:54+00:00",
+  "total_messages": 1040,
   "receptions": [
+    {
+      "id": "msg-12726",
+      "received_at": "2026-12-23T01:17:40.259000+00:00",
+      "satellite": {
+        "name": "AISAT",
+        "norad_id": 40054
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-12518",
       "received_at": "2026-12-22T23:48:12.766000+00:00",
@@ -614,21 +626,45 @@
       "modulation": "LORA",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-11330",
-      "received_at": "2026-12-22T14:24:39.180398+00:00",
-      "satellite": {
-        "name": "FOSSASAT-2E21",
-        "norad_id": 64536
-      },
-      "frequency_hz": 401700000.0,
-      "modulation": "LORA",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-12726",
+      "received_at": "2026-12-23T01:17:40.259000+00:00",
+      "satellite": {
+        "name": "AISAT",
+        "norad_id": 40054
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 11 bytes",
+      "payload_hex": "BE8FABC01A2135F1867F1E",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1797988411,
+        1797988709
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      },
+      "archive_page": "2026-12-23/page-001-e69e4cb9f6630e606a9354d9e900a8d7cb4b81f1b51844f8b7ca9ccd2582c713.json"
+    },
     {
       "id": "msg-12518",
       "received_at": "2026-12-22T23:48:12.766000+00:00",
@@ -2362,47 +2398,42 @@
         1797949646
       ],
       "archive_page": "2026-12-22/page-001-37e3c4cf0d38afe755b1d8b703639e38012116993e5af471046f191c91796ab2.json"
-    },
-    {
-      "id": "msg-11330",
-      "received_at": "2026-12-22T14:24:39.180398+00:00",
-      "satellite": {
-        "name": "FOSSASAT-2E21",
-        "norad_id": 64536
-      },
-      "frequency_hz": 401700000.0,
-      "modulation": "LORA",
-      "protocol": "LORA",
-      "decoder_name": "lora",
-      "decoder_version": "1",
-      "telemetry": {
-        "type": "lora_frame",
-        "sf": 11,
-        "length": 16,
-        "bandwidth_hz": 125000
-      },
-      "packet_length_bytes": 16,
-      "crc_valid": true,
-      "rf": {
-        "bandwidth_hz": 125000
-      },
-      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
-      "payload_hex": "464F3032310433882A6BFFFFC9090000",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1797949205,
-        1797949646
-      ],
-      "archive_page": "2026-12-22/page-001-003a0fac72ac4ecaa16449f6efa2d0743f6739924a99f87382df43ce80a11894.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:40054",
+      "start": 1797988411,
+      "end": 1797988709,
+      "name": "AISAT",
+      "items": [
+        {
+          "id": "msg-12726",
+          "received_at": "2026-12-23T01:17:40.259000+00:00",
+          "archive_page": "2026-12-23/page-001-e69e4cb9f6630e606a9354d9e900a8d7cb4b81f1b51844f8b7ca9ccd2582c713.json",
+          "frequency_hz": 437250000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 11 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:55012",
       "start": 1797983122,
@@ -3374,88 +3405,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:59051",
-      "start": 1797952083,
-      "end": 1797952704,
-      "name": "METEOR-M2 4",
-      "items": [
-        {
-          "id": "msg-11443",
-          "received_at": "2026-12-22T15:08:08.710316+00:00",
-          "archive_page": "2026-12-22/page-001-6ce98d60a163b7fdc0905bc31d6b6d909f64e492aa080b20834fe3efbb68bbff.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
-          "media": [
-            {
-              "path": "media/4228f4ab9c44a3036921a118c473aa4fc01220a4a0d372555c28a7eacdea5886.png",
-              "label": "Image",
-              "size_bytes": 514042
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-11442",
-          "received_at": "2026-12-22T15:08:08.710316+00:00",
-          "archive_page": "2026-12-22/page-001-6ce98d60a163b7fdc0905bc31d6b6d909f64e492aa080b20834fe3efbb68bbff.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
-          "media": [
-            {
-              "path": "media/0a8e46da724636a029cd7fc70dfe603d189c21cfce1bcb50036abcabb0f9f445.png",
-              "label": "Image",
-              "size_bytes": 2029436
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-11441",
-          "received_at": "2026-12-22T15:08:08.710316+00:00",
-          "archive_page": "2026-12-22/page-001-6ce98d60a163b7fdc0905bc31d6b6d909f64e492aa080b20834fe3efbb68bbff.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
-          "media": [
-            {
-              "path": "media/2b2f33e464b49389830c7de926a6d392a4ac583769b23da01b75a971bd2dadc2.png",
-              "label": "Image",
-              "size_bytes": 547792
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 97,
+  "total_passes": 98,
   "total_satellites": 24
 }
