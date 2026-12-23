@@ -2,6 +2,54 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:64536",
+      "start": 1797992736,
+      "end": 1797993129,
+      "name": "FOSSASAT-2E21",
+      "items": [
+        {
+          "id": "msg-12856",
+          "received_at": "2026-12-23T02:26:48.491472+00:00",
+          "archive_page": "2026-12-23/page-001-0acd19d978bf710ff9a393a598ddec02b81edae9c470e4cbf4dbd93c06a31d8f.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 99 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 99,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-12855",
+          "received_at": "2026-12-23T02:26:48.491472+00:00",
+          "archive_page": "2026-12-23/page-001-0acd19d978bf710ff9a393a598ddec02b81edae9c470e4cbf4dbd93c06a31d8f.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2B",
       "start": 1797989856,
       "end": 1797990073,
