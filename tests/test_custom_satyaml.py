@@ -16,10 +16,11 @@ class CustomSatYAMLTests(unittest.TestCase):
         duplicate=False,
         available=True,
         approved=True,
+        satellite_id=None,
     ):
         registry = DecoderRegistry()
 
-        nid = 101098 if approved else 99999
+        nid = satellite_id or (101098 if approved else 99999)
 
         system_ids = {25544}
 
@@ -120,6 +121,21 @@ class CustomSatYAMLTests(unittest.TestCase):
         )
         self.assertNotIn(
             101098, definition.decoder.custom_profile_ids
+        )
+
+    def test_dekart_overrides_existing_system_profile(self):
+        definition, system_ids = self.register(
+            duplicate=True, satellite_id=46493
+        )
+
+        self.assertIn(46493, system_ids)
+        self.assertIn(46493, definition.decoder.custom_profile_ids)
+        self.assertEqual(
+            definition.decoder.waveforms[46493]["name"],
+            "Custom satellite",
+        )
+        self.assertEqual(
+            definition.carriers[46493], {435900000}
         )
 
     def test_original_supported_ids_not_mutated(self):

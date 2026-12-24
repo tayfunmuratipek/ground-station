@@ -250,6 +250,86 @@ class TestGrSatellitesDecoder(unittest.TestCase):
             with self.assertRaises(GrSatellitesTimeout):
                 self.decoder.decode(iter([bytes(24)]), self.context)
 
+    def test_dekart_profile_and_mobitex_validation(self):
+        import yaml
+        from app.message_archive import normalize_message
+        from app.message_verification import classify
+
+        profile = yaml.safe_load(
+            Path("config/satyaml/DEKART.yml").read_text()
+        )
+
+        self.decoder.waveforms = {46493: profile}
+        self.decoder.custom_profile_ids = {46493}
+
+        context = {
+            **self.context,
+            "norad_id": 46493,
+            "satellite_name": "DEKART",
+            "frequency_hz": 437000000,
+            "protocol": "MOBITEX",
+            "modulation": "FSK",
+            "symbol_rate": 4800,
+        }
+
+        def make_frame(mask):
+            return (
+                bytes([0xEB, 20])
+                + bytes(360)
+                + bytes([0xAA])
+                + mask.to_bytes(4, "little")
+                + bytes([0xBB])
+            )
+
+        def run(**kwargs):
+            selected = yaml.safe_load(
+                Path(kwargs["norad_id"]).read_text()
+            )
+
+            tx = next(iter(selected["transmitters"].values()))
+
+            self.assertEqual(selected["norad"], 46493)
+            self.assertEqual(tx["deviation"], 1200)
+            self.assertEqual(tx["baudrate"], 4800)
+            self.assertEqual(tx["framing"], "Mobitex")
+
+            kwargs["kiss_path"].write_bytes(
+                b"".join(
+                    self.make_kiss_frame(0, make_frame(mask))
+                    for mask in (0, 1, 0xFFFFF)
+                )
+            )
+
+        with patch(
+            "app.gr_satellites_decoder.channel_profile",
+            return_value=None,
+        ), patch.object(
+            self.decoder,
+            "_run_gr_satellites",
+            side_effect=run,
+        ):
+            messages = self.decoder.decode(
+                iter([bytes(24)]), context
+            )
+
+        self.assertEqual(len(messages), 2)
+
+        valid, partial = messages
+
+        self.assertEqual(valid["decode_status"], "decoded")
+        self.assertTrue(valid["metadata"]["crc_valid"])
+
+        self.assertEqual(partial["decode_status"], "partial")
+        self.assertFalse(partial["metadata"]["crc_valid"])
+
+        normalized = normalize_message(partial)
+
+        self.assertEqual(normalized["decode_status"], "partial")
+        self.assertEqual(
+            classify(normalized)["publication_status"],
+            "technical_only",
+        )
+
     def test_successful_decode(self):
         iq_data = bytes([
             100, 0,

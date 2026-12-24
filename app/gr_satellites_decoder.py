@@ -540,6 +540,14 @@ class GrSatellitesDecoder:
                     counts["timed_out"] = 1
                     if not messages:
                         raise timeout_error
+                if (
+                    normalized_metadata["norad_id"] == 46493
+                    and channel_context.get("protocol") == "MOBITEX"
+                ):
+                    from app.mobitex_validation import filter_messages
+
+                    messages = filter_messages(messages, counts)
+
                 if channel_context.get("protocol") == "AX25":
                     valid = []
                     for message in messages:
@@ -584,7 +592,11 @@ class GrSatellitesDecoder:
                         message["metadata"]["decoder_timed_out"] = True
                 counts["accepted"] = len(messages)
                 if not messages and not products:
-                    if counts["kiss"] or counts.get("direwolf"):
+                    if counts.get("mobitex_all_blocks_failed"):
+                        context["_no_output"] = "Mobitex: all blocks failed CRC"
+                    elif counts.get("mobitex_invalid_structure"):
+                        context["_no_output"] = "Mobitex: invalid frame structure"
+                    elif counts["kiss"] or counts.get("direwolf"):
                         context["_no_output"] = "AX25 address or structure rejected"
                     elif counts.get("empty") or counts.get("control"):
                         context["_no_output"] = "KISS control or empty only"
@@ -779,6 +791,7 @@ def register_gr_satellites_decoder(
             61781,   # ASRTU-1
             61784,   # SAMSAT-IONOSPHERE
             66778,   # FORESAIL-1 PRIME
+            46493,   # DEKART
         }
 
         carriers = dict(carriers)
@@ -792,7 +805,8 @@ def register_gr_satellites_decoder(
             if not custom_carriers.get(nid):
                 continue
 
-            if nid in supported_norad_ids:
+            # DEKART requires the corrected 1200 Hz deviation.
+            if nid in supported_norad_ids and nid != 46493:
                 continue
 
             carriers[nid] = custom_carriers[nid]
@@ -800,6 +814,8 @@ def register_gr_satellites_decoder(
 
             if nid in custom_parsers:
                 decoder.parsers[nid] = custom_parsers[nid]
+            elif nid == 46493:
+                decoder.parsers.pop(nid, None)
 
             supported_norad_ids.add(nid)
             decoder.custom_profile_ids.add(nid)
