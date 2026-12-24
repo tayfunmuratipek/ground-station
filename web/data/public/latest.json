@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-24T18:05:06+00:00",
-  "total_messages": 1363,
+  "updated_at": "2026-12-24T18:08:07+00:00",
+  "total_messages": 1364,
   "receptions": [
+    {
+      "id": "msg-17628",
+      "received_at": "2026-12-24T18:04:41.387000+00:00",
+      "satellite": {
+        "name": "TAURUS-1 (JINNIUZUO 1)",
+        "norad_id": 44530
+      },
+      "frequency_hz": 435840000.0,
+      "modulation": "BPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-17626",
       "received_at": "2026-12-24T18:02:53.114000+00:00",
@@ -692,21 +704,45 @@
       "modulation": "FSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-16832",
-      "received_at": "2026-12-24T11:25:31.288000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-17628",
+      "received_at": "2026-12-24T18:04:41.387000+00:00",
+      "satellite": {
+        "name": "TAURUS-1 (JINNIUZUO 1)",
+        "norad_id": 44530
+      },
+      "frequency_hz": 435840000.0,
+      "modulation": "BPSK",
+      "protocol": "SATYAML.LILACSAT-1",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Raw transport data · 81 bytes",
+      "payload_hex": "CDD107EB9E13361B111323A09801E8151AA5F2682DDE677314ABA329D73B2F9BBEA24CE22932CC804D36BEB8D1DC067DB6F503746018B66BEF8286EFF11D56A74162FE266BC3BD63834DD6D0DD6578DF82",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798135114,
+        1798135531
+      ],
+      "verification": {
+        "publication_status": "raw_transport_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "transport_packet_unverified"
+        ]
+      },
+      "archive_page": "2026-12-24/page-001-4961c473e5919dfac477fee24cd3b9be1c11ed3b10212f757e38bf3ffbf540e7.json"
+    },
     {
       "id": "msg-17626",
       "received_at": "2026-12-24T18:02:53.114000+00:00",
@@ -2796,32 +2832,6 @@
         1798111736
       ],
       "archive_page": "2026-12-24/page-001-a94f41f2fc1749311e57ed3c96f5b484ae761eb9aaa47d7ec524d81e64c55b07.json"
-    },
-    {
-      "id": "msg-16832",
-      "received_at": "2026-12-24T11:25:31.288000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046f00010302000000000000004900000000000000000000000000d34641025c610000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087046F00010302000000000000004900000000000000000000000000D34641025C610000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798111513,
-        1798111736
-      ],
-      "archive_page": "2026-12-24/page-001-a94f41f2fc1749311e57ed3c96f5b484ae761eb9aaa47d7ec524d81e64c55b07.json"
     }
   ],
   "demo": false,
@@ -2832,6 +2842,30 @@
       "end": 1798135531,
       "name": "TAURUS-1 (JINNIUZUO 1)",
       "items": [
+        {
+          "id": "msg-17628",
+          "received_at": "2026-12-24T18:04:41.387000+00:00",
+          "archive_page": "2026-12-24/page-001-4961c473e5919dfac477fee24cd3b9be1c11ed3b10212f757e38bf3ffbf540e7.json",
+          "frequency_hz": 435840000.0,
+          "protocol": "SATYAML.LILACSAT-1",
+          "decoded_message": "Raw transport data · 81 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "raw_transport_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "transport_packet_unverified"
+            ]
+          }
+        },
         {
           "id": "msg-17626",
           "received_at": "2026-12-24T18:02:53.114000+00:00",
