@@ -1,0 +1,58 @@
+{
+  "id": "msg-16829",
+  "received_at": "2026-12-24T11:25:30.762000+00:00",
+  "satellite": {
+    "cospar_id": "2023-001D",
+    "orbit_type": "LEO",
+    "type": "IoT communications / Technology demonstration",
+    "operator": "Plan-S",
+    "metadata_sources": [
+      "https://plan.space/track-record/connecta-t1-2/",
+      "https://space.skyrocket.de/doc_sdat/connecta-t1-2.htm"
+    ]
+  },
+  "satellite_position": {
+    "latitude": 32.8795,
+    "longitude": -4.8422,
+    "altitude_km": 352.795,
+    "azimuth_deg": 59.71,
+    "elevation_deg": 11.41,
+    "distance_km": 1230.566,
+    "timestamp": "2026-12-24T11:25:30.762000+00:00",
+    "orbital_elements_epoch": "2026-12-23T22:35:17.295360+00:00",
+    "source": "SGP4 estimate / active.csv"
+  },
+  "rf": {
+    "doppler_hz": 5769.75,
+    "doppler_source": "SGP4 prediction",
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 401525010.0,
+    "capture_bandwidth_hz": 2000000.0,
+    "symbol_rate_baud": 1200.0
+  },
+  "packet_length_bytes": 44,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station",
+  "protocol_analysis": {
+    "protocol": "AX25",
+    "structure_valid": true,
+    "source": {
+      "callsign": "CONT12",
+      "ssid": 0
+    },
+    "destination": {
+      "callsign": "PLANS1",
+      "ssid": 0
+    },
+    "digipeaters": [],
+    "control": "0x03",
+    "pid": "0xF0",
+    "frame_type": "UI",
+    "address_bytes": 14,
+    "header_bytes": 16,
+    "frame_bytes": 44,
+    "information_bytes": 28,
+    "content_type": "binary"
+  }
+}
