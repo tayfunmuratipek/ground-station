@@ -47,12 +47,12 @@ class AudioDecoderTests(unittest.TestCase):
             "app.extra_radio.audio",
             return_value=self.audio,
         ), patch(
-            "app.audio_analysis.analyze_recordings",
-            return_value=[{
+            "app.audio_analysis.analyze_recording",
+            return_value={
                 "classification": "noise",
                 "publish_candidate": False,
                 "verified": False,
-            }],
+            },
         ):
             self.assertEqual(self.process(), [])
 
@@ -66,12 +66,12 @@ class AudioDecoderTests(unittest.TestCase):
             "app.extra_radio.audio",
             return_value=self.audio,
         ), patch(
-            "app.audio_analysis.analyze_recordings",
-            return_value=[{
+            "app.audio_analysis.analyze_recording",
+            return_value={
                 "classification": "speech_candidate",
                 "publish_candidate": True,
                 "verified": False,
-            }],
+            },
         ):
             records = self.process()
 
@@ -122,8 +122,6 @@ class AudioDecoderTests(unittest.TestCase):
                 "text": "AC5650DF",
                 "morse": ".- -.-. ..... -.... ..... ----- -.. ..-.",
                 "support_count": 7,
-                "start_seconds": 2.0,
-                "end_seconds": 6.0,
                 "verified": False,
             },
         }
@@ -132,8 +130,8 @@ class AudioDecoderTests(unittest.TestCase):
             "app.extra_radio.audio",
             return_value=self.audio,
         ), patch(
-            "app.audio_analysis.analyze_recordings",
-            side_effect=[[speech], [morse]],
+            "app.audio_analysis.analyze_recording",
+            side_effect=[speech, morse],
         ):
             records = self.process()
 
@@ -149,7 +147,7 @@ class AudioDecoderTests(unittest.TestCase):
             "app.extra_radio.audio",
             return_value=np.zeros(80000),
         ), patch(
-            "app.audio_analysis.analyze_recordings",
+            "app.audio_analysis.analyze_recording",
         ) as analyze:
             self.assertEqual(self.process(), [])
             analyze.assert_not_called()

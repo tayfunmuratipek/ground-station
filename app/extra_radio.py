@@ -37,9 +37,7 @@ class Audio(ChannelDecoder):
         import base64
         import io
 
-        from app.audio_analysis import analyze_recordings
-        from app.cw_recovery import trim_morse_audio
-        from app.cw_bursts import burst_timestamp
+        from app.audio_analysis import analyze_recording
         from app.live_media import product_type
 
         raw = np.memmap(
@@ -64,181 +62,89 @@ class Audio(ChannelDecoder):
             if scale < 1e-5:
                 continue
 
-            for analysis in analyze_recordings(y, 8000):
+            analysis = analyze_recording(y, 8000)
 
-                if not analysis.get("publish_candidate"):
-                    continue
+            if not analysis.get("publish_candidate"):
+                continue
 
-                kind = analysis["classification"]
+            kind = analysis["classification"]
 
-                if kind not in (
-                    "morse_candidate",
-                    "speech_candidate",
-                    "modulated_signal_candidate",
-                ):
-                    continue
+            if kind not in (
+                "morse_candidate",
+                "speech_candidate",
+                "modulated_signal_candidate",
+            ):
+                continue
 
-                selected_audio = y
-                captured_at = start
-                timestamp_precision = "segment"
+            pcm = np.clip(
+                y * (25000 / scale),
+                -32767,
+                32767,
+            ).astype("<i2")
 
-                if kind == "morse_candidate":
-                    recovery = analysis["cw_recovery"]
+            buffer = io.BytesIO()
 
-                    selected_audio = trim_morse_audio(
-                        y, 8000, recovery
-                    )
+            with wave.open(buffer, "wb") as w:
+                w.setparams((1, 2, 8000, 0, "NONE", "NONE"))
+                w.writeframes(pcm.tobytes())
 
-                    captured_at = burst_timestamp(
-                        start, recovery["start_seconds"]
-                    )
+            data = buffer.getvalue()
 
-                    timestamp_precision = "estimated_burst"
+            if product_type(data) != "wav":
+                continue
 
-                selected_scale = float(
-                    np.percentile(np.abs(selected_audio), 99.9)
+            metadata = {
+                "verified": False,
+                "audio_analysis": analysis,
+                "audio_source": "received_iq",
+                "audio_sideband": side,
+                "timestamp_precision": "segment",
+                "satellite_media": base64.b64encode(data).decode("ascii"),
+            }
+
+            if kind == "morse_candidate":
+                recovery = analysis["cw_recovery"]
+                metadata["cw_recovery"] = recovery
+                content = recovery["text"]
+
+                score = (
+                    3,
+                    len(content),
+                    recovery.get("support_count", 0),
+                    recovery.get("score", 0),
                 )
 
-                if selected_scale < 1e-5:
-                    continue
+            else:
+                content = {
+                    "speech_candidate": "Possible voice transmission",
+                    "modulated_signal_candidate": "Modulated audio signal",
+                }[kind]
 
-                pcm = np.clip(
-                    selected_audio * (25000 / selected_scale),
-                    -32767,
-                    32767,
-                ).astype("<i2")
+                score = (
+                    2 if kind == "speech_candidate" else 1,
+                    analysis.get("structured_seconds", 0),
+                    analysis.get("activity_contrast_db", 0),
+                    0,
+                )
 
-                buffer = io.BytesIO()
-
-                with wave.open(buffer, "wb") as w:
-                    w.setparams((1, 2, 8000, 0, "NONE", "NONE"))
-                    w.writeframes(pcm.tobytes())
-
-                data = buffer.getvalue()
-
-                if product_type(data) != "wav":
-                    continue
-
-                metadata = {
-                    "verified": False,
-                    "audio_analysis": analysis,
-                    "audio_source": "received_iq",
-                    "audio_sideband": side,
-                    "timestamp_precision": timestamp_precision,
-                    "satellite_media": base64.b64encode(data).decode("ascii"),
-                }
-
-                if kind == "morse_candidate":
-                    recovery = analysis["cw_recovery"]
-                    metadata["cw_recovery"] = recovery
-                    content = recovery["text"]
-
-                    score = (
-                        3,
-                        len(content),
-                        recovery.get("support_count", 0),
-                        recovery.get("score", 0),
-                    )
-
-                else:
-                    content = {
-                        "speech_candidate": "Possible voice transmission",
-                        "modulated_signal_candidate": "Modulated audio signal",
-                    }[kind]
-
-                    score = (
-                        2 if kind == "speech_candidate" else 1,
-                        analysis.get("structured_seconds", 0),
-                        analysis.get("activity_contrast_db", 0),
-                        0,
-                    )
-
-                candidates.append((
-                    score,
-                    {
-                        "captured_at": captured_at,
-                        "message_type": (
-                            "morse_candidate"
-                            if kind == "morse_candidate"
-                            else "audio_candidate"
-                        ),
-                        "decode_status": "decoded",
-                        "message_content": content,
-                        "metadata": metadata,
-                    },
-                ))
+            candidates.append((
+                score,
+                {
+                    "captured_at": start,
+                    "message_type": (
+                        "morse_candidate"
+                        if kind == "morse_candidate"
+                        else "audio_candidate"
+                    ),
+                    "decode_status": "decoded",
+                    "message_content": content,
+                    "metadata": metadata,
+                },
+            ))
 
         if not candidates:
             context["_no_output"] = "No meaningful audio detected"
             return []
-
-        morse = [
-            item for item in candidates
-            if item[1]["message_type"] == "morse_candidate"
-        ]
-
-        if morse:
-            accepted = []
-
-            for score, message in sorted(
-                morse, key=lambda item: item[0], reverse=True
-            ):
-                recovery = message["metadata"]["cw_recovery"]
-
-                duplicate = False
-
-                for previous in accepted:
-                    other = previous["metadata"]["cw_recovery"]
-
-                    overlap = max(
-                        0,
-                        min(
-                            recovery["end_seconds"],
-                            other["end_seconds"],
-                        ) - max(
-                            recovery["start_seconds"],
-                            other["start_seconds"],
-                        ),
-                    )
-
-                    shorter = min(
-                        recovery["end_seconds"]
-                        - recovery["start_seconds"],
-                        other["end_seconds"]
-                        - other["start_seconds"],
-                    )
-
-                    carrier = recovery.get(
-                        "tracking_center_hz",
-                        recovery.get("carrier_offset_hz"),
-                    )
-
-                    other_carrier = other.get(
-                        "tracking_center_hz",
-                        other.get("carrier_offset_hz"),
-                    )
-
-                    same_carrier = (
-                        carrier is None
-                        or other_carrier is None
-                        or abs(carrier - other_carrier) <= 100
-                    )
-
-                    if (
-                        shorter > 0
-                        and overlap / shorter >= 0.7
-                        and same_carrier
-                    ):
-                        duplicate = True
-                        break
-
-                if not duplicate:
-                    accepted.append(message)
-
-            return sorted(
-                accepted,
-                key=lambda message: message["captured_at"],
-            )
 
         best = max(candidates, key=lambda item: item[0])[1]
 
