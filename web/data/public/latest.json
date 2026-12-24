@@ -1,8 +1,56 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-24T21:31:30+00:00",
-  "total_messages": 1411,
+  "updated_at": "2026-12-24T23:09:49+00:00",
+  "total_messages": 1415,
   "receptions": [
+    {
+      "id": "msg-18136",
+      "received_at": "2026-12-24T23:06:36.529000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-18135",
+      "received_at": "2026-12-24T23:06:36.386000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-18134",
+      "received_at": "2026-12-24T23:06:36.183000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-18133",
+      "received_at": "2026-12-24T23:06:36.066000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-18042",
       "received_at": "2026-12-24T21:28:20.186563+00:00",
@@ -554,57 +602,113 @@
       "modulation": "CW",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-17664",
-      "received_at": "2026-12-24T18:30:13.028288+00:00",
-      "satellite": {
-        "name": "CUBESAT XI-IV (CO-57)",
-        "norad_id": 27848
-      },
-      "frequency_hz": 436848700.0,
-      "modulation": "CW",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-17628",
-      "received_at": "2026-12-24T18:04:41.387000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-17626",
-      "received_at": "2026-12-24T18:02:53.114000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-17622",
-      "received_at": "2026-12-24T18:01:56.624000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-18136",
+      "received_at": "2026-12-24T23:06:36.529000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f001010000002c00020000000000000000001a5c648c137e14165c64db0000000000070607071acc66",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F001010000002C00020000000000000000001A5C648C137E14165C64DB0000000000070607071ACC66",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798153565,
+        1798153856
+      ],
+      "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json"
+    },
+    {
+      "id": "msg-18135",
+      "received_at": "2026-12-24T23:06:36.386000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047300010301000000000000005d00a2a52d6bd7f4e2002900000003000000c89d000000000e006e018501c8017c0100000000000000000000311c00000000a10000000300000020008b",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087047300010301000000000000005D00A2A52D6BD7F4E2002900000003000000C89D000000000E006E018501C8017C0100000000000000000000311C00000000A10000000300000020008B",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798153565,
+        1798153856
+      ],
+      "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json"
+    },
+    {
+      "id": "msg-18134",
+      "received_at": "2026-12-24T23:06:36.183000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078f0f1d6d8f1f4fdff0955010f000101b396",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0010113000000000078F0F1D6D8F1F4FDFF0955010F000101B396",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798153565,
+        1798153856
+      ],
+      "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json"
+    },
+    {
+      "id": "msg-18133",
+      "received_at": "2026-12-24T23:06:36.066000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047200010300000000000000005000ff86033074d64f0069535c610000000000690100002e00043c0f6acc00afa52d6bb79a2d6b01000000e409000000004604000000000000000084bb",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087047200010300000000000000005000FF86033074D64F0069535C610000000000690100002E00043C0F6ACC00AFA52D6BB79A2D6B01000000E409000000004604000000000000000084BB",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798153565,
+        1798153856
+      ],
+      "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json"
+    },
     {
       "id": "msg-18042",
       "received_at": "2026-12-24T21:28:20.186563+00:00",
@@ -2288,161 +2392,74 @@
         ]
       },
       "archive_page": "2026-12-24/page-001-5646b0ad02f0d46b208303f103182d0d46259b86c4532a52785c82ddaf1c63d7.json"
-    },
-    {
-      "id": "msg-17663",
-      "received_at": "2026-12-24T18:30:13.028288+00:00",
-      "satellite": {
-        "name": "CUBESAT XI-IV (CO-57)",
-        "norad_id": 27848
-      },
-      "frequency_hz": 436847500.0,
-      "modulation": "CW",
-      "protocol": "CW",
-      "decoder_name": "cw",
-      "decoder_version": "1",
-      "decoded_message": "T3E0AF003B",
-      "observation": {
-        "label": "Morse Code Candidate",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798136978,
-        1798137604
-      ],
-      "audio_classification": "morse_candidate",
-      "media": [
-        {
-          "path": "media/8b082a42300d04bc0ba7af5b2c941c102e33849f2accf8b49e514b3b2d4c5712.wav",
-          "label": "Audio",
-          "size_bytes": 936812
-        }
-      ],
-      "verification": {
-        "publication_status": "morse_eligible",
-        "integrity_status": "not_applicable",
-        "identity_status": "unverified",
-        "structure_status": "not_applicable",
-        "review_status": "unverified",
-        "review_reasons": [
-          "received_audio_unverified"
-        ]
-      },
-      "archive_page": "2026-12-24/page-001-5646b0ad02f0d46b208303f103182d0d46259b86c4532a52785c82ddaf1c63d7.json"
-    },
-    {
-      "id": "msg-17628",
-      "received_at": "2026-12-24T18:04:41.387000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "CDD107EB9E13361B111323A09801E8151AA5F2682DDE677314ABA329D73B2F9BBEA24CE22932CC804D36BEB8D1DC067DB6F503746018B66BEF8286EFF11D56A74162FE266BC3BD63834DD6D0DD6578DF82",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798135114,
-        1798135531
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-24/page-001-4961c473e5919dfac477fee24cd3b9be1c11ed3b10212f757e38bf3ffbf540e7.json"
-    },
-    {
-      "id": "msg-17626",
-      "received_at": "2026-12-24T18:02:53.114000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "DCE69F02EE83463E4B0F1DF325BC8EF9D0572F76234F465151D67914FA46A749FA8BC7D84AC5AEB5BD5491428B8661F2EF0D2981C6C1CD15CA69CF8FB2A61E5BF7445DE8BB073737CC37B4E5DE1E415E99",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798135114,
-        1798135531
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-24/page-001-e2bdf8d0bd555f7794f0cb3b8f995b094d75ddb801b1b5a861fc34f8b2f6b86e.json"
-    },
-    {
-      "id": "msg-17625",
-      "received_at": "2026-12-24T18:01:56.624000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Unverified packet candidate · 72 bytes",
-      "payload_hex": "B00BA8FE5593614336084371EB2DCEDA51F5E33453C8EB3102FA269321226B8EADD5D6C90D1E8D13BB2A12A0429297B1D8FBD65C3D0DC743BA8DB75047FB40BF37BB3523BD5343A8",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798135114,
-        1798135531
-      ],
-      "verification": {
-        "publication_status": "unverified_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-24/page-001-e2bdf8d0bd555f7794f0cb3b8f995b094d75ddb801b1b5a861fc34f8b2f6b86e.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:55012",
+      "start": 1798153565,
+      "end": 1798153856,
+      "name": "CONNECTA T1.2",
+      "items": [
+        {
+          "id": "msg-18136",
+          "received_at": "2026-12-24T23:06:36.529000+00:00",
+          "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001010000002c00020000000000000000001a5c648c137e14165c64db0000000000070607071acc66",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-18135",
+          "received_at": "2026-12-24T23:06:36.386000+00:00",
+          "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047300010301000000000000005d00a2a52d6bd7f4e2002900000003000000c89d000000000e006e018501c8017c0100000000000000000000311c00000000a10000000300000020008b",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-18134",
+          "received_at": "2026-12-24T23:06:36.183000+00:00",
+          "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078f0f1d6d8f1f4fdff0955010f000101b396",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-18133",
+          "received_at": "2026-12-24T23:06:36.066000+00:00",
+          "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047200010300000000000000005000ff86033074d64f0069535c610000000000690100002e00043c0f6acc00afa52d6bb79a2d6b01000000e409000000004604000000000000000084bb",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:62391",
       "start": 1798147557,
@@ -4637,40 +4654,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:40054",
-      "start": 1798117852,
-      "end": 1798118292,
-      "name": "AISAT",
-      "items": [
-        {
-          "id": "msg-17131",
-          "received_at": "2026-12-24T13:16:17.358000+00:00",
-          "archive_page": "2026-12-24/page-001-5524f4dbf7633904538a5ca7632c4fdfd384488cbbcaa8cc09634218d9bba846.json",
-          "frequency_hz": 437250000.0,
-          "protocol": "SATYAML.U482C",
-          "decoded_message": "Unverified packet candidate · 251 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "unverified_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "u482c_integrity_identity_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 138,
+  "total_passes": 139,
   "total_satellites": 29
 }

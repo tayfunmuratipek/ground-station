@@ -2,6 +2,70 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:55012",
+      "start": 1798153565,
+      "end": 1798153856,
+      "name": "CONNECTA T1.2",
+      "items": [
+        {
+          "id": "msg-18136",
+          "received_at": "2026-12-24T23:06:36.529000+00:00",
+          "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001010000002c00020000000000000000001a5c648c137e14165c64db0000000000070607071acc66",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-18135",
+          "received_at": "2026-12-24T23:06:36.386000+00:00",
+          "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047300010301000000000000005d00a2a52d6bd7f4e2002900000003000000c89d000000000e006e018501c8017c0100000000000000000000311c00000000a10000000300000020008b",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-18134",
+          "received_at": "2026-12-24T23:06:36.183000+00:00",
+          "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078f0f1d6d8f1f4fdff0955010f000101b396",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-18133",
+          "received_at": "2026-12-24T23:06:36.066000+00:00",
+          "archive_page": "2026-12-24/page-001-3e37fb33230e9dff597919d598e3573fd3032dad66ebe36a051dd03f798677d2.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047200010300000000000000005000ff86033074d64f0069535c610000000000690100002e00043c0f6acc00afa52d6bb79a2d6b01000000e409000000004604000000000000000084bb",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:62391",
       "start": 1798147557,
       "end": 1798147911,
