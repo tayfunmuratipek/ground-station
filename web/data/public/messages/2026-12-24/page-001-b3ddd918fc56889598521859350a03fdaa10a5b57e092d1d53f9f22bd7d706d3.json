@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-24",
+  "messages": [
+    {
+      "id": "msg-17894",
+      "received_at": "2026-12-24T20:15:49.848000+00:00",
+      "satellite": {
+        "name": "GOMX-1",
+        "norad_id": 39430
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 110 bytes",
+      "payload_hex": "4B7F81B0A6739B54EED55A98287B4149A5E591EA475527C184678EE52F4ED12FDD5C226677D49FC05005583CCFCC0CA288D38E68AA278612FF985D52E64DB044072344FD17683C9E66C50C50FC02EE8AAE4A39D735B49D3AC1C8B8D12231AB15253FF7B54FAFA223AE07665CA422",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798143094,
+        1798143501
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    },
+    {
+      "id": "msg-17895",
+      "received_at": "2026-12-24T20:16:44.482000+00:00",
+      "satellite": {
+        "name": "GOMX-1",
+        "norad_id": 39430
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 30 bytes",
+      "payload_hex": "1D17EF3B058387B97FF29C7647BF0EB009656B69514D54E2EDE4C1C89CCE",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798143094,
+        1798143501
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    }
+  ]
+}

@@ -2,6 +2,62 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:39430",
+      "start": 1798143094,
+      "end": 1798143501,
+      "name": "GOMX-1",
+      "items": [
+        {
+          "id": "msg-17895",
+          "received_at": "2026-12-24T20:16:44.482000+00:00",
+          "archive_page": "2026-12-24/page-001-b3ddd918fc56889598521859350a03fdaa10a5b57e092d1d53f9f22bd7d706d3.json",
+          "frequency_hz": 437250000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 30 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        },
+        {
+          "id": "msg-17894",
+          "received_at": "2026-12-24T20:15:49.848000+00:00",
+          "archive_page": "2026-12-24/page-001-b3ddd918fc56889598521859350a03fdaa10a5b57e092d1d53f9f22bd7d706d3.json",
+          "frequency_hz": 437250000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 110 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:44530",
       "start": 1798140899,
       "end": 1798141320,
