@@ -134,6 +134,9 @@ class ParallelDecodeTests(unittest.TestCase):
         self.assertEqual(report["errors"], 1)
         self.assertEqual(len(self.executor.active), 0)
         create_pool.assert_called_once()
+        self.db.recover_pool_decode_jobs.assert_called_once_with(
+            (1, 3, 5)
+        )
 
         self.pool.shutdown.assert_called_once_with(
             wait=True, cancel_futures=True
@@ -178,6 +181,57 @@ class ParallelDecodeTests(unittest.TestCase):
 
         self.assertEqual(report["selected"], 0)
         self.pool.submit.assert_not_called()
+
+
+    def test_submit_failure_recovers_existing_pool_jobs(self):
+        from concurrent.futures.process import BrokenProcessPool
+
+        self.executor.max_workers = 1
+        self.executor.execute_once()
+
+        self.executor.max_workers = 3
+        self.pool.submit.side_effect = BrokenProcessPool(
+            "Submit failed"
+        )
+
+        with patch.object(self.executor, "create_pool"):
+            report = self.executor.execute_once()
+
+        self.assertEqual(report["errors"], 1)
+        self.assertEqual(self.executor.active, {})
+        self.db.recover_pool_decode_jobs.assert_called_once_with(
+            (1,)
+        )
+
+    def test_pool_shutdown_precedes_database_recovery(self):
+        self.executor.execute_once()
+        events = []
+
+        self.pool.shutdown.side_effect = (
+            lambda **kwargs: events.append("shutdown")
+        )
+
+        self.db.recover_pool_decode_jobs.side_effect = (
+            lambda ids: events.append("recover") or len(ids)
+        )
+
+        with patch.object(
+            self.executor,
+            "create_pool",
+            side_effect=lambda: events.append("create") or Mock(),
+        ):
+            self.executor.recover_pool()
+
+        self.assertEqual(
+            events,
+            ["shutdown", "recover", "create"],
+        )
+
+    def test_empty_pool_recovery_is_scoped(self):
+        with patch.object(self.executor, "create_pool"):
+            self.executor.recover_pool()
+
+        self.db.recover_pool_decode_jobs.assert_called_once_with(())
 
 
 if __name__ == "__main__":

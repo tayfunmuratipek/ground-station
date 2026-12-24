@@ -3606,6 +3606,82 @@ def recover_interrupted_decode_jobs(now=None):
 
     return recovered
 
+
+def recover_pool_decode_jobs(job_ids, now=None):
+    """Recover only jobs belonging to a stopped decoder pool."""
+    job_ids = tuple(sorted({int(i) for i in job_ids}))
+    if not job_ids:
+        return 0
+    placeholders = ','.join('?' for _ in job_ids)
+
+    if now is None:
+        now_dt = datetime.now(timezone.utc)
+    elif isinstance(now, datetime):
+        now_dt = now
+    else:
+        now_dt = datetime.fromisoformat(str(now))
+
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=timezone.utc)
+
+    now_dt = now_dt.astimezone(timezone.utc)
+    now = now_dt.isoformat()
+
+    recovered = 0
+
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        jobs = connection.execute(
+            """
+            SELECT id, attempt_count
+            FROM decode_jobs
+            WHERE status = 'processing'
+              AND id IN (""" + placeholders + """)
+            ORDER BY id ASC
+            """,
+            job_ids,
+        ).fetchall()
+
+        for job in jobs:
+            attempt_count = int(job["attempt_count"])
+            next_retry_at = None
+
+            if attempt_count < MAX_DECODE_ATTEMPTS:
+                delay = DECODE_RETRY_DELAYS_SECONDS.get(
+                    attempt_count,
+                    60,
+                )
+
+                next_retry_at = (
+                    now_dt + timedelta(seconds=delay)
+                ).isoformat()
+
+            cursor = connection.execute(
+                """
+                UPDATE decode_jobs
+                SET
+                    status = 'failed',
+                    last_error = ?,
+                    next_retry_at = ?,
+                    completed_at = ?,
+                    updated_at = ?
+                WHERE id = ?
+                  AND status = 'processing'
+                """,
+                (
+                    "Decode interrupted by decoder process pool failure.",
+                    next_retry_at,
+                    now,
+                    now,
+                    job["id"],
+                ),
+            )
+
+            recovered += cursor.rowcount
+
+    return recovered
+
 def recover_stale_decode_jobs(
     now=None, timeout_seconds=1200, *, active_job_ids=(),
 ):

@@ -69,9 +69,25 @@ class ParallelDecodeExecutor:
 
         return True
 
-    def recover_pool(self):
-        logger.error("Decoder process pool broken; rebuilding")
+    def recover_pool(self, interrupted_job_ids=()):
+        affected = tuple(sorted(
+            set(self.active).union(interrupted_job_ids)
+        ))
+
+        logger.error(
+            "Decoder process pool broken; rebuilding; affected jobs=%s",
+            affected,
+        )
+
         self.pool.shutdown(wait=True, cancel_futures=True)
+
+        recovered = database.recover_pool_decode_jobs(affected)
+
+        logger.info(
+            "Decoder pool recovery completed: %s job(s) recovered",
+            recovered,
+        )
+
         self.active.clear()
         self.pool = self.create_pool()
 
@@ -118,7 +134,7 @@ class ParallelDecodeExecutor:
 
             except BrokenProcessPool:
                 report["errors"] += 1
-                self.recover_pool()
+                self.recover_pool(interrupted_job_ids=(job_id,))
                 return report
 
             except Exception:
