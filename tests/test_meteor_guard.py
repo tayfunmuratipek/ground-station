@@ -13,7 +13,7 @@ class MeteorGuard(unittest.TestCase):
         self.db.executescript("""
             CREATE TABLE listening_tasks(norad_id,status,center_frequency_hz,rise_at,set_at);
             CREATE TABLE capture_sessions(status,planned_start_at,planned_end_at,metadata);
-            CREATE TABLE decode_jobs(id,status,decoder_name,attempt_count,next_retry_at,created_at);
+            CREATE TABLE decode_jobs(id,status,decoder_name,attempt_count,next_retry_at,created_at, capture_segment_id INTEGER, norad_id INTEGER, decode_context TEXT DEFAULT '{}', frame_counts TEXT, last_error TEXT, completed_at TEXT, updated_at TEXT);
         """)
         mock = patch.object(database, 'get_connection', return_value=self.db)
         mock.start()
@@ -39,7 +39,7 @@ class MeteorGuard(unittest.TestCase):
 
     def test_new_weather_before_due_weather_before_other_work(self):
         self.db.executescript("""
-            INSERT INTO decode_jobs VALUES(1,'pending','orbcomm',0,NULL,1),
+            INSERT INTO decode_jobs (id,status,decoder_name,attempt_count,next_retry_at,created_at) VALUES(1,'pending','orbcomm',0,NULL,1),
             (2,'failed','satdump',1,'2026-12-20',2),
             (3,'pending','satdump',0,NULL,3),
             (4,'failed','satdump',1,'2026-12-22',4);
@@ -50,7 +50,7 @@ class MeteorGuard(unittest.TestCase):
 
     def test_orbcomm_always_last(self):
         self.db.executescript("""
-            INSERT INTO decode_jobs VALUES
+            INSERT INTO decode_jobs (id,status,decoder_name,attempt_count,next_retry_at,created_at) VALUES
             (1,'pending','orbcomm',0,NULL,1),
             (2,'pending','cw',0,NULL,2),
             (3,'pending','lora',0,NULL,3),
@@ -81,7 +81,7 @@ class MeteorGuard(unittest.TestCase):
 
     def test_orbcomm_runs_when_alone(self):
         self.db.execute("""
-            INSERT INTO decode_jobs VALUES
+            INSERT INTO decode_jobs (id,status,decoder_name,attempt_count,next_retry_at,created_at) VALUES
             (1,'pending','orbcomm',0,NULL,1)
         """)
 

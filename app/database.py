@@ -3346,11 +3346,75 @@ def start_decode_job(job_id):
     return claim_decode_job(job_id) is not None
 
 
+
+def _meteor_frequency_policy(connection, now):
+    """Finalize unnecessary M2-4 frequency hypotheses."""
+    connection.execute("""
+        UPDATE decode_jobs
+        SET status='unsupported',
+            last_error='Meteor frequency policy: skipped',
+            next_retry_at=NULL,
+            completed_at=?,
+            updated_at=?
+        WHERE norad_id=59051
+          AND decoder_name='satdump'
+          AND status IN ('pending', 'failed')
+          AND (
+            json_extract(decode_context, '$.context.frequency_hz')=137912500
+            OR (
+                json_extract(decode_context, '$.context.frequency_hz')=137100000
+                AND EXISTS (
+                    SELECT 1 FROM decode_jobs AS primary_job
+                    WHERE primary_job.capture_segment_id=decode_jobs.capture_segment_id
+                      AND primary_job.norad_id=59051
+                      AND primary_job.decoder_name='satdump'
+                      AND json_extract(primary_job.decode_context,
+                          '$.context.frequency_hz')=137900000
+                      AND primary_job.status NOT IN ('pending', 'processing')
+                      AND (
+                          primary_job.status='decoded'
+                          OR COALESCE(json_extract(primary_job.frame_counts,
+                              '$.cadu_valid'), 0)>0
+                          OR COALESCE(json_extract(primary_job.frame_counts,
+                              '$.cadu_merged'), 0)>0
+                      )
+                )
+            )
+          )
+    """, (now, now))
+
+
+_METEOR_FALLBACK_READY = """
+    AND NOT (
+        norad_id=59051
+        AND decoder_name='satdump'
+        AND COALESCE(json_extract(decode_context,
+            '$.context.frequency_hz'), 0)=137100000
+        AND EXISTS (
+            SELECT 1 FROM decode_jobs AS primary_job
+            WHERE primary_job.capture_segment_id=decode_jobs.capture_segment_id
+              AND primary_job.norad_id=59051
+              AND primary_job.decoder_name='satdump'
+              AND json_extract(primary_job.decode_context,
+                  '$.context.frequency_hz')=137900000
+              AND (
+                  primary_job.status IN ('pending', 'processing')
+                  OR (
+                      primary_job.status='failed'
+                      AND primary_job.next_retry_at IS NOT NULL
+                  )
+              )
+        )
+    )
+"""
+
+
 def claim_decode_job(job_id):
     now = datetime.now(timezone.utc).isoformat()
 
     with get_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
+        _meteor_frequency_policy(connection, now)
 
         cursor = connection.execute(
             """
@@ -3374,6 +3438,7 @@ def claim_decode_job(job_id):
                         AND next_retry_at <= ?
                     )
               )
+            """ + _METEOR_FALLBACK_READY + """
             RETURNING attempt_count
             """,
             (
@@ -3668,6 +3733,7 @@ def get_retryable_decode_jobs(
     limit = max(1, int(limit))
 
     with get_connection() as connection:
+        _meteor_frequency_policy(connection, str(now))
         rows = connection.execute(
             """
             SELECT *
@@ -3682,6 +3748,7 @@ def get_retryable_decode_jobs(
                         AND next_retry_at <= ?
                     )
               )
+            """ + _METEOR_FALLBACK_READY + """
             ORDER BY CASE
                 WHEN status = 'pending'
                      AND decoder_name = 'satdump' THEN 0

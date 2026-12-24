@@ -86,6 +86,8 @@ class CapturePipeline:
                     continue
 
                 for candidate in candidates:
+                    if norad == 59051 and candidate == 137_912_500:
+                        continue
                     if not low + 100_000 <= candidate <= high - 100_000:
                         continue
 
@@ -110,6 +112,15 @@ class CapturePipeline:
         contexts = build_decoder_contexts({
             "transmitters": with_image_carrier(transmitters, center, rate),
         })
+
+        contexts = [
+            ctx for ctx in contexts
+            if not (
+                ctx.get("norad_id") == 59051
+                and ctx.get("protocol") == "LRPT"
+                and ctx.get("frequency_hz") == 137912500
+            )
+        ]
 
         registry = getattr(self.decoder_pipeline, "registry", None)
         if enqueue_only and contexts and isinstance(registry, DecoderRegistry):

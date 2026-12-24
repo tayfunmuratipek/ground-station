@@ -40,6 +40,7 @@ class Meteor(ChannelDecoder):
         fallback = []
         try:
             products = attempt(recording, raw, context, counts, self.doppler_at)
+            counts["cadu_valid"] = int(counts.get("cadu_merged", 0))
             if products and counts.get("merged_strip_width"):
                 fallback = products
             elif products:
@@ -51,6 +52,14 @@ class Meteor(ChannelDecoder):
             products = super().decode(iq_chunks, context)
         except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
             if not fallback:
+                persisted = context.setdefault("_frame_counts", {})
+                valid = max(
+                    persisted.get("cadu_valid", 0),
+                    counts.get("cadu_valid", 0),
+                    counts.get("cadu_merged", 0),
+                )
+                persisted.update(counts)
+                persisted["cadu_valid"] = valid
                 raise
             logging.getLogger(__name__).warning("Keeping merged strip after tracked trial failed: %s", exc)
             counts["tracked_failed"] = 1
@@ -59,7 +68,14 @@ class Meteor(ChannelDecoder):
                 products[0]["metadata"].get("lrpt_strip", {}).get("width", 1569) < counts["merged_strip_width"]):
             products = fallback
             context.pop("_no_output", None)
-        context.setdefault("_frame_counts", {}).update(counts)
+        persisted = context.setdefault("_frame_counts", {})
+        valid = max(
+            persisted.get("cadu_valid", 0),
+            counts.get("cadu_valid", 0),
+            counts.get("cadu_merged", 0),
+        )
+        persisted.update(counts)
+        persisted["cadu_valid"] = valid
         if not products and counts.get("cadu_merged"):
             context["_no_output"] = "Meteor CADU without supported image"
         return products
@@ -100,6 +116,9 @@ class Meteor(ChannelDecoder):
                     for path in paths:
                         ingest(pool, path)
                     vcid5 = sum(frame is not None for frame in pool.values())
+                    counts["cadu_valid"] = max(
+                        counts.get("cadu_valid", 0), vcid5
+                    )
                     if not vcid5:
                         continue
                     from app.meteor_media import collect_meteor

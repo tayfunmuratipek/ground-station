@@ -73,7 +73,8 @@ class RuntimePlanner:
 
         # Override when the spacecraft operator changes its active downlink.
         self.lrpt = {entry.strip() for entry in os.environ.get(
-            "GS_LRPT_CHANNELS", "59051:137100000,59051:137900000,59051:137912500,57166:137100000,57166:137900000,57166:137912500").split(",")}
+            "GS_LRPT_CHANNELS", "59051:137100000,59051:137900000,57166:137100000,57166:137900000,57166:137912500").split(",")}
+        self.lrpt.discard("59051:137912500")
         self.selector = RFWindowSelector(
             bandwidth_hz=self.bandwidth_hz,
             lookahead_seconds=self.lookahead_seconds,
@@ -245,7 +246,10 @@ class RuntimePlanner:
                 )
                 primary = [
                     t for t in meteor
-                    if t["center_frequency_hz"] == primary_frequency
+                    if t["center_frequency_hz"] == (
+                        137900000 if t["norad_id"] == 59051
+                        else primary_frequency
+                    )
                 ]
                 # Give recordings with a data decoder priority over voice-only tasks.
                 digital = [t for t in active if any(

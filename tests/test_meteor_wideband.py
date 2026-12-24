@@ -72,13 +72,17 @@ class MeteorWidebandTests(unittest.TestCase):
             for call in decoder.process_recording.call_args_list
         ]
 
-    def assert_three_channels(self, calls, norad):
-        self.assertEqual(len(calls), 3)
+    def assert_expected_channels(self, calls, norad):
+        expected = (
+            {137_100_000, 137_900_000}
+            if norad == 59051 else CHANNELS
+        )
+        self.assertEqual(len(calls), len(expected))
         self.assertEqual(calls[0]["context"]["frequency_hz"], 137900000)
 
         self.assertEqual(
             {call["context"]["frequency_hz"] for call in calls},
-            CHANNELS,
+            expected,
         )
 
         for call in calls:
@@ -97,13 +101,13 @@ class MeteorWidebandTests(unittest.TestCase):
             )
             self.assertTrue(call["enqueue_only"])
 
-    def test_meteor_m2_4_three_channels(self):
-        self.assert_three_channels(
+    def test_meteor_m2_4_two_channels(self):
+        self.assert_expected_channels(
             self.dispatch(norad=59051), 59051
         )
 
     def test_meteor_m2_3_three_channels(self):
-        self.assert_three_channels(
+        self.assert_expected_channels(
             self.dispatch(
                 norad=57166,
                 frequency=137_900_000,
@@ -112,7 +116,7 @@ class MeteorWidebandTests(unittest.TestCase):
         )
 
     def test_duplicate_transmitters(self):
-        self.assert_three_channels(
+        self.assert_expected_channels(
             self.dispatch(duplicate=True), 59051
         )
 
