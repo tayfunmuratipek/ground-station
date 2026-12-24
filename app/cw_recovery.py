@@ -290,19 +290,52 @@ def recover_static(iq, rate):
     }
 
 
+def trim_morse_audio(audio, rate, result, origin_seconds=0.0):
+    """Preserve received Morse with two seconds of context."""
+    import math
+
+    try:
+        start = float(result["start_seconds"]) - origin_seconds
+        end = float(result["end_seconds"]) - origin_seconds
+    except (KeyError, TypeError, ValueError):
+        return audio
+
+    duration = len(audio) / rate
+
+    if not (
+        math.isfinite(start)
+        and math.isfinite(end)
+        and 0 <= start < end <= duration + 1 / rate
+    ):
+        return audio
+
+    first = max(0, math.floor((start - 2.0) * rate))
+    last = min(len(audio), math.ceil((end + 2.0) * rate))
+
+    if last - first < rate * 2:
+        return audio
+
+    return audio[first:last]
+
+
 def recovered_audio(iq, rate, result):
     """Demodulate actual received IQ, not synthesized Morse."""
 
+    origin_seconds = 0.0
     if result.get("recovery_method") == "adaptive_carrier":
         from app.cw_adaptive import apply_track
 
         a = result["burst_start_sample"]
         b = result["burst_end_sample"]
+        original_a = a
+        a = max(0, a - int(2 * rate))
+        b = min(len(iq), b + int(2 * rate))
+        origin_seconds = a / rate
 
         iq = apply_track(
             iq[a:b],
             rate,
-            result["tracking_times"],
+            np.asarray(result["tracking_times"]) + (original_a - a) / rate,
             result["tracking_frequencies"],
         )
 
@@ -340,6 +373,10 @@ def recovered_audio(iq, rate, result):
         filtered * np.exp(
             2j * np.pi * 700 * seconds
         )
+    )
+
+    audio = trim_morse_audio(
+        audio, rate, result, origin_seconds
     )
 
     scale = max(
