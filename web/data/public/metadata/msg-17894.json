@@ -1,0 +1,37 @@
+{
+  "id": "msg-17894",
+  "received_at": "2026-12-24T20:15:49.848000+00:00",
+  "satellite": {
+    "cospar_id": "2013-066Q",
+    "orbit_type": "LEO",
+    "type": "Technology demonstration / Air traffic monitoring",
+    "operator": "GomSpace",
+    "metadata_sources": [
+      "https://www.nanosats.eu/sat/gomx-1",
+      "https://space.skyrocket.de/doc_sdat/gomx-1.htm"
+    ]
+  },
+  "satellite_position": {
+    "latitude": 27.3703,
+    "longitude": -26.1075,
+    "altitude_km": 588.081,
+    "azimuth_deg": 268.32,
+    "elevation_deg": 23.29,
+    "distance_km": 1246.97,
+    "timestamp": "2026-12-24T20:15:49.848000+00:00",
+    "orbital_elements_epoch": "2026-12-23T22:19:50.242368+00:00",
+    "source": "SGP4 estimate / amateur.csv"
+  },
+  "rf": {
+    "doppler_hz": -2956.75,
+    "doppler_source": "SGP4 prediction",
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 436390412.0,
+    "capture_bandwidth_hz": 2000000.0,
+    "symbol_rate_baud": 4800.0
+  },
+  "packet_length_bytes": 110,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station"
+}
