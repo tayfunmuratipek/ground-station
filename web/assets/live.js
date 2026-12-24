@@ -114,6 +114,7 @@ function build(){
   const queue=data.jobs.filter(queueJob).sort((a,b)=>Number(b.status==='processing')-Number(a.status==='processing')||a.queued-b.queued);
   cards(active,reserved,queue);
   decoderReport(data.decoders);
+  healthReport(data.system_health);
   const sessions=data.sessions.map(s=>{
     const jobs=data.jobs.filter(j=>j.session===s.id);
     const results=data.results.filter(r=>r.session===s.id);
@@ -263,4 +264,96 @@ function decoderReport(metrics) {
         '<div class="meta">'+(pct===null?'No finished jobs':esc(item.decoded)+' of '+esc(item.finished)+' decoded')+
         ' · '+esc(item.open)+' open</div><div class="decoder-causes">'+(reasons||'—')+'</div></div>';
     }).join('');
+}
+
+
+function healthReport(health) {
+  const grid = $('health-grid');
+  const note = $('health-note');
+  if (!grid || !note) return;
+
+  if (!health) {
+    grid.innerHTML = '';
+    note.textContent = 'System measurements unavailable.';
+    return;
+  }
+
+  const valid = Number.isFinite;
+  const gb = n => valid(n) ? (n / 1e9).toFixed(1) + ' GB' : 'Unavailable';
+  const pct = n => valid(n) ? Math.min(100, Math.max(0, n)) : null;
+  const percent = n => pct(n) === null ? 'Unavailable' : pct(n).toFixed(1) + '%';
+
+  function card(name, value, detail='', usage=null, level='') {
+    const p = pct(usage);
+    const tone = p !== null && p >= 90 ? 'critical' :
+                 p !== null && p >= 75 ? 'caution' : '';
+    return '<article class="health-card '+level+'">'+
+      '<div class="health-label">'+esc(name)+'</div>'+
+      '<div class="health-value">'+esc(value)+'</div>'+
+      (p === null ? '' :
+        '<progress class="'+tone+'" aria-label="'+esc(name)+
+        '" max="100" value="'+p+'"></progress>')+
+      '<div class="health-detail">'+esc(detail)+'</div></article>';
+  }
+
+  const temp = health.cpu_temperature_c;
+  const tempLevel = !valid(temp) ? '' :
+                    temp >= 80 ? 'critical' :
+                    temp >= 70 ? 'caution' : '';
+
+  const mem = health.memory;
+  const power = health.power;
+  const up = health.uptime_seconds;
+  const uptimeText = valid(up) ?
+    Math.floor(up/86400)+'d '+Math.floor(up%86400/3600)+'h '+
+    Math.floor(up%3600/60)+'m' : 'Unavailable';
+
+  const load = health.load_average;
+  const cards = [
+    card('CPU usage', percent(health.cpu_percent),
+      valid(health.cpu_cores) ? health.cpu_cores+' CPU cores' : '',
+      health.cpu_percent),
+
+    card('CPU temperature',
+      valid(temp) ? temp.toFixed(1)+'°C' : 'Unavailable',
+      !valid(temp) ? '' : temp >= 80 ? 'High temperature' :
+      temp >= 70 ? 'Elevated temperature' : 'Normal temperature',
+      null, tempLevel),
+
+    card('RAM usage',
+      mem ? gb(mem.used_bytes)+' / '+gb(mem.total_bytes) : 'Unavailable',
+      mem ? gb(mem.available_bytes)+' available · '+percent(mem.percent) : '',
+      mem?.percent),
+
+    ...((Array.isArray(health.storage) ? health.storage : []).map(d =>
+      card(d.label, gb(d.available_bytes)+' free',
+        gb(d.total_bytes)+' total · '+percent(d.percent)+' occupied',
+        d.percent))),
+
+    card('System uptime', uptimeText),
+
+    card('CPU load',
+      Array.isArray(load) && load.length === 3 && load.every(valid) ?
+        load.map(v=>v.toFixed(2)).join(' / ') : 'Unavailable',
+      '1 / 5 / 15 minute averages'),
+
+    card('Power supply',
+      !power ? 'Unavailable' : power.undervoltage ? 'Undervoltage' : 'Normal',
+      power?.historical_undervoltage ? 'Undervoltage recorded since boot' : '',
+      null, power?.undervoltage ? 'critical' : ''),
+
+    card('CPU throttling',
+      !power ? 'Unavailable' :
+        power.throttled || power.frequency_capped || power.thermal_limit ?
+        'Active' : 'Not detected',
+      power?.historical_throttling ? 'Throttling recorded since boot' : '',
+      null, power && (power.throttled || power.frequency_capped ||
+        power.thermal_limit) ? 'caution' : '')
+  ];
+
+  grid.innerHTML = cards.join('');
+  note.textContent = valid(health.measured_at) ?
+    'Latest measurement · '+stamp(health.measured_at)+
+    ' · Updated with the station journal' :
+    'Updated with the station journal';
 }

@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 
 from app.public_export import public_message, public_telemetry
+from app.system_health import snapshot as system_health_snapshot
 
 
 def reason(error):
@@ -312,7 +313,7 @@ def snapshot(path, now, receiver, planner=None):
         if approved and row["message_id"]:
             result["summary"] = public_message(row, False)["decoded_message"]
         results.append(result)
-    return dict(version=1, observation_rates=rates, generated=int(now.timestamp()), receiver=receiver,
+    return dict(version=1, system_health=system_health_snapshot(), observation_rates=rates, generated=int(now.timestamp()), receiver=receiver,
                 decoders=decoder_metrics(work,int(now.timestamp())),
                 sessions=events, jobs=work, results=results, candidates=upcoming)
 

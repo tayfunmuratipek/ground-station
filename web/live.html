@@ -7,8 +7,8 @@
   <title>Live operations · Ground Station</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/styles.css?v=20261224-audio1">
-  <link rel="stylesheet" href="assets/live.css?v=20261224-audio1">
-  <script defer src="assets/live.js?v=20261224-audio1"></script>
+  <link rel="stylesheet" href="assets/live.css?v=20261224-health1">
+  <script defer src="assets/live.js?v=20261224-health1"></script>
 </head>
 <body>
 <div class="shell">
@@ -36,6 +36,13 @@
         <p class="note">Success counts jobs with decoded output, including frames that stay local. Queued and retrying jobs are excluded. Dire Wolf runs after an unsuccessful AX.25 attempt.</p>
         <div id="decoder-list"></div>
       </section>
+      <section class="panel health-report" id="health-report" aria-labelledby="health-heading">
+        <div class="eyebrow">SYSTEM STATUS</div>
+        <h2 id="health-heading">Ground Station Health</h2>
+        <p class="note" id="health-note">Waiting for system measurements.</p>
+        <div id="health-grid" class="health-grid"></div>
+      </section>
+
       <section class="panel journal">
         <div class="panel-head"><div><div class="eyebrow">OPERATIONS LOG</div><h2 id="heading">Activity</h2></div>
           <div class="tools"><input type="search" id="search" aria-label="Search journal" placeholder="Satellite, NORAD, MHz, job…"><select id="filter" aria-label="Filter results"></select></div>
