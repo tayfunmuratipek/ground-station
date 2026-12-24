@@ -150,6 +150,17 @@ class TelegramQueue:
                 str(chat_id),
             ))
 
+    def mark_skipped(self, message_id, chat_id):
+        with self.connect() as db:
+            db.execute("""
+                UPDATE notification_queue
+                SET status = 'skipped',
+                    next_attempt = NULL,
+                    last_error = 'Filtered: non-meaningful reception'
+                WHERE message_id = ? AND chat_id = ?
+                  AND status = 'pending'
+            """, (message_id, str(chat_id)))
+
     def defer(self, message_id, chat_id, next_attempt, reason):
         with self.connect() as db:
             db.execute("""
@@ -535,6 +546,60 @@ def retry_delay(attempts, retry_after=None):
     return delay
 
 
+def meaningful_notification(message):
+    """Select meaningful public receptions for Telegram only."""
+    if not isinstance(message, dict):
+        return False
+
+    verification = message.get("verification") or {}
+    observation = message.get("observation") or {}
+    telemetry = message.get("telemetry") or {}
+
+    status = verification.get("publication_status")
+    label = observation.get("label")
+    telemetry_type = telemetry.get("type")
+
+    if status in (
+        "unverified_eligible",
+        "raw_transport_eligible",
+        "technical_only",
+    ):
+        return False
+
+    media = message.get("media") or []
+
+    if status in ("morse_eligible", "audio_eligible"):
+        return any(
+            str(item.get("path", "")).lower().endswith(".wav")
+            for item in media
+        )
+
+    if verification.get("review_status") == "unverified":
+        return False
+
+    if any(
+        str(item.get("path", "")).lower().endswith(".png")
+        for item in media
+    ):
+        return True
+
+    if telemetry_type in (
+        "orbcomm_ephemeris",
+        "lora_frame",
+    ):
+        return False
+
+    content = str(message.get("decoded_message") or "").strip()
+
+    if label == "Meaningful Content" and content:
+        return True
+
+    if telemetry and observation.get("science_value", 0) >= 50:
+        return True
+
+    return False
+
+
 def deliver_pending(queue, client, base_url, limit=20):
     import json
     import time
@@ -546,6 +611,13 @@ def deliver_pending(queue, client, base_url, limit=20):
     for row in queue.pending(limit):
         try:
             message = json.loads(row["message"])
+
+            if not meaningful_notification(message):
+                queue.mark_skipped(
+                    row["message_id"],
+                    row["chat_id"],
+                )
+                continue
 
             telegram_id = client.send(
                 row["chat_id"],

@@ -61,7 +61,11 @@ class TelegramQueueTests(unittest.TestCase):
             """, (
                 message_id,
                 batch_id,
-                json.dumps({"id": f"msg-{message_id}"}),
+                json.dumps({
+                    "id": f"msg-{message_id}",
+                    "decoded_message": "Hello from satellite",
+                    "observation": {"label": "Meaningful Content"},
+                }),
             ))
 
     def test_historical_messages_ignored(self):
@@ -313,6 +317,7 @@ class TelegramAPITests(TelegramQueueTests):
             "id": "msg-100",
             "satellite": {"name": "TEST SAT"},
             "decoded_message": "Telemetry received",
+                        "observation": {"label": "Meaningful Content"},
         }
 
         with patch.object(client, "request", return_value=123) as request:
@@ -606,6 +611,7 @@ class TelegramWorkerTests(unittest.TestCase):
                         "id": "msg-100",
                         "satellite": {"name": "TEST SAT"},
                         "decoded_message": "Telemetry received",
+                        "observation": {"label": "Meaningful Content"},
                     })),
                 )
 
