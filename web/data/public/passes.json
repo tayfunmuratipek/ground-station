@@ -2,6 +2,38 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:42794",
+      "start": 1798093873,
+      "end": 1798094075,
+      "name": "DSAT",
+      "items": [
+        {
+          "id": "msg-16162",
+          "received_at": "2026-12-24T06:33:16.397000+00:00",
+          "archive_page": "2026-12-24/page-001-1c154bbe6e750800d7ea407b8fbfac04620d1078c8f8ce9e4b517930f25f412a.json",
+          "frequency_hz": 437505000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 48 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:44530",
       "start": 1798091967,
       "end": 1798092497,

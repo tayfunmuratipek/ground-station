@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-24",
+  "messages": [
+    {
+      "id": "msg-16162",
+      "received_at": "2026-12-24T06:33:16.397000+00:00",
+      "satellite": {
+        "name": "DSAT",
+        "norad_id": 42794
+      },
+      "frequency_hz": 437505000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 48 bytes",
+      "payload_hex": "D6412850C0DFF2EAC8812D5965CA822DC915295652B755C3E70835506E1AEFE9E931BD91421319C9BCCC1B604879A262",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798093873,
+        1798094075
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    }
+  ]
+}
