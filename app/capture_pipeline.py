@@ -86,7 +86,7 @@ class CapturePipeline:
                     continue
 
                 for candidate in candidates:
-                    if norad == 59051 and candidate == 137_912_500:
+                    if norad in (57166, 59051) and candidate == 137_912_500:
                         continue
                     if not low + 100_000 <= candidate <= high - 100_000:
                         continue
@@ -116,7 +116,7 @@ class CapturePipeline:
         contexts = [
             ctx for ctx in contexts
             if not (
-                ctx.get("norad_id") == 59051
+                ctx.get("norad_id") in (57166, 59051)
                 and ctx.get("protocol") == "LRPT"
                 and ctx.get("frequency_hz") == 137912500
             )

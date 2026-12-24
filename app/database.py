@@ -3348,7 +3348,7 @@ def start_decode_job(job_id):
 
 
 def _meteor_frequency_policy(connection, now):
-    """Finalize unnecessary M2-4 frequency hypotheses."""
+    """Finalize unnecessary M2-3 and M2-4 frequency hypotheses."""
     connection.execute("""
         UPDATE decode_jobs
         SET status='unsupported',
@@ -3356,7 +3356,7 @@ def _meteor_frequency_policy(connection, now):
             next_retry_at=NULL,
             completed_at=?,
             updated_at=?
-        WHERE norad_id=59051
+        WHERE norad_id IN (57166, 59051)
           AND decoder_name='satdump'
           AND status IN ('pending', 'failed')
           AND (
@@ -3366,7 +3366,7 @@ def _meteor_frequency_policy(connection, now):
                 AND EXISTS (
                     SELECT 1 FROM decode_jobs AS primary_job
                     WHERE primary_job.capture_segment_id=decode_jobs.capture_segment_id
-                      AND primary_job.norad_id=59051
+                      AND primary_job.norad_id=decode_jobs.norad_id
                       AND primary_job.decoder_name='satdump'
                       AND json_extract(primary_job.decode_context,
                           '$.context.frequency_hz')=137900000
@@ -3386,14 +3386,14 @@ def _meteor_frequency_policy(connection, now):
 
 _METEOR_FALLBACK_READY = """
     AND NOT (
-        norad_id=59051
+        norad_id IN (57166, 59051)
         AND decoder_name='satdump'
         AND COALESCE(json_extract(decode_context,
             '$.context.frequency_hz'), 0)=137100000
         AND EXISTS (
             SELECT 1 FROM decode_jobs AS primary_job
             WHERE primary_job.capture_segment_id=decode_jobs.capture_segment_id
-              AND primary_job.norad_id=59051
+              AND primary_job.norad_id=decode_jobs.norad_id
               AND primary_job.decoder_name='satdump'
               AND json_extract(primary_job.decode_context,
                   '$.context.frequency_hz')=137900000

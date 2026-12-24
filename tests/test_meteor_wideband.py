@@ -73,10 +73,7 @@ class MeteorWidebandTests(unittest.TestCase):
         ]
 
     def assert_expected_channels(self, calls, norad):
-        expected = (
-            {137_100_000, 137_900_000}
-            if norad == 59051 else CHANNELS
-        )
+        expected = {137_100_000, 137_900_000}
         self.assertEqual(len(calls), len(expected))
         self.assertEqual(calls[0]["context"]["frequency_hz"], 137900000)
 
@@ -106,7 +103,7 @@ class MeteorWidebandTests(unittest.TestCase):
             self.dispatch(norad=59051), 59051
         )
 
-    def test_meteor_m2_3_three_channels(self):
+    def test_meteor_m2_3_two_channels(self):
         self.assert_expected_channels(
             self.dispatch(
                 norad=57166,

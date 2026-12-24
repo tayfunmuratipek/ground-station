@@ -84,7 +84,7 @@ class MeteorFrequencyPolicyTests(unittest.TestCase):
 
         self.assertEqual(
             self.status(3),
-            "unsupported" if norad == 59051 else "pending",
+            "unsupported" if norad in (57166, 59051) else "pending",
         )
 
     def test_primary_pending(self):
@@ -120,8 +120,8 @@ class MeteorFrequencyPolicyTests(unittest.TestCase):
     def test_technical_retries_exhausted(self):
         self.check_policy("failed", "ready")
 
-    def test_meteor_m2_3_unchanged(self):
-        self.check_policy("decoded", "ready", norad=57166)
+    def test_meteor_m2_3_decoded(self):
+        self.check_policy("decoded", "skipped", norad=57166)
 
     def test_fallback_only_recording(self):
         self.insert(2, 137100000)
@@ -159,6 +159,49 @@ class MeteorFrequencyPolicyTests(unittest.TestCase):
             "SELECT * FROM decode_jobs ORDER BY id"
         ).fetchall()
         self.assertEqual(first, second)
+
+
+class MeteorM23FrequencyPolicyTests(MeteorFrequencyPolicyTests):
+
+    def insert(self, job_id, frequency, status="pending",
+               norad=57166, **kwargs):
+        return super().insert(
+            job_id, frequency, status,
+            norad=norad, **kwargs
+        )
+
+    def check_policy(self, status, expected, counts=None,
+                     retry=None, norad=57166):
+        return super().check_policy(
+            status, expected, counts=counts,
+            retry=retry, norad=norad
+        )
+
+
+class MeteorCrossSatelliteTests(MeteorFrequencyPolicyTests):
+
+    def test_other_satellite_does_not_skip_fallback(self):
+        self.insert(1, 137900000, "decoded", norad=59051)
+        self.insert(2, 137100000, norad=57166)
+        self.apply()
+        self.assertIn(2, self.ready())
+
+    def test_other_satellite_does_not_block_fallback(self):
+        self.insert(1, 137900000, "processing", norad=57166)
+        self.insert(2, 137100000, norad=59051)
+        self.apply()
+        self.assertIn(2, self.ready())
+
+    def test_independent_primary_results(self):
+        self.insert(1, 137900000, "decoded", norad=57166)
+        self.insert(2, 137100000, norad=57166)
+        self.insert(3, 137900000, "partial", norad=59051)
+        self.insert(4, 137100000, norad=59051)
+
+        self.apply()
+
+        self.assertEqual(self.status(2), "unsupported")
+        self.assertIn(4, self.ready())
 
 
 if __name__ == "__main__":
