@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-24",
+  "messages": [
+    {
+      "id": "msg-16165",
+      "received_at": "2026-12-24T06:34:14.272000+00:00",
+      "satellite": {
+        "name": "DSAT",
+        "norad_id": 42794
+      },
+      "frequency_hz": 437505000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 206 bytes",
+      "payload_hex": "6B87E0FF5578094F52F367B0EDAF52CE92C75DA174CB312A72CF91A8610D753E8F44420F4D86FCC503C6BE5890B2FF9E3D5D2616E729AA6A6DE899E6CA3412F233C182121775C6AAC30DACB6B71B1902452B110D4D720C99F78E3EAB6F74B4D97BA3EC651BE5076A02B339FAE12B75E5B54866FE81FBF2F2C47621B0C7C8EA0F48BF3682170BCB0EC409A2DDD08E7A060CB0AB44F815917F3C0AF4A4645D040A9CE509207D1C76AB87BDDBBC352B29D6AE9C4605FB7526DE4417F04BB952BD10C965CDD364A3E0FCEF341E17D607",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798093873,
+        1798094075
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    },
+    {
+      "id": "msg-16166",
+      "received_at": "2026-12-24T06:34:16.324000+00:00",
+      "satellite": {
+        "name": "DSAT",
+        "norad_id": 42794
+      },
+      "frequency_hz": 437505000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 52 bytes",
+      "payload_hex": "B8E8BDB947E4E7C8B7467B6A04181DE68A5CBE250DB98DAEF0FFFCFAC5C2664D1CF8FF46B09FE7D3F9ECE29B17240FFB96DD07AB",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798093873,
+        1798094075
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    }
+  ]
+}
