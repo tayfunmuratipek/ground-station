@@ -1,0 +1,44 @@
+{
+  "id": "msg-17397",
+  "received_at": "2026-12-24T15:57:54.478765+00:00",
+  "satellite": {
+    "cospar_id": "2026-067BQ",
+    "orbit_type": "LEO"
+  },
+  "satellite_position": {
+    "latitude": 30.9494,
+    "longitude": -22.9176,
+    "altitude_km": 592.157,
+    "azimuth_deg": 295.66,
+    "elevation_deg": 31.96,
+    "distance_km": 1016.794,
+    "timestamp": "2026-12-24T15:57:54.478765+00:00",
+    "orbital_elements_epoch": "2026-12-23T20:31:05.197728+00:00",
+    "source": "SGP4 estimate / active.csv"
+  },
+  "rf": {
+    "doppler_hz": -4488.27,
+    "doppler_source": "SGP4 prediction",
+    "bandwidth_hz": 125000.0,
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 401699973.0,
+    "capture_bandwidth_hz": 2000000.0
+  },
+  "packet_length_bytes": 16,
+  "crc_valid": true,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station",
+  "decoder_version": "1",
+  "application_telemetry": {
+    "decoder": "fossasat_2e",
+    "decoder_version": "0.1.0",
+    "interpretation_status": "experimental",
+    "application_bytes": 16,
+    "packet_type": "0x04",
+    "payload_identity": "FO025",
+    "candidate_norad_id": 68478,
+    "identity_status": "consistent",
+    "science_payload_verified": false
+  }
+}
