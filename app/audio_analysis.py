@@ -178,3 +178,47 @@ def analyze_recording(samples, rate=8000):
             }
 
     return analyze(y, rate)
+
+
+
+def analyze_recordings(samples, rate=8000):
+    """Return independent Morse bursts or ordinary audio analysis."""
+    from scipy.signal import hilbert
+    from app.cw_recovery import recover_all
+
+    y = np.asarray(samples, dtype=np.float32)
+
+    if (
+        y.ndim != 1
+        or rate != 8000
+        or not rate * 2 <= len(y) <= rate * 120
+        or not np.isfinite(y).all()
+    ):
+        return [{
+            "classification": "invalid",
+            "publish_candidate": False,
+            "verified": False,
+            "version": VERSION,
+        }]
+
+    y = y - np.mean(y)
+
+    if np.max(np.abs(y)) > 1e-8:
+        results = recover_all(
+            hilbert(y).astype(np.complex64), rate
+        )
+
+        if results:
+            return [{
+                "classification": "morse_candidate",
+                "publish_candidate": True,
+                "verified": False,
+                "version": VERSION,
+                "duration_seconds": (
+                    result["end_seconds"]
+                    - result["start_seconds"]
+                ),
+                "cw_recovery": result,
+            } for result in results]
+
+    return [analyze(y, rate)]

@@ -127,14 +127,14 @@ def decode(mode, iq, rate, start, frequency):
         import wave
         import base64
         import io
-        from app.cw_recovery import recover, recovered_audio
+        from app.cw_recovery import recover_all, recovered_audio
+        from app.cw_bursts import burst_timestamp
         from app.live_media import product_type
 
         if 4000 <= rate <= 48000 and len(raw) <= rate * 120:
             samples = complex_iq(raw)
-            result = recover(samples, rate)
-
-            if result is not None:
+            messages = []
+            for result in recover_all(samples, rate):
                 audio = recovered_audio(samples, rate, result)
 
                 if rate != 8000:
@@ -166,7 +166,7 @@ def decode(mode, iq, rate, start, frequency):
                     "verified": False,
                     "cw_recovery": result,
                     "decoder_approach": "cw_recovery",
-                    "timestamp_precision": "segment",
+                    "timestamp_precision": "estimated_burst",
                     "audio_source": "received_iq",
                 }
 
@@ -175,13 +175,18 @@ def decode(mode, iq, rate, start, frequency):
                         base64.b64encode(data).decode("ascii")
                     )
 
-                return [{
+                messages.append({
                     "message_type": "morse_candidate",
                     "decode_status": "decoded",
-                    "captured_at": start,
+                    "captured_at": burst_timestamp(
+                        start, result["start_seconds"]
+                    ),
                     "message_content": result["text"],
                     "metadata": metadata,
-                }]
+                })
+
+            if messages:
+                return messages
 
         text = cw_text(raw, rate)
         if not text:

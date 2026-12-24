@@ -58,14 +58,16 @@ def detect_carriers(iq, rate):
     ]
 
 
-def decode_envelope(envelope, rate, threshold):
+def envelope_noise(envelope):
     noise = np.percentile(envelope, 30)
-
     if noise <= 0:
-        noise = max(
-            np.max(envelope) * 0.001, 1e-20
-        )
+        noise = max(np.max(envelope) * 0.001, 1e-20)
+    return noise
 
+
+def decode_envelope(envelope, rate, threshold, *, noise=None):
+    if noise is None:
+        noise = envelope_noise(envelope)
     active = envelope > noise * threshold
 
     edges = np.flatnonzero(
@@ -196,10 +198,9 @@ def recover_static(iq, rate):
                         max(1, int(rate * smoothing / 1000))
                     )
 
+                    noise = envelope_noise(envelope)
                     for threshold in (2, 3, 4, 5):
-                        result = decode_envelope(
-                            envelope, rate, threshold
-                        )
+                        result = decode_envelope(envelope, rate, threshold, noise=noise)
 
                         if result is None:
                             continue
@@ -414,3 +415,158 @@ def recover(iq, rate):
     from app.cw_adaptive import recover_adaptive
 
     return recover_adaptive(iq, rate)
+
+
+def recover_all(iq, rate):
+    """Recover independent Morse bursts without merging carriers."""
+    from app.cw_bursts import detect_audio_bursts
+
+    iq = np.asarray(iq, dtype=np.complex64)
+
+    if (
+        iq.ndim != 1
+        or not 4000 <= rate <= 48000
+        or not rate * 2 <= len(iq) <= rate * 120
+        or not np.isfinite(iq).all()
+    ):
+        return []
+
+    seconds = np.arange(len(iq)) / rate
+    results = []
+    scanned_windows = {}
+
+    for carrier, contrast in detect_carriers(iq, rate):
+        tuned = iq * np.exp(
+            -2j * np.pi * carrier * seconds
+        )
+
+        filtered = sosfiltfilt(
+            butter(
+                4, 35,
+                fs=rate,
+                output="sos",
+            ),
+            tuned,
+        )
+
+        audio = np.real(
+            filtered * np.exp(
+                2j * np.pi * 700 * seconds
+            )
+        )
+
+        windows = detect_audio_bursts(audio, rate)
+
+        for start, end in windows:
+            a = max(0, int((start - 0.5) * rate))
+            b = min(len(iq), int((end + 0.5) * rate))
+
+            if b - a < rate * 2:
+                continue
+
+            candidates = []
+
+            for index, padding in enumerate(
+                (0.5, 0.0, 0.25, 0.75, 1.0, 0.1, 0.4)
+            ):
+                a = max(0, int((start - padding) * rate))
+                b = min(len(iq), int((end + padding) * rate))
+
+                if b - a < rate * 2:
+                    continue
+
+                key = (a, b)
+
+                if key not in scanned_windows:
+                    scanned_windows[key] = recover_static(
+                        iq[a:b], rate
+                    )
+
+                candidate = scanned_windows[key]
+
+                if candidate is None:
+                    continue
+
+                candidates.append((candidate, a, b))
+
+                if index == 0:
+                    break
+
+            if not candidates:
+                continue
+
+            result, a, b = max(
+                candidates,
+                key=lambda item: (
+                    len(item[0]["text"].replace(" ", "")),
+                    item[0].get("timing", 0),
+                    item[0].get("support_count", 0),
+                    item[0].get("parameter_variants", 0),
+                ),
+            )
+
+            result = dict(result)
+            result["recovery_method"] = "static_carrier"
+
+            result["start_seconds"] += a / rate
+            result["end_seconds"] += a / rate
+
+            if result.get("recovery_method") == "adaptive_carrier":
+                result["burst_start_sample"] += a
+                result["burst_end_sample"] += a
+
+            result["detection_carrier_hz"] = float(carrier)
+            result["detection_contrast_db"] = float(contrast)
+
+            results.append(result)
+
+    if not results:
+        original = recover(iq, rate)
+        return [original] if original is not None else []
+
+    # Prefer independently recovered shorter messages over
+    # candidates spanning multiple separate transmissions.
+    def quality(result):
+        return (
+            result.get("timing", 0),
+            result.get("support_count", 0),
+            result.get("detection_contrast_db", 0),
+            len(result["text"]),
+        )
+
+    accepted = []
+
+    for result in sorted(
+        results,
+        key=lambda r: (
+            r["end_seconds"] - r["start_seconds"],
+            tuple(-v for v in quality(r)),
+        ),
+    ):
+        start = result["start_seconds"]
+        end = result["end_seconds"]
+
+        overlaps = [
+            other for other in accepted
+            if min(end, other["end_seconds"])
+            > max(start, other["start_seconds"])
+        ]
+
+        if len(overlaps) >= 2:
+            continue
+
+        if overlaps:
+            other = overlaps[0]
+
+            if quality(result) > quality(other):
+                accepted.remove(other)
+                accepted.append(result)
+
+            continue
+
+        accepted.append(result)
+
+    return sorted(
+        accepted,
+        key=lambda result: result["start_seconds"],
+    )

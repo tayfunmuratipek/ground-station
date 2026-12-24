@@ -106,7 +106,7 @@ def burst_candidates(iq, rate):
     return selected
 
 
-def track_carrier(iq, rate, carrier):
+def tracking_spectrum(iq, rate):
     f, t, z = stft(
         iq,
         fs=rate,
@@ -116,9 +116,18 @@ def track_carrier(iq, rate, carrier):
         return_onesided=False,
     )
 
+    return f, t, np.abs(z) ** 2
+
+
+def track_carrier(iq, rate, carrier, *, spectrum=None):
+    f, t, full_power = (
+        tracking_spectrum(iq, rate)
+        if spectrum is None else spectrum
+    )
+
     band = np.abs(f - carrier) <= 375
     frequencies = f[band]
-    power = np.abs(z[band]) ** 2
+    power = full_power[band]
 
     if not len(frequencies):
         return None
@@ -177,11 +186,14 @@ def recover_adaptive(iq, rate):
             seconds = np.arange(len(segment)) / rate
             rotor = np.exp(2j * np.pi * 700 * seconds)
 
+            spectrum = tracking_spectrum(segment, rate)
+
             for correction in (0, -100, 100, -50, 50):
                 tracking = track_carrier(
                     segment,
                     rate,
                     burst["carrier"] + correction,
+                    spectrum=spectrum,
                 )
 
                 if tracking is None:
