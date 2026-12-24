@@ -116,5 +116,79 @@ class CWMultiBurstTests(unittest.TestCase):
         )
 
 
+
+    def make_signal(self, transmissions):
+        rate = self.rate
+        encoded = [
+            (start, self.encode(text), carrier, drift)
+            for text, start, carrier, drift in transmissions
+        ]
+
+        duration = max(
+            start + len(envelope) / rate
+            for start, envelope, carrier, drift in encoded
+        ) + 3
+
+        rng = np.random.default_rng(42)
+        size = round(duration * rate)
+
+        iq = 0.025 * (
+            rng.normal(size=size)
+            + 1j * rng.normal(size=size)
+        )
+
+        for start, envelope, carrier, drift in encoded:
+            a = round(start * rate)
+            b = a + len(envelope)
+            t = np.arange(len(envelope)) / rate
+
+            phase = 2 * np.pi * (
+                carrier * t + 0.5 * drift * t**2
+            )
+
+            iq[a:b] += envelope * np.exp(1j * phase)
+
+        return iq.astype(np.complex64)
+
+    def test_simultaneous_carriers(self):
+        iq = self.make_signal([
+            ("AC5650DF", 3, 710, 0),
+            ("9FDE85", 3, 1350, 0),
+        ])
+
+        results = recover_all(iq, self.rate)
+        texts = sorted(r["text"] for r in results)
+
+        print("Simultaneous carriers:", texts, flush=True)
+
+        self.assertEqual(texts, ["9FDE85", "AC5650DF"])
+
+    def test_partially_overlapping_carriers(self):
+        iq = self.make_signal([
+            ("AC5650DF", 3, 710, 0),
+            ("9FDE85", 7, 1350, 0),
+        ])
+
+        results = recover_all(iq, self.rate)
+        texts = sorted(r["text"] for r in results)
+
+        print("Overlapping carriers:", texts, flush=True)
+
+        self.assertEqual(texts, ["9FDE85", "AC5650DF"])
+
+    def test_static_and_drifting_bursts(self):
+        iq = self.make_signal([
+            ("AC5650DF", 3, 710, 0),
+            ("9FDE85", 20, 1350, 35),
+        ])
+
+        results = recover_all(iq, self.rate)
+        texts = [r["text"] for r in results]
+
+        print("Static and drifting:", texts, flush=True)
+
+        self.assertEqual(texts, ["AC5650DF", "9FDE85"])
+
+
 if __name__ == "__main__":
     unittest.main()

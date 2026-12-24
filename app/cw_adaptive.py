@@ -205,7 +205,7 @@ def recover_adaptive(iq, rate):
                     segment, rate, times, frequencies
                 )
 
-                for bandwidth in (70, 150, 300):
+                for bandwidth in (70, 150, 300, 600):
                     filtered = sosfiltfilt(
                         butter(
                             4,

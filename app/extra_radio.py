@@ -208,7 +208,27 @@ class Audio(ChannelDecoder):
                         - other["start_seconds"],
                     )
 
-                    if shorter > 0 and overlap / shorter >= 0.7:
+                    carrier = recovery.get(
+                        "tracking_center_hz",
+                        recovery.get("carrier_offset_hz"),
+                    )
+
+                    other_carrier = other.get(
+                        "tracking_center_hz",
+                        other.get("carrier_offset_hz"),
+                    )
+
+                    same_carrier = (
+                        carrier is None
+                        or other_carrier is None
+                        or abs(carrier - other_carrier) <= 100
+                    )
+
+                    if (
+                        shorter > 0
+                        and overlap / shorter >= 0.7
+                        and same_carrier
+                    ):
                         duplicate = True
                         break
 

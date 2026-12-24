@@ -484,7 +484,42 @@ def recover_all(iq, rate):
 
                 candidate = scanned_windows[key]
 
-                if candidate is None:
+                if (
+                    candidate is None
+                    or abs(
+                        candidate["carrier_offset_hz"] - carrier
+                    ) > 75
+                ):
+                    isolated_key = (a, b, float(carrier))
+
+                    if isolated_key not in scanned_windows:
+                        isolated = sosfiltfilt(
+                            butter(
+                                4, 75,
+                                fs=rate,
+                                output="sos",
+                            ),
+                            tuned[a:b],
+                        )
+
+                        restored = (
+                            isolated * np.exp(
+                                2j * np.pi * carrier * seconds[a:b]
+                            )
+                        ).astype(np.complex64)
+
+                        scanned_windows[isolated_key] = recover_static(
+                            restored, rate
+                        )
+
+                    candidate = scanned_windows[isolated_key]
+
+                if (
+                    candidate is None
+                    or abs(
+                        candidate["carrier_offset_hz"] - carrier
+                    ) > 75
+                ):
                     continue
 
                 candidates.append((candidate, a, b))
@@ -524,6 +559,91 @@ def recover_all(iq, rate):
         original = recover(iq, rate)
         return [original] if original is not None else []
 
+    # Search uncovered time intervals for drifting carriers.
+    from app.cw_adaptive import burst_candidates, recover_adaptive
+
+    adaptive_windows = set()
+    static_results = tuple(results)
+
+    for burst in burst_candidates(iq, rate):
+        if burst["strength"] < 25:
+            continue
+
+        start = burst["start"]
+        end = burst["end"]
+
+        covered = any(
+            min(end, result["end_seconds"])
+            > max(start, result["start_seconds"])
+            and abs(
+                burst["carrier"] - result["carrier_offset_hz"]
+            ) <= 300
+            for result in results
+        )
+
+        if covered:
+            continue
+
+        a = max(0, int((start - 1.0) * rate))
+        b = min(len(iq), int((end + 1.0) * rate))
+
+        if b - a < rate * 2:
+            continue
+
+        key = (a, b)
+
+        if key in adaptive_windows:
+            continue
+
+        adaptive_windows.add(key)
+
+        result = recover_adaptive(iq[a:b], rate)
+
+        if result is None:
+            continue
+
+        result = dict(result)
+
+        result["start_seconds"] += a / rate
+        result["end_seconds"] += a / rate
+        result["burst_start_sample"] += a
+        result["burst_end_sample"] += a
+
+        result["detection_carrier_hz"] = float(
+            burst["carrier"]
+        )
+        result["detection_contrast_db"] = float(
+            burst["strength"]
+        )
+
+        tracking_center = result.get(
+            "tracking_center_hz",
+            result["carrier_offset_hz"],
+        )
+
+        if abs(tracking_center - burst["carrier"]) > 300:
+            continue
+
+        duplicate_static = any(
+            min(
+                result["end_seconds"],
+                previous["end_seconds"],
+            ) > max(
+                result["start_seconds"],
+                previous["start_seconds"],
+            )
+            and abs(
+                tracking_center
+                - previous["carrier_offset_hz"]
+            ) <= 300
+            for previous in static_results
+        )
+
+        if duplicate_static:
+            continue
+
+        results.append(result)
+
     # Prefer independently recovered shorter messages over
     # candidates spanning multiple separate transmissions.
     def quality(result):
@@ -550,6 +670,16 @@ def recover_all(iq, rate):
             other for other in accepted
             if min(end, other["end_seconds"])
             > max(start, other["start_seconds"])
+            and abs(
+                result.get(
+                    "tracking_center_hz",
+                    result["carrier_offset_hz"],
+                )
+                - other.get(
+                    "tracking_center_hz",
+                    other["carrier_offset_hz"],
+                )
+            ) <= 100
         ]
 
         if len(overlaps) >= 2:
