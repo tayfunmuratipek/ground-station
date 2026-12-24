@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-24",
+  "messages": [
+    {
+      "id": "msg-17516",
+      "received_at": "2026-12-24T17:07:13.475000+00:00",
+      "satellite": {
+        "name": "DSAT",
+        "norad_id": 42794
+      },
+      "frequency_hz": 437505000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 215 bytes",
+      "payload_hex": "57577A7D654DB70416176DF75E4BB03425407E90BA85D12C217912296EEAD9CB026DE91E9B7481A4F3A69EA7EF8CB5608128FC261AA1BB1A0905EF604CEC20AC7258B4FC1DBABF3DFB7ED96D26A2C8C4B023080544454026D6A53D5DB23B1BC7D1A7C6AFB4977B8E0C977C5183A020ABA5B4A007972B478F88ABA45928C18EEDF0CF31EC00BF1235FCAA6191DC8EBAE470815310E95BE49E90C19677F7CF0AA076EED8F3EE13D9C594EC74D8D56AA2402D88725BEB481A02E1263EFF6766F3CCBFA2B7EB32BED0ACE9CB76EFB62DEF61486ACADEE160EC",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798131657,
+        1798132137
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    }
+  ]
+}
