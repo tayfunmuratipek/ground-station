@@ -26,7 +26,7 @@ def interpret(message):
         return
     from app.message_verification import classify
     if classify(message)["publication_status"] in (
-        "technical_only", "unverified_eligible", "raw_transport_eligible"
+        "technical_only", "unverified_eligible", "raw_transport_eligible", "morse_eligible", "audio_eligible"
     ):
         return
     kind, public, text="text",False,app.get("decoded_text")

@@ -424,7 +424,7 @@ def public_analysis(meta):
     if verification.get("publication_status") in (
         "technical_only",
         "unverified_eligible",
-        "raw_transport_eligible",
+        "raw_transport_eligible", "morse_eligible", "audio_eligible",
     ):
         return {}
 

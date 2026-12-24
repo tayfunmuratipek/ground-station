@@ -193,7 +193,11 @@ def format_message(message, base_url, *, limit=1000):
     verification = message.get("verification") or {}
     status = verification.get("publication_status")
 
-    if status == "unverified_eligible":
+    if status == "morse_eligible":
+        lines.extend(["⚠️ UNVERIFIED · PARTIAL", ""])
+    elif status == "audio_eligible":
+        lines.extend(["⚠️ UNVERIFIED · AUDIO", ""])
+    elif status == "unverified_eligible":
         lines.extend(["⚠️ UNVERIFIED", ""])
     elif status == "raw_transport_eligible":
         lines.extend(["⚠️ UNVERIFIED · RAW TRANSPORT", ""])
@@ -347,7 +351,7 @@ class TelegramClient:
                     f"--{boundary}\r\n"
                     f'Content-Disposition: form-data; name="{field}"; '
                     f'filename="{filename}"\r\n'
-                    "Content-Type: image/png\r\n\r\n"
+                    f"Content-Type: {__import__('mimetypes').guess_type(filename)[0] or 'application/octet-stream'}\r\n\r\n"
                 ).encode("utf-8")
             )
 
@@ -436,6 +440,53 @@ class TelegramClient:
         )
 
     def send(self, chat_id, message, base_url):
+        status = (message.get("verification") or {}).get(
+            "publication_status"
+        )
+
+        if status in ("morse_eligible", "audio_eligible"):
+            import base64
+            import hashlib
+            from app.live_media import product_type
+
+            items = message.get("media") or []
+
+            if len(items) != 1:
+                raise ValueError("Missing audio attachment")
+
+            blob = message.get("_product")
+
+            if not isinstance(blob, str) or len(blob) > 5600000:
+                raise ValueError("Invalid audio payload")
+
+            data = base64.b64decode(blob, validate=True)
+
+            if product_type(data) != "wav":
+                raise ValueError("Invalid WAV attachment")
+
+            digest = hashlib.sha256(data).hexdigest()
+
+            if (
+                items[0].get("path") != f"media/{digest}.wav"
+                or items[0].get("size_bytes") != len(data)
+            ):
+                raise ValueError("Audio attachment mismatch")
+
+            return self.request(
+                "sendDocument",
+                {
+                    "chat_id": str(chat_id),
+                    "caption": format_message(
+                        message, base_url, limit=1000
+                    ),
+                },
+                attachment=(
+                    "document",
+                    f'{message["id"]}.wav',
+                    data,
+                ),
+            )
+
         media = verified_media(message)
 
         if media is None:

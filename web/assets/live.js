@@ -169,7 +169,7 @@ function render(){
   const history=lists.history;
   const tip={history:history.filter(s=>s.segments.completed).length+' sessions with IQ · '+history.filter(s=>s.status==='failed').length+' failed sessions',
     queue:'Processing first, then queued time. Retry times appear in details.',
-    jobs:'Started or queued time · Morse candidates are unverified and remain private.',
+    jobs:'Started or queued time · Morse and audio candidates remain unverified. Eligible recordings may be published.',
     errors:'Session and job errors · Expand for causes',
     results:'Decoded time · Satellite names identify recording targets. See the archived message for transmitter identity.'}[view]||'Predicted passes and reserved windows · Select a bar to inspect';
   $('heading').textContent=({history:'Recording history',jobs:'Decoder activity',errors:'Errors & skipped segments',results:'Decoded output',queue:'Decoder queue'})[view]||'Listening schedule';

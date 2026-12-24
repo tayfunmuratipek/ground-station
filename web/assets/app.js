@@ -44,6 +44,10 @@ function passEvents(groups, receptions) {
 }
 function packetVerificationLabel(item) {
   const status = item.verification?.publication_status;
+  if (status === 'morse_eligible')
+    return 'UNVERIFIED · PARTIAL';
+  if (status === 'audio_eligible')
+    return 'UNVERIFIED · AUDIO';
   if (status === 'raw_transport_eligible')
     return 'UNVERIFIED · RAW TRANSPORT';
   if (status === 'unverified_eligible')

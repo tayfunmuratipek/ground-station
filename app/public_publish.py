@@ -390,6 +390,52 @@ class PublicationQueue:
                     "quality": 0
                 }
 
+            if publication_status in ("morse_eligible", "audio_eligible"):
+                from app.audio_verification import evidence
+
+                audio = evidence(candidate)
+
+                if audio is None:
+                    continue
+
+                if text and text.get("public") is not True:
+                    continue
+
+                for key in (
+                    "telemetry", "payload_hex", "_product",
+                    "content_type", "image_product",
+                    "image_optimization", "image_bounds_wgs84",
+                    "crc_valid",
+                ):
+                    message.pop(key, None)
+
+                message["decoded_message"] = audio["decoded_message"]
+                message["audio_classification"] = audio["classification"]
+                message["media"] = audio["media"]
+
+                message["verification"] = {
+                    key: current_verification[key]
+                    for key in (
+                        "publication_status",
+                        "integrity_status",
+                        "identity_status",
+                        "structure_status",
+                        "review_status",
+                        "review_reasons",
+                    )
+                    if key in current_verification
+                }
+
+                message["observation"] = {
+                    "label": (
+                        "Morse Code Candidate"
+                        if publication_status == "morse_eligible"
+                        else "Audio Candidate"
+                    ),
+                    "science_value": 0,
+                    "quality": 0,
+                }
+
             # Both automatic and manual publication need
             # the original encoded media payload.
             if message.get("media"):
@@ -445,7 +491,16 @@ class PublicationQueue:
                   AND json_extract(m.metadata, '$.protocol_analysis.structure_valid') IS NOT 0
                   AND COALESCE(json_extract(m.metadata, '$.application_telemetry.identity_status'), '') != 'mismatch'
                   AND COALESCE(json_extract(m.metadata, '$.verification.publication_status'), '') != 'technical_only'
-                  AND json_extract(m.metadata, '$.verified') IS NOT 0
+                  AND (
+                      json_extract(m.metadata, '$.verified') IS NOT 0
+                      OR (
+                          m.decoder IN ('cw', 'audio')
+                          AND json_extract(
+                              m.metadata,
+                              '$.verification.publication_status'
+                          ) IN ('morse_eligible', 'audio_eligible')
+                      )
+                  )
                   AND COALESCE(json_extract(m.metadata,'$.content_text.kind'),'') NOT IN ('aprs_direct','store_forward')
                   AND NOT EXISTS (
                       SELECT 1 FROM public_publish_queue q
@@ -562,6 +617,75 @@ class PublicationQueue:
                             or observation.get("readings")
                         ):
                             raise ValueError("Unverified scientific data")
+
+                    from app.audio_verification import AUDIO_STATUSES, evidence
+
+                    if (
+                        current_status in AUDIO_STATUSES
+                        or queued_status in AUDIO_STATUSES
+                    ):
+                        if queued_status != current_status:
+                            raise ValueError("Stale audio verification status")
+
+                        audio = evidence(candidate)
+
+                        if audio is None:
+                            raise ValueError("Invalid received audio evidence")
+
+                        if queued.get("decoded_message") != audio["decoded_message"]:
+                            raise ValueError("Stale audio content")
+
+                        if queued.get("audio_classification") != audio["classification"]:
+                            raise ValueError("Stale audio classification")
+
+                        if queued.get("media") != audio["media"]:
+                            raise ValueError("Stale audio attachment")
+
+                        if queued.get("_product") != metadata.get("satellite_media"):
+                            raise ValueError("Stale audio recording")
+
+                        if (
+                            (queued.get("satellite") or {}).get("norad_id")
+                            != candidate.get("norad_id")
+                        ):
+                            raise ValueError("Audio identity mismatch")
+
+                        if queued.get("decoder_name") != candidate.get("decoder"):
+                            raise ValueError("Audio decoder mismatch")
+
+                        if queued.get("protocol") != candidate.get("protocol"):
+                            raise ValueError("Audio protocol mismatch")
+
+                        for key in (
+                            "integrity_status",
+                            "identity_status",
+                            "structure_status",
+                            "review_status",
+                            "review_reasons",
+                        ):
+                            if queued_verification.get(key) != current_verification.get(key):
+                                raise ValueError("Stale audio verification evidence")
+
+                        if any(key in queued for key in (
+                            "telemetry", "payload_hex",
+                            "content_type", "crc_valid",
+                            "image_product", "image_optimization",
+                            "image_bounds_wgs84",
+                        )):
+                            raise ValueError("Unverified audio interpretation")
+
+                        expected_observation = {
+                            "label": (
+                                "Morse Code Candidate"
+                                if current_status == "morse_eligible"
+                                else "Audio Candidate"
+                            ),
+                            "science_value": 0,
+                            "quality": 0,
+                        }
+
+                        if queued.get("observation") != expected_observation:
+                            raise ValueError("Invalid audio observation")
 
                     media = queued.get("media")
                     telemetry = queued.get("telemetry") or {}

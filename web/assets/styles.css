@@ -301,3 +301,120 @@ footer{display:flex;justify-content:space-between;padding:24px 2px 30px;color:#6
 .instrument-panel .telemetry-grid { margin:0; display:grid; gap:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)) }
 .instrument-panel dt { overflow-wrap:anywhere; text-transform:none }
 .instrument-panel dd { font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+
+/* Received Morse code */
+
+.morse-record {
+  width: 100%;
+  min-width: 0;
+  margin: 12px 0;
+}
+
+.morse-warning {
+  color: #eab308;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  margin-bottom: 10px;
+}
+
+.morse-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  align-items: center;
+  gap: 24px;
+  padding: 28px 20px;
+  background: #343434;
+  border-radius: 12px;
+}
+
+.morse-word {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 18px;
+}
+
+.morse-character {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.morse-letter {
+  color: #fff;
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.morse-symbols {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.morse-dot,
+.morse-dash {
+  display: inline-block;
+  height: 7px;
+  background: #16a34a;
+  border-radius: 10px;
+}
+
+.morse-dot {
+  width: 7px;
+}
+
+.morse-dash {
+  width: 21px;
+}
+
+.morse-note {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.audio-recording {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-recording audio {
+  width: 100%;
+}
+
+@media (max-width: 600px) {
+  .morse-card {
+    padding: 20px 12px;
+    gap: 16px;
+  }
+
+  .morse-word {
+    gap: 14px;
+  }
+
+  .morse-letter {
+    font-size: 20px;
+  }
+
+  .morse-dot,
+  .morse-dash {
+    height: 6px;
+  }
+
+  .morse-dot {
+    width: 6px;
+  }
+
+  .morse-dash {
+    width: 18px;
+  }
+}

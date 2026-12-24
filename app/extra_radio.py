@@ -32,32 +32,131 @@ def audio(raw, rate, mode):
 
 
 class Audio(ChannelDecoder):
+
     def process(self, iq, rate, start, context):
-        raw = np.memmap(iq, dtype="i1", mode="r").reshape(-1,2)
-        root = Path("/var/lib/ground-station/audio-review")
-        root.mkdir(mode=0o700, exist_ok=True)
+        import base64
+        import io
+
+        from app.audio_analysis import analyze_recording
+        from app.live_media import product_type
+
+        raw = np.memmap(
+            iq, dtype="i1", mode="r"
+        ).reshape(-1, 2)
+
         mode = context["modulation"]
-        for side in (("USB","LSB") if mode=="SSB" else (mode,)):
+        sides = ("USB", "LSB") if mode == "SSB" else (mode,)
+        candidates = []
+
+        for side in sides:
             y = audio(raw, rate, side)
-            scale = np.percentile(abs(y), 99.9)
-            from app.content import voice_candidate
-            if scale < 1e-5 or not voice_candidate(y):
+
+            if len(y) < 16000:
                 continue
-            pcm = np.clip(y * (25000/scale), -32767,32767).astype("<i2")
-            name = f"iq-{int(context['capture_segment_id'])}-{int(context['norad_id'])}-{int(context['frequency_hz'])}-{side}.wav"
-            with wave.open(str(root/name), "wb") as w:
-                w.setparams((1,2,8000,0,"NONE","NONE"))
+
+            if not np.isfinite(y).all():
+                continue
+
+            scale = float(np.percentile(np.abs(y), 99.9))
+
+            if scale < 1e-5:
+                continue
+
+            analysis = analyze_recording(y, 8000)
+
+            if not analysis.get("publish_candidate"):
+                continue
+
+            kind = analysis["classification"]
+
+            if kind not in (
+                "morse_candidate",
+                "speech_candidate",
+                "modulated_signal_candidate",
+            ):
+                continue
+
+            pcm = np.clip(
+                y * (25000 / scale),
+                -32767,
+                32767,
+            ).astype("<i2")
+
+            buffer = io.BytesIO()
+
+            with wave.open(buffer, "wb") as w:
+                w.setparams((1, 2, 8000, 0, "NONE", "NONE"))
                 w.writeframes(pcm.tobytes())
-            logging.info("Unverified audio for review: %s", name)
-        total = 0
-        for path in sorted(root.glob("iq-*.wav"), key=lambda p:p.stat().st_mtime, reverse=True):
-            if re.fullmatch(r'iq-\d+-\d+-\d+-(?:FM|NFM|USB|LSB)\.wav', path.name):
-                total += path.stat().st_size
-                if total > 128*1024**2:
-                    path.unlink()
-        context["_no_output"] = "Unverified audio for review" if any(root.glob(
-            f"iq-{int(context['capture_segment_id'])}-*.wav")) else "Silent audio channel"
-        return []
+
+            data = buffer.getvalue()
+
+            if product_type(data) != "wav":
+                continue
+
+            metadata = {
+                "verified": False,
+                "audio_analysis": analysis,
+                "audio_source": "received_iq",
+                "audio_sideband": side,
+                "timestamp_precision": "segment",
+                "satellite_media": base64.b64encode(data).decode("ascii"),
+            }
+
+            if kind == "morse_candidate":
+                recovery = analysis["cw_recovery"]
+                metadata["cw_recovery"] = recovery
+                content = recovery["text"]
+
+                score = (
+                    3,
+                    len(content),
+                    recovery.get("support_count", 0),
+                    recovery.get("score", 0),
+                )
+
+            else:
+                content = {
+                    "speech_candidate": "Possible voice transmission",
+                    "modulated_signal_candidate": "Modulated audio signal",
+                }[kind]
+
+                score = (
+                    2 if kind == "speech_candidate" else 1,
+                    analysis.get("structured_seconds", 0),
+                    analysis.get("activity_contrast_db", 0),
+                    0,
+                )
+
+            candidates.append((
+                score,
+                {
+                    "captured_at": start,
+                    "message_type": (
+                        "morse_candidate"
+                        if kind == "morse_candidate"
+                        else "audio_candidate"
+                    ),
+                    "decode_status": "decoded",
+                    "message_content": content,
+                    "metadata": metadata,
+                },
+            ))
+
+        if not candidates:
+            context["_no_output"] = "No meaningful audio detected"
+            return []
+
+        best = max(candidates, key=lambda item: item[0])[1]
+
+        logging.info(
+            "Audio candidate: NORAD=%s classification=%s sideband=%s",
+            context.get("norad_id"),
+            best["metadata"]["audio_analysis"]["classification"],
+            best["metadata"]["audio_sideband"],
+        )
+
+        return [best]
+
 
 
 def multimon(wav, baud):
@@ -127,7 +226,7 @@ def register_extra(registry, doppler_at, *, audio_review_enabled=False):
         registry.register(DecoderDefinition(
             "audio", protocols={"AUDIO"},
             modulations={"FM", "NFM", "USB", "LSB", "SSB"}, available=True,
-            decoder=Audio(doppler_at=doppler_at), metadata={"version": "1"}))
+            decoder=Audio(doppler_at=doppler_at), metadata={"version": "2"}))
     for engine, modes, rates in [("direwolf", {"AFSK","FSK","GFSK","GMSK","MSK"},{1200,4800,9600}),
                                   ("multimon-ng",{"AFSK"},{2400})]:
         registry.register(DecoderDefinition(engine, protocols={"AX25"}, modulations=modes,

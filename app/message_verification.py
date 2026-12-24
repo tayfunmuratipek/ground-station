@@ -1,6 +1,6 @@
 """Conservative message verification without inventing RF evidence."""
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 def classify(message):
@@ -74,6 +74,37 @@ def classify(message):
         result["payload_status"] = "experimental"
     elif meta.get("satellite_measurements"):
         result["payload_status"] = "telemetry_parsed"
+
+    # Received audio is not a verified telemetry packet.
+    # Never override a confirmed failure or previous quarantine.
+    if (
+        message.get("decoder") in ("cw", "audio")
+        and meta.get("verified") is False
+    ):
+        from app.audio_verification import evidence
+
+        previous = meta.get("verification") or {}
+
+        if (
+            not result["reasons"]
+            and previous.get("publication_status") != "technical_only"
+            and not previous.get("reasons")
+        ):
+            audio = evidence(message)
+
+            if audio is not None:
+                result.update({
+                    "frame_status": "not_applicable",
+                    "integrity_status": "not_applicable",
+                    "structure_status": "not_applicable",
+                    "payload_status": "not_applicable",
+                    "publication_status": audio["publication_status"],
+                    "review_status": "unverified",
+                    "review_reasons": [
+                        "received_audio_unverified"
+                    ],
+                })
+                return result
 
     if meta.get("verified") == False:
         result["reasons"].append("decoder_verification_failed")

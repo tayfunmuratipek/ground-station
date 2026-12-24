@@ -124,6 +124,65 @@ def lora_frames(raw, rate, frequency):
 def decode(mode, iq, rate, start, frequency):
     raw = np.memmap(iq, dtype=np.int8, mode="r").reshape(-1, 2)
     if mode == "CW":
+        import wave
+        import base64
+        import io
+        from app.cw_recovery import recover, recovered_audio
+        from app.live_media import product_type
+
+        if 4000 <= rate <= 48000 and len(raw) <= rate * 120:
+            samples = complex_iq(raw)
+            result = recover(samples, rate)
+
+            if result is not None:
+                audio = recovered_audio(samples, rate, result)
+
+                if rate != 8000:
+                    from scipy.signal import resample_poly
+                    from math import gcd
+
+                    divisor = gcd(rate, 8000)
+                    audio = np.clip(
+                        resample_poly(
+                            audio.astype(np.float32),
+                            8000 // divisor,
+                            rate // divisor,
+                        ),
+                        -32767,
+                        32767,
+                    ).astype("<i2")
+
+                buffer = io.BytesIO()
+
+                with wave.open(buffer, "wb") as wav:
+                    wav.setnchannels(1)
+                    wav.setsampwidth(2)
+                    wav.setframerate(8000)
+                    wav.writeframes(audio.astype("<i2").tobytes())
+
+                data = buffer.getvalue()
+
+                metadata = {
+                    "verified": False,
+                    "cw_recovery": result,
+                    "decoder_approach": "cw_recovery",
+                    "timestamp_precision": "segment",
+                    "audio_source": "received_iq",
+                }
+
+                if product_type(data) == "wav":
+                    metadata["satellite_media"] = (
+                        base64.b64encode(data).decode("ascii")
+                    )
+
+                return [{
+                    "message_type": "morse_candidate",
+                    "decode_status": "decoded",
+                    "captured_at": start,
+                    "message_content": result["text"],
+                    "metadata": metadata,
+                }]
+
         text = cw_text(raw, rate)
         if not text:
             return []
@@ -162,5 +221,5 @@ def decode(mode, iq, rate, start, frequency):
 
 def available(protocol):
     return all(importlib.util.find_spec(name) is not None for name in {
-        "LORA": ("lora_phy", "scipy"), "CW": (), "SSTV": ("sstv", "PIL", "scipy"),
+        "LORA": ("lora_phy", "scipy"), "CW": ("scipy",), "SSTV": ("sstv", "PIL", "scipy"),
     }[protocol])

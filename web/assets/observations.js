@@ -3,13 +3,15 @@ const scienceSections = {
   earth:'Earth from Space', photo:'Space Photography', weather:'Space Weather',
   solar:'Solar Activity', radiation:'Space Radiation', magnetic:'Earth’s Magnetic Field',
   cosmic:'Cosmic Events', lab:'Scientific Experiments', text:'Messages from Space',
-  audio:'Voices from Space', telemetry:'Satellite Telemetry', technical:'Technical Archive'
+  morse:'Morse Code Messages', audio:'Voices from Space', telemetry:'Satellite Telemetry', technical:'Technical Archive'
 };
 function isUnverifiedPacket(item) {
   return [
     'technical_only',
     'unverified_eligible',
-    'raw_transport_eligible'
+    'raw_transport_eligible',
+    'morse_eligible',
+    'audio_eligible'
   ].includes(item.verification?.publication_status);
 }
 
@@ -43,6 +45,10 @@ function hasInstrumentReadings(item) {
 }
 
 function classifyItem(item, group) {
+  if (item.verification?.publication_status === 'morse_eligible')
+    return ['morse'];
+  if (item.verification?.publication_status === 'audio_eligible')
+    return ['audio'];
   if (isUnverifiedPacket(item)) return ['technical'];
   const topics = new Set();
   for (const k of measurementCategories(item)) {
@@ -64,7 +70,7 @@ function observations(groups,hidden) {
     if(entry.media?.length && !media.length) continue;
     const item={...entry,media};
     const topics=classifyItem(item,g);
-    rows.push({item,g,topics,important:!['telemetry','technical'].includes(topics[0])});
+    rows.push({item,g,topics,important:!isUnverifiedPacket(item)&&!['telemetry','technical'].includes(topics[0])});
   }
   return rows.sort((a,b)=>Date.parse(b.item.received_at)-Date.parse(a.item.received_at));
 }
@@ -91,7 +97,8 @@ const missions={
   cosmic:'Independently confirmed events only. Individual detector counts do not confirm a burst.',
   lab:'Thermal and light experiments, including FUNcube panel and chassis readings.',
   text:'Text broadcasts received by this station. Identical messages appear once per satellite pass.',
-  audio:'Public audio products from supported decoders. Local review recordings stay private.',
+  morse:'Partial Morse code recovered from received radio signals. Recordings and decoded text are unverified.',
+  audio:'Received audio, including possible voice transmissions and modulated signals. Candidate recordings are unverified.',
   telemetry:'Engineering measurements and APRS telemetry.',
   technical:'Orbit reports, unknown LoRa payloads and other decoded frames.'
 };
@@ -182,13 +189,16 @@ function renderTopic(){
     const media=item.media.map(m=>{
       const path=mediaFile(m.path);
       if(!path)return '';
-      if(path.endsWith('.wav'))return `<audio controls preload="none" src="${path}"></audio>`;
+      if(path.endsWith('.wav'))return `<div class="audio-recording">
+      <audio controls preload="none" src="${path}"></audio>
+      <a class="media-download" href="${path}" download>Download WAV</a>
+    </div>`;
       if(path.endsWith('.mp4'))return `<video controls preload="none" src="${path}"></video>`;
       return `<a href="${esc(href)}"><img src="${path}" alt="${esc(g.name)} reception" loading="lazy" decoding="async"></a>`;
     }).join('');
-    return `<article>${media}<div><small>${fmtDate(item.received_at)}</small>
+    return `<article>${renderMorseCard(item)}${media}<div><small>${fmtDate(item.received_at)}</small>
       <h3><a href="${esc(href)}">${esc(g.name)} ↗</a></h3>
-      <p>${item.verification?.publication_status === 'raw_transport_eligible' ? 'UNVERIFIED · RAW TRANSPORT · ' : item.verification?.publication_status === 'unverified_eligible' ? 'UNVERIFIED · ' : ''}${esc(item.decoded_message||item.protocol)}</p></div></article>`;
+      <p>${item.verification?.publication_status === 'raw_transport_eligible' ? 'UNVERIFIED · RAW TRANSPORT · ' : item.verification?.publication_status === 'morse_eligible' ? 'UNVERIFIED · PARTIAL · ' : item.verification?.publication_status === 'audio_eligible' ? 'UNVERIFIED · AUDIO · ' : item.verification?.publication_status === 'unverified_eligible' ? 'UNVERIFIED · ' : ''}${esc(item.decoded_message||item.protocol)}</p></div></article>`;
   }).join('') || '<p class="empty">No published observations in this category yet.</p>';
   $('science-more').hidden=matches.length<=visibleRows;
 }
@@ -207,10 +217,54 @@ function renderMetrics(rows){
     'Instrument readings':science.reduce((s,r)=>s+(r.item.observation?.measurement_count||0),0),
     'Confirmed events':count('cosmic'),'Earth images':count('earth'),'Space photographs':count('photo'),
     'Audio recordings':count('audio'),
+    'Morse code recordings':count('morse'),
     'Interpreted payloads':eligible.filter(r=>r.important||r.topics.includes('telemetry')||r.item.telemetry?.type==='orbcomm_ephemeris').length,
     'Science data types':new Set(science.flatMap(r=>r.topics.includes('earth')?['earth']:measurementCategories(r.item))).size,
     'Unverified packets':recent.filter(r=>r.item.verification?.publication_status==='unverified_eligible').length,
     'Raw transport records':recent.filter(r=>r.item.verification?.publication_status==='raw_transport_eligible').length
   };
   $('insight-values').innerHTML=Object.entries(metrics).map(([k,v])=>`<div><strong>${esc(v)}</strong>${esc(k)}</div>`).join('');
+}
+
+
+function renderMorseCard(item) {
+  if (item.verification?.publication_status !== 'morse_eligible')
+    return '';
+
+  const text = String(item.decoded_message || '');
+
+  if (!/^[A-Z0-9 ]{5,256}$/.test(text)) return '';
+
+  const alphabet = {
+    A:'.-', B:'-...', C:'-.-.', D:'-..', E:'.',
+    F:'..-.', G:'--.', H:'....', I:'..', J:'.---',
+    K:'-.-', L:'.-..', M:'--', N:'-.', O:'---',
+    P:'.--.', Q:'--.-', R:'.-.', S:'...', T:'-',
+    U:'..-', V:'...-', W:'.--', X:'-..-',
+    Y:'-.--', Z:'--..',
+    0:'-----', 1:'.----', 2:'..---', 3:'...--',
+    4:'....-', 5:'.....', 6:'-....', 7:'--...',
+    8:'---..', 9:'----.'
+  };
+
+  const words = text.trim().split(/ +/).map(word =>
+    `<div class="morse-word">${[...word].map(char =>
+      `<div class="morse-character">
+        <span class="morse-letter">${char}</span>
+        <span class="morse-symbols">
+          ${[...alphabet[char]].map(symbol =>
+            `<i class="${symbol === '.' ? 'morse-dot' : 'morse-dash'}"></i>`
+          ).join('')}
+        </span>
+      </div>`
+    ).join('')}</div>`
+  ).join('');
+
+  return `<div class="morse-record">
+    <div class="morse-warning">UNVERIFIED · PARTIAL</div>
+    <div class="morse-card" role="img" aria-label="Morse code: ${text}">
+      ${words}
+    </div>
+    <div class="morse-note">Morse symbols reconstructed from candidate text.</div>
+  </div>`;
 }

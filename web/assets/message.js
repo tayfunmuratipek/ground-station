@@ -171,7 +171,7 @@ function instrumentPanel(t) {
     ).join('')+'<p class="panel-note">Values follow the spacecraft decoder. Units are shown only when supplied in the field name.</p></div>';
 }
 
-function renderMedia(items, previewIndex = {}) {
+function renderMedia(items, previewIndex = {}, message = {}) {
   if (!Array.isArray(items)) return '';
   const tiles = items.flatMap(item => {
     const type = mediaType(item);
@@ -199,7 +199,7 @@ function renderMedia(items, previewIndex = {}) {
       <figcaption><span>${label}</span>${download}</figcaption></figure>`;
   });
   return tiles.length
-    ? `<article class="panel span-two"><h2>Received media</h2>
+    ? `<article class="panel span-two"><h2>Received media</h2>${renderMorseCard(message)}
         <div class="received-media">${tiles.join('')}</div></article>`
     : '';
 }
@@ -882,7 +882,11 @@ function renderMessage(message, previewIndex) {
     message.verification?.publication_status;
 
   const verificationLabel =
-    verificationStatus === 'raw_transport_eligible'
+    verificationStatus === 'morse_eligible'
+      ? 'UNVERIFIED · PARTIAL'
+      : verificationStatus === 'audio_eligible'
+        ? 'UNVERIFIED · AUDIO'
+        : verificationStatus === 'raw_transport_eligible'
       ? 'UNVERIFIED · RAW TRANSPORT'
       : verificationStatus === 'unverified_eligible'
         ? 'UNVERIFIED'
@@ -939,7 +943,7 @@ function renderMessage(message, previewIndex) {
 
   $('detail-content').innerHTML = `
     <section class="detail-grid">
-      ${renderMedia(message.media, previewIndex)}
+      ${renderMedia(message.media, previewIndex, message)}
 
       <article class="panel">
         <div class="panel-head">
@@ -1205,7 +1209,7 @@ async function renderPass(params) {
     return `<details class="pass-reading" name="readings" ${i===0?'open':''}>
       <summary><strong>${esc(date(item.received_at))}</strong>
         <span>${esc(item.protocol || item.decoder_name)} · ${esc(freq(item.frequency_hz))}</span></summary>
-      <div class="reading-body">${scienceReadings(item)}<div class="decoded-message">${item.verification?.publication_status === 'raw_transport_eligible' ? 'UNVERIFIED · RAW TRANSPORT · ' : item.verification?.publication_status === 'unverified_eligible' ? 'UNVERIFIED · ' : ''}${esc(item.decoded_message||'Media reception')}</div>
+      <div class="reading-body">${scienceReadings(item)}<div class="decoded-message">${item.verification?.publication_status === 'raw_transport_eligible' ? 'UNVERIFIED · RAW TRANSPORT · ' : item.verification?.publication_status === 'morse_eligible' ? 'UNVERIFIED · PARTIAL · ' : item.verification?.publication_status === 'audio_eligible' ? 'UNVERIFIED · AUDIO · ' : item.verification?.publication_status === 'unverified_eligible' ? 'UNVERIFIED · ' : ''}${esc(item.decoded_message||'Media reception')}</div>
         ${instrumentPanel(item.telemetry)}${renderMedia(item.media)}
         <a class="primary-link" href="message.html?${esc(query)}">Full reception record ↗</a>
       </div></details>`;
@@ -1290,4 +1294,47 @@ function scienceReadings(message){
   if(!report?.readings?.length)return '';
   return `<h3>Instrument data</h3><p>${report.measured_at?'Measurement time '+esc(report.measured_at):'Measurement time unknown. The record shows reception time.'}</p>
     <dl class="details">${report.readings.map(f=>`<div><dt>${esc(f.name.replaceAll('_',' '))}</dt><dd>${esc(f.value)} ${esc(f.unit||'scale unknown')} · ${esc(f.method||'parser output')} · ${f.verified?'Verified':'Experimental'} · ${esc(f.source||'source unknown')}</dd></div>`).join('')}</dl>`;
+}
+
+
+function renderMorseCard(item) {
+  if (item.verification?.publication_status !== 'morse_eligible')
+    return '';
+
+  const text = String(item.decoded_message || '');
+
+  if (!/^[A-Z0-9 ]{5,256}$/.test(text)) return '';
+
+  const alphabet = {
+    A:'.-', B:'-...', C:'-.-.', D:'-..', E:'.',
+    F:'..-.', G:'--.', H:'....', I:'..', J:'.---',
+    K:'-.-', L:'.-..', M:'--', N:'-.', O:'---',
+    P:'.--.', Q:'--.-', R:'.-.', S:'...', T:'-',
+    U:'..-', V:'...-', W:'.--', X:'-..-',
+    Y:'-.--', Z:'--..',
+    0:'-----', 1:'.----', 2:'..---', 3:'...--',
+    4:'....-', 5:'.....', 6:'-....', 7:'--...',
+    8:'---..', 9:'----.'
+  };
+
+  const words = text.trim().split(/ +/).map(word =>
+    `<div class="morse-word">${[...word].map(char =>
+      `<div class="morse-character">
+        <span class="morse-letter">${char}</span>
+        <span class="morse-symbols">
+          ${[...alphabet[char]].map(symbol =>
+            `<i class="${symbol === '.' ? 'morse-dot' : 'morse-dash'}"></i>`
+          ).join('')}
+        </span>
+      </div>`
+    ).join('')}</div>`
+  ).join('');
+
+  return `<div class="morse-record">
+    <div class="morse-warning">UNVERIFIED · PARTIAL</div>
+    <div class="morse-card" role="img" aria-label="Morse code: ${text}">
+      ${words}
+    </div>
+    <div class="morse-note">Morse symbols reconstructed from candidate text.</div>
+  </div>`;
 }
