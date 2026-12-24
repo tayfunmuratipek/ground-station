@@ -2,6 +2,28 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:55012",
+      "start": 1798071121,
+      "end": 1798071324,
+      "name": "CONNECTA T1.2",
+      "items": [
+        {
+          "id": "msg-15477",
+          "received_at": "2026-12-24T00:12:10.954000+00:00",
+          "archive_page": "2026-12-24/page-001-e95ad0e9ae81733e04edc8e97b25f926ff5e9baa454cfec6c97b2c1720da7447.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001011300000000007ef4fedcdf02f409ff0955010f000101125a",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:57166",
       "start": 1798059921,
       "end": 1798060494,

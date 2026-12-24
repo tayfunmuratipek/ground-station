@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-24",
+  "messages": [
+    {
+      "id": "msg-15477",
+      "received_at": "2026-12-24T00:12:10.954000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f001011300000000007ef4fedcdf02f409ff0955010f000101125a",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F001011300000000007EF4FEDCDF02F409FF0955010F000101125A",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798071121,
+        1798071324
+      ]
+    }
+  ]
+}
