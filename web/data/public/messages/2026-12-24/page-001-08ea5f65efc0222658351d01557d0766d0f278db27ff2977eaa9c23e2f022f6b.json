@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-24",
+  "messages": [
+    {
+      "id": "msg-18042",
+      "received_at": "2026-12-24T21:28:20.186563+00:00",
+      "satellite": {
+        "name": "LASARSAT",
+        "norad_id": 62391
+      },
+      "frequency_hz": 436925000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "IAT AR",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798147557,
+        1798147911
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/a81f0a8e7f37bc4b0c3170fda3a3bca8c952aa170310e5eba35f11e0c7d1cef6.wav",
+          "label": "Audio",
+          "size_bytes": 81324
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
