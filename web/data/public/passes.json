@@ -2,6 +2,34 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:67281",
+      "start": 1798153467,
+      "end": 1798153896,
+      "name": "2025-313AK",
+      "items": [
+        {
+          "id": "msg-18276",
+          "received_at": "2026-12-24T23:08:24.531247+00:00",
+          "archive_page": "2026-12-24/page-001-de14a7405b65b5a77dd911d8a6fa0f7b49c0b9ad637c199e206b28f399e75969.json",
+          "frequency_hz": 401315000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF9 · 125 kHz · 143 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 9,
+            "length": 143,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:55012",
       "start": 1798153565,
       "end": 1798153856,

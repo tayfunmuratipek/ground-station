@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-24",
+  "messages": [
+    {
+      "id": "msg-18276",
+      "received_at": "2026-12-24T23:08:24.531247+00:00",
+      "satellite": {
+        "name": "2025-313AK",
+        "norad_id": 67281
+      },
+      "frequency_hz": 401315000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 9,
+        "length": 143,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 143,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF9 · 125 kHz · 143 bytes · CRC verified.",
+      "payload_hex": "8EFFFFFFFF0A0601CF00000A2ED800F10F658000103D976262C0320A06013FD000010079010000360E80F60100000003000000000005000C0003000000000000000000000000006F0D03005964E900E043F601DA14B8326300680E0400000033333300061C022134F00008D140B20400000000244FD5F40000000000000017000C0000000000FF0300000000014846",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798153467,
+        1798153896
+      ]
+    }
+  ]
+}
