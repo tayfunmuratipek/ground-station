@@ -62,6 +62,6 @@ def convert(channel, chunks, lib):
             result = np.empty((count, 2), dtype=np.float32)
             lib.decimate_iq(block[first:].ctypes.data, taps.ctypes.data, len(taps),
                             stride, count, result.ctypes.data)
-            yield np.clip(np.rint(result), -128, 127).astype(np.int8).tobytes()
+            yield channel.quantize(result)
         history = block[-len(history):].copy()
         done += n

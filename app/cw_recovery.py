@@ -7,7 +7,7 @@ import numpy as np
 from scipy.signal import stft, find_peaks, butter, sosfiltfilt
 from scipy.ndimage import median_filter, uniform_filter1d
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 MORSE = dict(zip(
     ".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. "
@@ -152,7 +152,7 @@ def decode_envelope(envelope, rate, threshold):
     }
 
 
-def recover(iq, rate):
+def recover_static(iq, rate):
     iq = np.asarray(iq, dtype=np.complex64)
 
     if (
@@ -293,6 +293,33 @@ def recover(iq, rate):
 def recovered_audio(iq, rate, result):
     """Demodulate actual received IQ, not synthesized Morse."""
 
+    if result.get("recovery_method") == "adaptive_carrier":
+        from app.cw_adaptive import apply_track
+
+        a = result["burst_start_sample"]
+        b = result["burst_end_sample"]
+
+        iq = apply_track(
+            iq[a:b],
+            rate,
+            result["tracking_times"],
+            result["tracking_frequencies"],
+        )
+
+        iq = sosfiltfilt(
+            butter(
+                4,
+                result["tracking_bandwidth_hz"] / 2,
+                fs=rate,
+                output="sos",
+            ),
+            iq,
+        )
+
+        iq *= np.exp(
+            2j * np.pi * 700 * np.arange(len(iq)) / rate
+        )
+
     seconds = np.arange(len(iq)) / rate
 
     tuned = iq * np.exp(
@@ -324,3 +351,29 @@ def recovered_audio(iq, rate, result):
         audio / scale * 28000,
         -32767, 32767
     ).astype("<i2")
+
+
+
+
+
+
+def recover(iq, rate):
+    iq = np.asarray(iq, dtype=np.complex64)
+
+    if (
+        iq.ndim != 1
+        or not 4000 <= rate <= 48000
+        or not rate * 2 <= len(iq) <= rate * 120
+        or not np.isfinite(iq).all()
+    ):
+        return None
+
+    result = recover_static(iq, rate)
+
+    if result is not None:
+        result["recovery_method"] = "static_carrier"
+        return result
+
+    from app.cw_adaptive import recover_adaptive
+
+    return recover_adaptive(iq, rate)

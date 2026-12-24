@@ -45,7 +45,7 @@ def channel_profile(context):
     if protocol == "AUDIO":
         return (25000 if modulation in ("FM","NFM") else 8000),48000,1000
     if protocol == "CW":
-        return 2_500, 8_000, 500
+        return 6_000, 8_000, 500
     if protocol == "SSTV":
         return 25_000, 48_000, 1_000
     if protocol == "LORA":

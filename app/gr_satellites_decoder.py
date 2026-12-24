@@ -372,7 +372,8 @@ class GrSatellitesDecoder:
 
         return messages
 
-    def _prepare_channel(self, recording, metadata, chunks, frequency_hz, profile):
+    def _prepare_channel(self, recording, metadata, chunks, frequency_hz, profile,
+                         *, output_gain=1.0):
         """Center the selected downlink before invoking its decoder."""
         bandwidth_hz, minimum_rate_hz, _ = profile
         input_rate = metadata["sample_rate_hz"]
@@ -398,6 +399,7 @@ class GrSatellitesDecoder:
         channelizer = IQChannelizer(
             input_rate, frequency_hz - metadata["center_frequency_hz"],
             bandwidth_hz, decimation, doppler_track=track,
+            output_gain=output_gain,
         )
         metadata.update(
             center_frequency_hz=frequency_hz,

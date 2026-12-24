@@ -54,7 +54,7 @@ class DopplerTrack:
 class IQChannelizer:
     """Mix a channel to baseband, low-pass filter it, and decimate it."""
 
-    def __init__(self, sample_rate_hz, offset_hz, bandwidth_hz, decimation, doppler_track=None):
+    def __init__(self, sample_rate_hz, offset_hz, bandwidth_hz, decimation, doppler_track=None, *, output_gain=1.0):
         self.sample_rate_hz = int(sample_rate_hz)
         self.decimation = int(decimation)
         if (
@@ -63,6 +63,15 @@ class IQChannelizer:
         ):
             raise ValueError("Decimation must divide the input sample rate")
         self.output_rate_hz = self.sample_rate_hz // self.decimation
+        self.output_gain = (
+            None if output_gain is None else float(output_gain)
+        )
+        if self.output_gain is not None and (
+            not math.isfinite(self.output_gain)
+            or self.output_gain <= 0
+        ):
+            raise ValueError("Output gain must be finite and positive")
+
         self.offset_hz = float(offset_hz)
         self.bandwidth_hz = float(bandwidth_hz)
         self.doppler_track = DopplerTrack(doppler_track) if doppler_track is not None else None
@@ -83,6 +92,16 @@ class IQChannelizer:
         offsets = np.arange(-half_length, half_length + 1)
         taps = cutoff * np.sinc(cutoff * offsets) * np.hamming(len(offsets))
         self.taps = taps / taps.sum()
+
+    def quantize(self, components):
+        components = np.asarray(components, dtype=np.float32)
+        if self.output_gain is None:
+            return components.astype("<f4", copy=False).tobytes()
+
+        return np.clip(
+            np.rint(components * self.output_gain),
+            -128, 127,
+        ).astype(np.int8).tobytes()
 
     def convert_chunks(self, chunks):
         # Include the 321-tap LRPT and 1381-tap 9k6 CCSDS filters.
@@ -144,10 +163,10 @@ class IQChannelizer:
             first = max(self.delay - processed, (self.delay - processed) % self.decimation)
             selected = filtered[len(history) + first:len(block):self.decimation]
             if len(selected):
-                output = np.empty((len(selected), 2), dtype=np.int8)
-                output[:, 0] = np.clip(np.rint(selected.real), -128, 127)
-                output[:, 1] = np.clip(np.rint(selected.imag), -128, 127)
-                yield output.tobytes()
+                output = np.column_stack(
+                    (selected.real, selected.imag)
+                )
+                yield self.quantize(output)
 
             history = block[-len(history):].copy()
             processed += len(samples)

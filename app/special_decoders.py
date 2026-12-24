@@ -15,8 +15,13 @@ class ChannelDecoder(GrSatellitesDecoder):
     def decode(self, iq_chunks, context):
         recording, raw = self._get_recording_metadata(context)
         meta = self._validate_metadata(raw)
-        chunks = self._prepare_channel(recording, meta, iq_chunks, context["frequency_hz"],
-                                       channel_profile(context))
+        cw = context["protocol"] == "CW"
+        chunks = self._prepare_channel(
+            recording, meta, iq_chunks,
+            context["frequency_hz"],
+            channel_profile(context),
+            output_gain=None if cw else 1.0,
+        )
         with tempfile.TemporaryDirectory(prefix="gs-channel-", dir="/var/tmp") as tmp:
             root = Path(tmp)
             if shutil.disk_usage(root).free < 1024**3:
@@ -28,7 +33,25 @@ class ChannelDecoder(GrSatellitesDecoder):
                     if stream.tell()+len(block) > budget:
                         raise ValueError("Decoder scratch budget would be exceeded")
                     stream.write(block)
-            return self.process(iq, meta["sample_rate_hz"], raw["started_at"], context)
+            if cw:
+                from app.cw_gain import quantize_cw
+
+                data, gain = quantize_cw(iq.read_bytes())
+                iq.write_bytes(data)
+                context["_cw_output_gain"] = gain
+
+            messages = self.process(
+                iq, meta["sample_rate_hz"],
+                raw["started_at"], context,
+            )
+
+            if cw:
+                for message in messages:
+                    message.setdefault("metadata", {})[
+                        "channel_output_gain"
+                    ] = gain
+
+            return messages
 
 
 class Meteor(ChannelDecoder):
