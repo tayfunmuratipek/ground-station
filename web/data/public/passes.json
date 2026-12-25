@@ -2,11 +2,81 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:68796",
+      "start": 1798215690,
+      "end": 1798216135,
+      "name": "ARICA-2",
+      "items": [
+        {
+          "id": "msg-20076",
+          "received_at": "2026-12-25T16:25:22.943453+00:00",
+          "archive_page": "2026-12-25/page-001-59891b68c4e05317d25c31fc2bd439413d8647e42259a518a1f0e5e9c0d560e3.json",
+          "frequency_hz": 436830000.0,
+          "protocol": "CW",
+          "decoded_message": "IFDE85",
+          "media": [
+            {
+              "path": "media/f60b74ae1f5929596a723c4c99761f28209ca5200b1bf0210e16277826f80a51.wav",
+              "label": "Audio",
+              "size_bytes": 277666
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:68795",
       "start": 1798215233,
       "end": 1798215649,
       "name": "ORIGAMISAT-2",
       "items": [
+        {
+          "id": "msg-20068",
+          "received_at": "2026-12-25T16:20:28.138870+00:00",
+          "archive_page": "2026-12-25/page-001-59891b68c4e05317d25c31fc2bd439413d8647e42259a518a1f0e5e9c0d560e3.json",
+          "frequency_hz": 437505000.0,
+          "protocol": "CW",
+          "decoded_message": "8UB 42 48 3E 00 JS1YRU",
+          "media": [
+            {
+              "path": "media/f15d5a369bd5bda36afc20fe2b05705401659d44e06da72a3eb852fddf0fb695.wav",
+              "label": "Audio",
+              "size_bytes": 673182
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        },
         {
           "id": "msg-20060",
           "received_at": "2026-12-25T16:18:47.610460+00:00",

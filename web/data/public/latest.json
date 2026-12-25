@@ -1,8 +1,32 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T16:28:33+00:00",
-  "total_messages": 1530,
+  "updated_at": "2026-12-25T16:31:37+00:00",
+  "total_messages": 1532,
   "receptions": [
+    {
+      "id": "msg-20076",
+      "received_at": "2026-12-25T16:25:22.943453+00:00",
+      "satellite": {
+        "name": "ARICA-2",
+        "norad_id": 68796
+      },
+      "frequency_hz": 436830000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-20068",
+      "received_at": "2026-12-25T16:20:28.138870+00:00",
+      "satellite": {
+        "name": "ORIGAMISAT-2",
+        "norad_id": 68795
+      },
+      "frequency_hz": 437505000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-20060",
       "received_at": "2026-12-25T16:18:47.610460+00:00",
@@ -614,39 +638,95 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-19550",
-      "received_at": "2026-12-25T07:23:39.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-19549",
-      "received_at": "2026-12-25T07:23:35.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-20076",
+      "received_at": "2026-12-25T16:25:22.943453+00:00",
+      "satellite": {
+        "name": "ARICA-2",
+        "norad_id": 68796
+      },
+      "frequency_hz": 436830000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "IFDE85",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798215690,
+        1798216135
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/f60b74ae1f5929596a723c4c99761f28209ca5200b1bf0210e16277826f80a51.wav",
+          "label": "Audio",
+          "size_bytes": 277666
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-59891b68c4e05317d25c31fc2bd439413d8647e42259a518a1f0e5e9c0d560e3.json"
+    },
+    {
+      "id": "msg-20068",
+      "received_at": "2026-12-25T16:20:28.138870+00:00",
+      "satellite": {
+        "name": "ORIGAMISAT-2",
+        "norad_id": 68795
+      },
+      "frequency_hz": 437505000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "8UB 42 48 3E 00 JS1YRU",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798215233,
+        1798215649
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/f15d5a369bd5bda36afc20fe2b05705401659d44e06da72a3eb852fddf0fb695.wav",
+          "label": "Audio",
+          "size_bytes": 673182
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-59891b68c4e05317d25c31fc2bd439413d8647e42259a518a1f0e5e9c0d560e3.json"
+    },
     {
       "id": "msg-20060",
       "received_at": "2026-12-25T16:18:47.610460+00:00",
@@ -2467,110 +2547,86 @@
         1798183596
       ],
       "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
-    },
-    {
-      "id": "msg-19550",
-      "received_at": "2026-12-25T07:23:39.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 22.87692,
-        "longitude_deg": -4.09248,
-        "altitude_km": 697.422,
-        "speed_km_s": 7.1655
-      },
-      "satellite_position": {
-        "latitude": 22.87692,
-        "longitude": -4.09248,
-        "altitude_km": 697.422,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 22.87692°, -4.09248°. Altitude: 697.4 km. Earth-fixed speed: 7.165 km/s.",
-      "payload_hex": "1F2834369EE378A19CAA82654A68BD77CD7BFF069209DAE0",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798183132,
-        1798183596
-      ],
-      "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
-    },
-    {
-      "id": "msg-19549",
-      "received_at": "2026-12-25T07:23:35.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 22.71224,
-        "longitude_deg": -4.27075,
-        "altitude_km": 697.409,
-        "speed_km_s": 7.1655
-      },
-      "satellite_position": {
-        "latitude": 22.71224,
-        "longitude": -4.27075,
-        "altitude_km": 697.409,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 22.71224°, -4.27075°. Altitude: 697.4 km. Earth-fixed speed: 7.165 km/s.",
-      "payload_hex": "1F28C0372E927811980AF26579672DACCD77FF0692091DC6",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798183132,
-        1798183596
-      ],
-      "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:68796",
+      "start": 1798215690,
+      "end": 1798216135,
+      "name": "ARICA-2",
+      "items": [
+        {
+          "id": "msg-20076",
+          "received_at": "2026-12-25T16:25:22.943453+00:00",
+          "archive_page": "2026-12-25/page-001-59891b68c4e05317d25c31fc2bd439413d8647e42259a518a1f0e5e9c0d560e3.json",
+          "frequency_hz": 436830000.0,
+          "protocol": "CW",
+          "decoded_message": "IFDE85",
+          "media": [
+            {
+              "path": "media/f60b74ae1f5929596a723c4c99761f28209ca5200b1bf0210e16277826f80a51.wav",
+              "label": "Audio",
+              "size_bytes": 277666
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:68795",
       "start": 1798215233,
       "end": 1798215649,
       "name": "ORIGAMISAT-2",
       "items": [
+        {
+          "id": "msg-20068",
+          "received_at": "2026-12-25T16:20:28.138870+00:00",
+          "archive_page": "2026-12-25/page-001-59891b68c4e05317d25c31fc2bd439413d8647e42259a518a1f0e5e9c0d560e3.json",
+          "frequency_hz": 437505000.0,
+          "protocol": "CW",
+          "decoded_message": "8UB 42 48 3E 00 JS1YRU",
+          "media": [
+            {
+              "path": "media/f15d5a369bd5bda36afc20fe2b05705401659d44e06da72a3eb852fddf0fb695.wav",
+              "label": "Audio",
+              "size_bytes": 673182
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        },
         {
           "id": "msg-20060",
           "received_at": "2026-12-25T16:18:47.610460+00:00",
@@ -3278,47 +3334,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:44909",
-      "start": 1798190564,
-      "end": 1798191434,
-      "name": "RS-44 & BREEZE-KM R/B",
-      "items": [
-        {
-          "id": "msg-19319",
-          "received_at": "2026-12-25T09:27:24.451101+00:00",
-          "archive_page": "2026-12-25/page-001-190807231ccbad44c241a92b7553b506146a0d07a0d2f828b19450cb7d335a3d.json",
-          "frequency_hz": 435605000.0,
-          "protocol": "CW",
-          "decoded_message": "RS44 RS4",
-          "media": [
-            {
-              "path": "media/9846c91006b5fe57247522f97baa85bd16ba631821bdc8eb802edf136dd8c543.wav",
-              "label": "Audio",
-              "size_bytes": 569656
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 167,
-  "total_satellites": 42
+  "total_passes": 168,
+  "total_satellites": 43
 }
