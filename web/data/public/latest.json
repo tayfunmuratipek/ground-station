@@ -1,8 +1,32 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T13:39:30+00:00",
-  "total_messages": 1524,
+  "updated_at": "2026-12-25T13:42:30+00:00",
+  "total_messages": 1526,
   "receptions": [
+    {
+      "id": "msg-19835",
+      "received_at": "2026-12-25T13:38:29.830286+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-19833",
+      "received_at": "2026-12-25T13:37:32.912782+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-19832",
       "received_at": "2026-12-25T13:36:36.988638+00:00",
@@ -632,39 +656,95 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-19544",
-      "received_at": "2026-12-25T07:23:15.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-19543",
-      "received_at": "2026-12-25T07:23:11.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-19835",
+      "received_at": "2026-12-25T13:38:29.830286+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "EE SELL",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798205734,
+        1798206243
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/a08ac38bfc52e12b8f89ab0c6a710f0939577175cc386d3c5d9b0998559f0790.wav",
+          "label": "Audio",
+          "size_bytes": 193798
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-c01d69530a8f99d9458030f36a28d43a5b82e90d9a2f1f75aa6a5a2ed780925f.json"
+    },
+    {
+      "id": "msg-19833",
+      "received_at": "2026-12-25T13:37:32.912782+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "HELR M",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798205734,
+        1798206243
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/0574be44a2cf4ee0c00c14e80c20b25f604b706c5aa86b3bb32c80a255be4ce3.wav",
+          "label": "Audio",
+          "size_bytes": 160162
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-c01d69530a8f99d9458030f36a28d43a5b82e90d9a2f1f75aa6a5a2ed780925f.json"
+    },
     {
       "id": "msg-19832",
       "received_at": "2026-12-25T13:36:36.988638+00:00",
@@ -2521,100 +2601,6 @@
         1798183596
       ],
       "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
-    },
-    {
-      "id": "msg-19544",
-      "received_at": "2026-12-25T07:23:15.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 21.88544,
-        "longitude_deg": -5.15484,
-        "altitude_km": 697.304,
-        "speed_km_s": 7.1657
-      },
-      "satellite_position": {
-        "latitude": 21.88544,
-        "longitude": -5.15484,
-        "altitude_km": 697.304,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 21.88544°, -5.15484°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
-      "payload_hex": "1F28173FEEFB761381FA20681963EDACCE63FF0692097296",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798183132,
-        1798183596
-      ],
-      "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
-    },
-    {
-      "id": "msg-19543",
-      "received_at": "2026-12-25T07:23:11.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 21.71937,
-        "longitude_deg": -5.33023,
-        "altitude_km": 697.298,
-        "speed_km_s": 7.1657
-      },
-      "satellite_position": {
-        "latitude": 21.71937,
-        "longitude": -5.33023,
-        "altitude_km": 697.298,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 21.71937°, -5.33023°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
-      "payload_hex": "1F287C40DEAA76717C1A916829623DDFCE5FFF069209EF9C",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798183132,
-        1798183596
-      ],
-      "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
     }
   ],
   "demo": false,
@@ -2625,6 +2611,68 @@
       "end": 1798206243,
       "name": "KKS-1 (KISEKI)",
       "items": [
+        {
+          "id": "msg-19835",
+          "received_at": "2026-12-25T13:38:29.830286+00:00",
+          "archive_page": "2026-12-25/page-001-c01d69530a8f99d9458030f36a28d43a5b82e90d9a2f1f75aa6a5a2ed780925f.json",
+          "frequency_hz": 437385000.0,
+          "protocol": "CW",
+          "decoded_message": "EE SELL",
+          "media": [
+            {
+              "path": "media/a08ac38bfc52e12b8f89ab0c6a710f0939577175cc386d3c5d9b0998559f0790.wav",
+              "label": "Audio",
+              "size_bytes": 193798
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        },
+        {
+          "id": "msg-19833",
+          "received_at": "2026-12-25T13:37:32.912782+00:00",
+          "archive_page": "2026-12-25/page-001-c01d69530a8f99d9458030f36a28d43a5b82e90d9a2f1f75aa6a5a2ed780925f.json",
+          "frequency_hz": 437385000.0,
+          "protocol": "CW",
+          "decoded_message": "HELR M",
+          "media": [
+            {
+              "path": "media/0574be44a2cf4ee0c00c14e80c20b25f604b706c5aa86b3bb32c80a255be4ce3.wav",
+              "label": "Audio",
+              "size_bytes": 160162
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        },
         {
           "id": "msg-19832",
           "received_at": "2026-12-25T13:36:36.988638+00:00",

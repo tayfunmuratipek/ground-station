@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-19833",
+      "received_at": "2026-12-25T13:37:32.912782+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "HELR M",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798205734,
+        1798206243
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/0574be44a2cf4ee0c00c14e80c20b25f604b706c5aa86b3bb32c80a255be4ce3.wav",
+          "label": "Audio",
+          "size_bytes": 160162
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    },
+    {
+      "id": "msg-19835",
+      "received_at": "2026-12-25T13:38:29.830286+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "EE SELL",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798205734,
+        1798206243
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/a08ac38bfc52e12b8f89ab0c6a710f0939577175cc386d3c5d9b0998559f0790.wav",
+          "label": "Audio",
+          "size_bytes": 193798
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
