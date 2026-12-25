@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-20057",
+      "received_at": "2026-12-25T16:17:04.056270+00:00",
+      "satellite": {
+        "name": "ORIGAMISAT-2",
+        "norad_id": 68795
+      },
+      "frequency_hz": 437505000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "P1 80 7A 33 87 1E 05 76 7B 7C 90 00 00 0",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798215233,
+        1798215649
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/2cadd71a8872da3a046ff3c05221e0063d8e57a663bbe76a606f2db0c8472333.wav",
+          "label": "Audio",
+          "size_bytes": 599394
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
