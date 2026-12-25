@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:62616",
+      "start": 1798200351,
+      "end": 1798200779,
+      "name": "INNOCUBE (TUBSAT-31)",
+      "items": [
+        {
+          "id": "msg-19667",
+          "received_at": "2026-12-25T12:10:51.019989+00:00",
+          "archive_page": "2026-12-25/page-001-48fe3b557da643bee47446779ae2320f0f89a997aa0aed2055b5d94bb8967d29.json",
+          "frequency_hz": 437020000.0,
+          "protocol": "CW",
+          "decoded_message": "T I E",
+          "media": [
+            {
+              "path": "media/b9fd7c8835faad82bd6c83f965f666f116655a115ba1f4c87b1ae2e5940e3f3f.wav",
+              "label": "Audio",
+              "size_bytes": 198876
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:67264",
       "start": 1798199625,
       "end": 1798200055,

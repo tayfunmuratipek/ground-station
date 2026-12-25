@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T12:00:30+00:00",
-  "total_messages": 1517,
+  "updated_at": "2026-12-25T12:14:33+00:00",
+  "total_messages": 1518,
   "receptions": [
+    {
+      "id": "msg-19667",
+      "received_at": "2026-12-25T12:10:51.019989+00:00",
+      "satellite": {
+        "name": "INNOCUBE (TUBSAT-31)",
+        "norad_id": 62616
+      },
+      "frequency_hz": 437020000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-19619",
       "received_at": "2026-12-25T11:55:32.102235+00:00",
@@ -656,21 +668,52 @@
       "modulation": "CW",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-18948",
-      "received_at": "2026-12-25T05:10:00.913000+00:00",
-      "satellite": {
-        "name": "TECHNOSAT",
-        "norad_id": 42829
-      },
-      "frequency_hz": 435950000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-19667",
+      "received_at": "2026-12-25T12:10:51.019989+00:00",
+      "satellite": {
+        "name": "INNOCUBE (TUBSAT-31)",
+        "norad_id": 62616
+      },
+      "frequency_hz": 437020000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "T I E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798200351,
+        1798200779
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/b9fd7c8835faad82bd6c83f965f666f116655a115ba1f4c87b1ae2e5940e3f3f.wav",
+          "label": "Audio",
+          "size_bytes": 198876
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-48fe3b557da643bee47446779ae2320f0f89a997aa0aed2055b5d94bb8967d29.json"
+    },
     {
       "id": "msg-19619",
       "received_at": "2026-12-25T11:55:32.102235+00:00",
@@ -2572,36 +2615,49 @@
         ]
       },
       "archive_page": "2026-12-25/page-001-04f0a5c9c82ff6c9e7cb15632c2b472c0a8bc11b44735ef6a0dc0193d05cf2c0.json"
-    },
-    {
-      "id": "msg-18948",
-      "received_at": "2026-12-25T05:10:00.913000+00:00",
-      "satellite": {
-        "name": "TECHNOSAT",
-        "norad_id": 42829
-      },
-      "frequency_hz": 435950000.0,
-      "modulation": "FSK",
-      "protocol": "MOBITEX",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "21f1e62886820dfcb7e0fb6fdd6b939afc372c89f5b9604d67694de9421b37391de044a24e5ad78468ca058e94dcaa03000000bb",
-      "payload_hex": "21F1E62886820DFCB7E0FB6FDD6B939AFC372C89F5B9604D67694DE9421B37391DE044A24E5AD78468CA058E94DCAA03000000BB",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798175274,
-        1798175666
-      ],
-      "archive_page": "2026-12-25/page-001-a8241d17c27afee72d6240841ccb018e94e28da78b6f79c7b6c4acdd4c554e1b.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:62616",
+      "start": 1798200351,
+      "end": 1798200779,
+      "name": "INNOCUBE (TUBSAT-31)",
+      "items": [
+        {
+          "id": "msg-19667",
+          "received_at": "2026-12-25T12:10:51.019989+00:00",
+          "archive_page": "2026-12-25/page-001-48fe3b557da643bee47446779ae2320f0f89a997aa0aed2055b5d94bb8967d29.json",
+          "frequency_hz": 437020000.0,
+          "protocol": "CW",
+          "decoded_message": "T I E",
+          "media": [
+            {
+              "path": "media/b9fd7c8835faad82bd6c83f965f666f116655a115ba1f4c87b1ae2e5940e3f3f.wav",
+              "label": "Audio",
+              "size_bytes": 198876
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:67264",
       "start": 1798199625,
@@ -3571,64 +3627,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:39430",
-      "start": 1798182183,
-      "end": 1798182779,
-      "name": "GOMX-1",
-      "items": [
-        {
-          "id": "msg-19140",
-          "received_at": "2026-12-25T07:09:27.891000+00:00",
-          "archive_page": "2026-12-25/page-001-00c8251183e4a865af4dcc3413a2727e95aa91773eae6c939ff70f63db46ddc0.json",
-          "frequency_hz": 437250000.0,
-          "protocol": "SATYAML.U482C",
-          "decoded_message": "Unverified packet candidate · 146 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "unverified_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "u482c_integrity_identity_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-19139",
-          "received_at": "2026-12-25T07:09:27.187000+00:00",
-          "archive_page": "2026-12-25/page-001-00c8251183e4a865af4dcc3413a2727e95aa91773eae6c939ff70f63db46ddc0.json",
-          "frequency_hz": 437250000.0,
-          "protocol": "SATYAML.U482C",
-          "decoded_message": "Unverified packet candidate · 18 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "unverified_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "u482c_integrity_identity_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 162,
-  "total_satellites": 39
+  "total_passes": 163,
+  "total_satellites": 40
 }

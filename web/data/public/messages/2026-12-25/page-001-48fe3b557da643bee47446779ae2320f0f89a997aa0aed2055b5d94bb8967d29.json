@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-19667",
+      "received_at": "2026-12-25T12:10:51.019989+00:00",
+      "satellite": {
+        "name": "INNOCUBE (TUBSAT-31)",
+        "norad_id": 62616
+      },
+      "frequency_hz": 437020000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "T I E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798200351,
+        1798200779
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/b9fd7c8835faad82bd6c83f965f666f116655a115ba1f4c87b1ae2e5940e3f3f.wav",
+          "label": "Audio",
+          "size_bytes": 198876
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
