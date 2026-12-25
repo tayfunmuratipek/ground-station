@@ -410,6 +410,15 @@ class CaptureExecutor:
             active_session_key is None
             and retry_session_key is None
         ):
+            from app.capture_segment_planner import CaptureSegmentPlanner
+
+            if session.get("continuous_cw") is None:
+                session["continuous_cw"] = (
+                    CaptureSegmentPlanner().has_cw_transmitter(
+                        session
+                    )
+                )
+
             result["database_created"] = create_capture_session(
                 session,
                 session_key,
@@ -510,6 +519,9 @@ class CaptureExecutor:
             return result
 
         # Resume or retry with the layout that was persisted at creation.
+        session["continuous_cw"] = database_session["metadata"].get(
+            "continuous_cw", False,
+        )
         session["continuous_lrpt"] = database_session["metadata"].get("continuous_lrpt", False)
         session["balance_live_segments"] = database_session["metadata"].get(
             "balance_live_segments", False,

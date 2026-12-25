@@ -1845,6 +1845,9 @@ def create_capture_session(session, session_key):
         metadata["capture_mode"] = session["capture_mode"]
     if session.get("continuous_lrpt"):
         metadata["continuous_lrpt"] = True
+    metadata["continuous_cw"] = bool(
+        session.get("continuous_cw", False)
+    )
     if session.get("balance_live_segments"):
         metadata["balance_live_segments"] = True
 

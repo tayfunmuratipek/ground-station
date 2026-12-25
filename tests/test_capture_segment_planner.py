@@ -93,6 +93,76 @@ class CaptureSegmentPlannerTests(unittest.TestCase):
 
         return session
 
+    def test_legacy_cw_session_preserves_segment_layout(self):
+        session = self.make_cw_session()
+        session["continuous_cw"] = False
+
+        result = self.planner.plan_segments(session)
+
+        self.assertEqual(result["segment_count"], 3)
+        self.assertEqual(
+            [s["duration_seconds"] for s in result["segments"]],
+            [60.0, 60.0, 10.0],
+        )
+
+    def test_legacy_balanced_cw_session_preserves_layout(self):
+        session = self.make_cw_session()
+        session["continuous_cw"] = False
+        session["balance_live_segments"] = True
+
+        result = self.planner.plan_segments(session)
+
+        self.assertEqual(result["segment_count"], 3)
+
+        for segment in result["segments"]:
+            self.assertAlmostEqual(
+                segment["duration_seconds"],
+                130 / 3,
+                places=5,
+            )
+
+    def test_persisted_continuous_cw_survives_metadata_change(self):
+        session = self.make_cw_session()
+        session["continuous_cw"] = True
+
+        session["tasks"][0]["transmitters"] = []
+
+        result = self.planner.plan_segments(session)
+
+        self.assertEqual(result["segment_count"], 1)
+
+    def test_detect_cw_policy_for_new_session(self):
+        session = self.make_cw_session()
+
+        self.assertTrue(
+            self.planner.has_cw_transmitter(session)
+        )
+
+        session["tasks"][0]["transmitters"] = []
+
+        self.assertFalse(
+            self.planner.has_cw_transmitter(session)
+        )
+
+    def test_persisted_cw_policy_respects_duration_limit(self):
+        session = self.make_cw_session()
+        session["continuous_cw"] = True
+        session["end_at"] = "2026-12-03T10:20:01+00:00"
+        session["tasks"][0]["set_at"] = session["end_at"]
+
+        result = self.planner.plan_segments(session)
+
+        self.assertGreater(result["segment_count"], 1)
+
+    def test_lrpt_policy_independent_of_cw_policy(self):
+        session = self.make_cw_session()
+        session["continuous_cw"] = False
+        session["continuous_lrpt"] = True
+
+        result = self.planner.plan_segments(session)
+
+        self.assertEqual(result["segment_count"], 1)
+
     def test_cw_recording_is_continuous(self):
         session = self.make_cw_session()
         result = self.planner.plan_segments(session)

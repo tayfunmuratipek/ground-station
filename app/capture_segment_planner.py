@@ -39,6 +39,51 @@ class CaptureSegmentPlanner:
 
         return result.astimezone(timezone.utc)
 
+    def has_cw_transmitter(self, session, *, parsed_tasks=None):
+        from app.decoder_context import build_decoder_contexts
+
+        start_at = self._parse_time(
+            session["start_at"], "start_at"
+        )
+        end_at = self._parse_time(
+            session["end_at"], "end_at"
+        )
+
+        if parsed_tasks is None:
+            parsed_tasks = [
+                (
+                    task,
+                    self._parse_time(
+                        task.get("visible_start") or task.get("rise_at"),
+                        "task rise_at",
+                    ),
+                    self._parse_time(
+                        task.get("visible_end") or task.get("set_at"),
+                        "task set_at",
+                    ),
+                )
+                for task in session.get("tasks", [])
+            ]
+
+        transmitters = [
+            {
+                "norad_id": task.get("norad_id"),
+                "satellite_name": task.get("satellite_name"),
+                **transmitter,
+            }
+            for task, rise_at, set_at in parsed_tasks
+            if rise_at < end_at and set_at > start_at
+            for transmitter in task.get("transmitters", [])
+            if isinstance(transmitter, dict)
+        ]
+
+        return any(
+            context["protocol"] == "CW"
+            for context in build_decoder_contexts({
+                "transmitters": transmitters,
+            })
+        )
+
     def plan_segments(self, session):
         if not isinstance(session, dict):
             raise TypeError("Session must be a dictionary")
@@ -88,26 +133,12 @@ class CaptureSegmentPlanner:
 
         segment_span = timedelta(seconds=self.segment_duration_seconds)
         session_span = end_at - start_at
-        from app.decoder_context import build_decoder_contexts
+        continuous_cw = session.get("continuous_cw")
 
-        cw_transmitters = [
-            {
-                "norad_id": task.get("norad_id"),
-                "satellite_name": task.get("satellite_name"),
-                **transmitter,
-            }
-            for task, rise_at, set_at in parsed_tasks
-            if rise_at < end_at and set_at > start_at
-            for transmitter in task.get("transmitters", [])
-            if isinstance(transmitter, dict)
-        ]
-
-        continuous_cw = any(
-            context["protocol"] == "CW"
-            for context in build_decoder_contexts({
-                "transmitters": cw_transmitters,
-            })
-        )
+        if continuous_cw is None:
+            continuous_cw = self.has_cw_transmitter(
+                session, parsed_tasks=parsed_tasks
+            )
 
         if (
             session.get("continuous_lrpt") or continuous_cw
