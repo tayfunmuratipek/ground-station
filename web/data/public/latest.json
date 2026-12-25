@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T19:18:40+00:00",
-  "total_messages": 1616,
+  "updated_at": "2026-12-25T20:45:43+00:00",
+  "total_messages": 1617,
   "receptions": [
+    {
+      "id": "msg-20501",
+      "received_at": "2026-12-25T19:48:47.370103+00:00",
+      "satellite": {
+        "name": "JAS-2 (FO-29)",
+        "norad_id": 24278
+      },
+      "frequency_hz": 435795000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-20416",
       "received_at": "2026-12-25T19:15:24.548036+00:00",
@@ -650,21 +662,52 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-20309",
-      "received_at": "2026-12-25T18:28:48.370000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-20501",
+      "received_at": "2026-12-25T19:48:47.370103+00:00",
+      "satellite": {
+        "name": "JAS-2 (FO-29)",
+        "norad_id": 24278
+      },
+      "frequency_hz": 435795000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "E I S E E E E E E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798228080,
+        1798228949
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/618ae1867b573be4faba9891932efbeea22073bf12575885455e0cb1f62ce1f7.wav",
+          "label": "Audio",
+          "size_bytes": 158312
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-59ef19bfd8a29b5c63d4b277e8eb5deac18ebcf16f21481f34d269a6056cbb9d.json"
+    },
     {
       "id": "msg-20416",
       "received_at": "2026-12-25T19:15:24.548036+00:00",
@@ -2655,46 +2698,49 @@
         ]
       },
       "archive_page": "2026-12-25/page-001-1558b35a3222cc42482d16671627852c2ab5407a5c2cf28cbbc8a0b8805dcd04.json"
-    },
-    {
-      "id": "msg-20312",
-      "received_at": "2026-12-25T18:28:48.370000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Unverified packet candidate · 13 bytes",
-      "payload_hex": "CEF81F125EA3D9490E458326E3",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798223040,
-        1798223554
-      ],
-      "verification": {
-        "publication_status": "unverified_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-25/page-001-1558b35a3222cc42482d16671627852c2ab5407a5c2cf28cbbc8a0b8805dcd04.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:24278",
+      "start": 1798228080,
+      "end": 1798228949,
+      "name": "JAS-2 (FO-29)",
+      "items": [
+        {
+          "id": "msg-20501",
+          "received_at": "2026-12-25T19:48:47.370103+00:00",
+          "archive_page": "2026-12-25/page-001-59ef19bfd8a29b5c63d4b277e8eb5deac18ebcf16f21481f34d269a6056cbb9d.json",
+          "frequency_hz": 435795000.0,
+          "protocol": "CW",
+          "decoded_message": "E I S E E E E E E",
+          "media": [
+            {
+              "path": "media/618ae1867b573be4faba9891932efbeea22073bf12575885455e0cb1f62ce1f7.wav",
+              "label": "Audio",
+              "size_bytes": 158312
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X2F",
       "start": 1798225685,
@@ -4934,109 +4980,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:33499",
-      "start": 1798205734,
-      "end": 1798206243,
-      "name": "KKS-1 (KISEKI)",
-      "items": [
-        {
-          "id": "msg-19835",
-          "received_at": "2026-12-25T13:38:29.830286+00:00",
-          "archive_page": "2026-12-25/page-001-c01d69530a8f99d9458030f36a28d43a5b82e90d9a2f1f75aa6a5a2ed780925f.json",
-          "frequency_hz": 437385000.0,
-          "protocol": "CW",
-          "decoded_message": "EE SELL",
-          "media": [
-            {
-              "path": "media/a08ac38bfc52e12b8f89ab0c6a710f0939577175cc386d3c5d9b0998559f0790.wav",
-              "label": "Audio",
-              "size_bytes": 193798
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-19833",
-          "received_at": "2026-12-25T13:37:32.912782+00:00",
-          "archive_page": "2026-12-25/page-001-c01d69530a8f99d9458030f36a28d43a5b82e90d9a2f1f75aa6a5a2ed780925f.json",
-          "frequency_hz": 437385000.0,
-          "protocol": "CW",
-          "decoded_message": "HELR M",
-          "media": [
-            {
-              "path": "media/0574be44a2cf4ee0c00c14e80c20b25f604b706c5aa86b3bb32c80a255be4ce3.wav",
-              "label": "Audio",
-              "size_bytes": 160162
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-19832",
-          "received_at": "2026-12-25T13:36:36.988638+00:00",
-          "archive_page": "2026-12-25/page-001-fa08990143349140bdac02a1eb4189547b627c15fd0891165e7d76f4a82fe2d8.json",
-          "frequency_hz": 437385000.0,
-          "protocol": "CW",
-          "decoded_message": "HELLO E",
-          "media": [
-            {
-              "path": "media/a55ca72a0334b7239a8d3e5ad94d77f542c70b73be9c07f9ec0e12caca3719de.wav",
-              "label": "Audio",
-              "size_bytes": 158386
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 174,
-  "total_satellites": 44
+  "total_passes": 175,
+  "total_satellites": 45
 }
