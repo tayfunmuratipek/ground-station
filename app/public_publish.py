@@ -862,8 +862,19 @@ def publish_receiver_status(cache, status, detail, now, db_path=None):
 
 
 def publication_attachment(data, message):
-    """Use expanded image limits only for validated Meteor products."""
+    """Apply protocol-specific limits to approved media products."""
     from app.meteor_media import approved_spec
+
+    verification = message.get("verification") or {}
+
+    if (
+        message.get("decoder_name") == "cw"
+        and message.get("protocol") == "CW"
+        and message.get("audio_classification") == "morse_candidate"
+        and verification.get("publication_status") == "morse_eligible"
+        and verification.get("review_status") == "unverified"
+    ):
+        return attachment(data, cw_audio=True)
 
     image = message.get("image_product")
 
