@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T16:34:32+00:00",
-  "total_messages": 1534,
+  "updated_at": "2026-12-25T16:37:31+00:00",
+  "total_messages": 1537,
   "receptions": [
     {
       "id": "msg-20078",
@@ -72,6 +72,42 @@
       },
       "frequency_hz": 437505000.0,
       "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-20085",
+      "received_at": "2026-12-25T15:43:02.356976+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-20086",
+      "received_at": "2026-12-25T15:43:02.356976+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-20087",
+      "received_at": "2026-12-25T15:43:02.356976+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
       "decoded": true,
       "status": "decoded"
     },
@@ -587,51 +623,6 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-19555",
-      "received_at": "2026-12-25T07:24:13.637551+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-19554",
-      "received_at": "2026-12-25T07:24:09.637551+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-19553",
-      "received_at": "2026-12-25T07:24:05.637551+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
@@ -892,6 +883,126 @@
         ]
       },
       "archive_page": "2026-12-25/page-001-77c6aaefc069c5761890f3504af58430b1b55a560a79401a463c0b37381d4980.json"
+    },
+    {
+      "id": "msg-20087",
+      "received_at": "2026-12-25T15:43:02.356976+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/db4ad1bb48e20551cefaea56f2c6700bb6f7e80fc15f80c1ef88b3112aa00f93.png",
+          "label": "Image",
+          "size_bytes": 38699
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+      "image_product": {
+        "kind": "infrared",
+        "variant": "ch4_enhanced",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798213378,
+        1798214010
+      ],
+      "archive_page": "2026-12-25/page-001-938667aabe0a9c02ea1c7cc4df978c6358af1470f8922bc9550d6d3dc47debf6.json"
+    },
+    {
+      "id": "msg-20086",
+      "received_at": "2026-12-25T15:43:02.356976+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/e11fdc68346e724ccad4be1d0ae7a736cb581b1199a7f72242ef7fc3b7fa7807.png",
+          "label": "Image",
+          "size_bytes": 155609
+        }
+      ],
+      "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+      "image_product": {
+        "kind": "false_color",
+        "variant": "221_corrected",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798213378,
+        1798214010
+      ],
+      "archive_page": "2026-12-25/page-001-938667aabe0a9c02ea1c7cc4df978c6358af1470f8922bc9550d6d3dc47debf6.json"
+    },
+    {
+      "id": "msg-20085",
+      "received_at": "2026-12-25T15:43:02.356976+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/c69701775c4d6d685658e8a25265c04d30550bc48c84462272d973f4ff70323b.png",
+          "label": "Image",
+          "size_bytes": 51699
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
+      "image_product": {
+        "kind": "msu_mr_merged",
+        "variant": "123",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798213378,
+        1798214010
+      ],
+      "archive_page": "2026-12-25/page-001-938667aabe0a9c02ea1c7cc4df978c6358af1470f8922bc9550d6d3dc47debf6.json"
     },
     {
       "id": "msg-19929",
@@ -2392,147 +2503,6 @@
         1798183596
       ],
       "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
-    },
-    {
-      "id": "msg-19555",
-      "received_at": "2026-12-25T07:24:13.637551+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 24.34766,
-        "longitude_deg": -2.46713,
-        "altitude_km": 697.614,
-        "speed_km_s": 7.1652
-      },
-      "satellite_position": {
-        "latitude": 24.34766,
-        "longitude": -2.46713,
-        "altitude_km": 697.614,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 24.34766°, -2.46713°. Altitude: 697.6 km. Earth-fixed speed: 7.165 km/s.",
-      "payload_hex": "1F2826272EC27B24C57A9E61AC6EBD8FCB9FFF0692096CC3",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798183132,
-        1798183596
-      ],
-      "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
-    },
-    {
-      "id": "msg-19554",
-      "received_at": "2026-12-25T07:24:09.637551+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 24.18522,
-        "longitude_deg": -2.64964,
-        "altitude_km": 697.585,
-        "speed_km_s": 7.1652
-      },
-      "satellite_position": {
-        "latitude": 24.18522,
-        "longitude": -2.64964,
-        "altitude_km": 697.585,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 24.18522°, -2.64964°. Altitude: 697.6 km. Earth-fixed speed: 7.165 km/s.",
-      "payload_hex": "1F28EC286E707BB0C09A0C620B6E5DC7CB9BFF069209EA47",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798183132,
-        1798183596
-      ],
-      "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
-    },
-    {
-      "id": "msg-19553",
-      "received_at": "2026-12-25T07:24:05.637551+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 24.02264,
-        "longitude_deg": -2.83172,
-        "altitude_km": 697.572,
-        "speed_km_s": 7.1652
-      },
-      "satellite_position": {
-        "latitude": 24.02264,
-        "longitude": -2.83172,
-        "altitude_km": 697.572,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 24.02264°, -2.83172°. Altitude: 697.6 km. Earth-fixed speed: 7.165 km/s.",
-      "payload_hex": "1F28AC2AAE1E7B3ABCDA7A62666D9DFECB97FF069209CDB3",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798183132,
-        1798183596
-      ],
-      "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
     }
   ],
   "demo": false,
@@ -2735,6 +2705,86 @@
             "review_reasons": [
               "received_audio_unverified"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:59051",
+      "start": 1798213378,
+      "end": 1798214010,
+      "name": "METEOR-M2 4",
+      "items": [
+        {
+          "id": "msg-20087",
+          "received_at": "2026-12-25T15:43:02.356976+00:00",
+          "archive_page": "2026-12-25/page-001-938667aabe0a9c02ea1c7cc4df978c6358af1470f8922bc9550d6d3dc47debf6.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+          "media": [
+            {
+              "path": "media/db4ad1bb48e20551cefaea56f2c6700bb6f7e80fc15f80c1ef88b3112aa00f93.png",
+              "label": "Image",
+              "size_bytes": 38699
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-20086",
+          "received_at": "2026-12-25T15:43:02.356976+00:00",
+          "archive_page": "2026-12-25/page-001-938667aabe0a9c02ea1c7cc4df978c6358af1470f8922bc9550d6d3dc47debf6.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+          "media": [
+            {
+              "path": "media/e11fdc68346e724ccad4be1d0ae7a736cb581b1199a7f72242ef7fc3b7fa7807.png",
+              "label": "Image",
+              "size_bytes": 155609
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-20085",
+          "received_at": "2026-12-25T15:43:02.356976+00:00",
+          "archive_page": "2026-12-25/page-001-938667aabe0a9c02ea1c7cc4df978c6358af1470f8922bc9550d6d3dc47debf6.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
+          "media": [
+            {
+              "path": "media/c69701775c4d6d685658e8a25265c04d30550bc48c84462272d973f4ff70323b.png",
+              "label": "Image",
+              "size_bytes": 51699
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
           }
         }
       ]
@@ -3332,58 +3382,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:40908",
-      "start": 1798191905,
-      "end": 1798192266,
-      "name": "LILACSAT-2",
-      "items": [
-        {
-          "id": "msg-19271",
-          "received_at": "2026-12-25T09:49:02.118000+00:00",
-          "archive_page": "2026-12-25/page-001-84842339d7913232d3c68d555812829289bae1c79335dcd3c512098b89043577.json",
-          "frequency_hz": 437225000.0,
-          "protocol": "SATYAML.CCSDS CONCATENATED",
-          "decoded_message": "7fc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-19270",
-          "received_at": "2026-12-25T09:49:02.106000+00:00",
-          "archive_page": "2026-12-25/page-001-84842339d7913232d3c68d555812829289bae1c79335dcd3c512098b89043577.json",
-          "frequency_hz": 437225000.0,
-          "protocol": "SATYAML.CCSDS CONCATENATED",
-          "decoded_message": "c0a2543b00bba10107050b0932025f00030000000900000000000200f5fffef920207f2e02021af509a219dbdc01000000000000dbdc011d221a380d0706d2d1d2feff5501b90fcc1086101603b01a62020100010001000100ff324907ff13050053fefcffe2ff91011501000000004be18d",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-19264",
-          "received_at": "2026-12-25T09:48:08.239000+00:00",
-          "archive_page": "2026-12-25/page-001-4827a21dedd9407409973c5ce2da8ddf59edfe3bdb80156f0c8c28099d460b58.json",
-          "frequency_hz": 437225000.0,
-          "protocol": "SATYAML.CCSDS CONCATENATED",
-          "decoded_message": "c0a6543f0013a12c02021a00000000b203400102000000000300000000000000001f560000000100000055000000000000000000000000010000000000013ac300002b000000002f993d50c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 168,
+  "total_passes": 169,
   "total_satellites": 43
 }
