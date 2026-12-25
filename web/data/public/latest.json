@@ -1,8 +1,23 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T21:31:43+00:00",
-  "total_messages": 1636,
+  "updated_at": "2026-12-25T21:34:43+00:00",
+  "total_messages": 1637,
   "receptions": [
+    {
+      "id": "msg-20684",
+      "received_at": "2026-12-25T20:07:18.237244+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x26)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137712500.0,
+      "modulation": "SDPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-20676",
       "received_at": "2026-12-25T20:06:06.345521+00:00",
@@ -704,21 +719,56 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-20335",
-      "received_at": "2026-12-25T18:32:35.333000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-20684",
+      "received_at": "2026-12-25T20:07:18.237244+00:00",
+      "satellite": {
+        "name": "ORBCOMM (RF ID 0x26)",
+        "norad_id": null,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137712500.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x26",
+        "latitude_deg": 33.81752,
+        "longitude_deg": -1.85129,
+        "altitude_km": 697.34,
+        "speed_km_s": 7.1649
+      },
+      "satellite_position": {
+        "latitude": 33.81752,
+        "longitude": -1.85129,
+        "altitude_km": 697.34,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 33.81752°, -1.85129°. Altitude: 697.3 km. Earth-fixed speed: 7.165 km/s.",
+      "payload_hex": "1F268B9D9D187DADBD4B5E5BA006EE91BB76B20792095CED",
+      "observation": {
+        "label": "Payload Parsed",
+        "quality": 55,
+        "science_value": 15
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798228728,
+        1798229315
+      ],
+      "archive_page": "2026-12-25/page-001-ba9c8df403312aee7c75484b7c4b51294988a994e723674dd3507238c2505b3b.json"
+    },
     {
       "id": "msg-20676",
       "received_at": "2026-12-25T20:06:06.345521+00:00",
@@ -2921,42 +2971,6 @@
         ]
       },
       "archive_page": "2026-12-25/page-001-0f6c6eb3de4bf89e2f8618e56bb18898fd2a0a9605ac4224fdf9bfe3fd555be7.json"
-    },
-    {
-      "id": "msg-20335",
-      "received_at": "2026-12-25T18:32:35.333000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "F7405170458DE123C7EE87858D3869A27BBD420CE6455AF541C88E922BB0905A8D7165120E0ADB5DD0F27C4225907BF6AAAB41E5829352E1AD4BCC24ADD2CC9046E6695DE2985632A63973B6F995C839C7",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798223040,
-        1798223947
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-25/page-001-0f6c6eb3de4bf89e2f8618e56bb18898fd2a0a9605ac4224fdf9bfe3fd555be7.json"
     }
   ],
   "demo": false,
@@ -2967,6 +2981,28 @@
       "end": 1798229315,
       "name": "ORBCOMM (RF ID 0x26)",
       "items": [
+        {
+          "id": "msg-20684",
+          "received_at": "2026-12-25T20:07:18.237244+00:00",
+          "archive_page": "2026-12-25/page-001-ba9c8df403312aee7c75484b7c4b51294988a994e723674dd3507238c2505b3b.json",
+          "frequency_hz": 137712500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 33.81752°, -1.85129°. Altitude: 697.3 km. Earth-fixed speed: 7.165 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x26",
+            "latitude_deg": 33.81752,
+            "longitude_deg": -1.85129,
+            "altitude_km": 697.34,
+            "speed_km_s": 7.1649
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
         {
           "id": "msg-20676",
           "received_at": "2026-12-25T20:06:06.345521+00:00",
