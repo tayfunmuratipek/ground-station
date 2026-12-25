@@ -2,6 +2,56 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:55012",
+      "start": 1798199387,
+      "end": 1798199711,
+      "name": "CONNECTA T1.2",
+      "items": [
+        {
+          "id": "msg-19597",
+          "received_at": "2026-12-25T11:51:23.273000+00:00",
+          "archive_page": "2026-12-25/page-001-ed068af527690ece659a2ac26e5623536d51a1047b7bac4d85edca8a982034ab.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001010000000000000000000000000000006ffd",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-19596",
+          "received_at": "2026-12-25T11:51:23.153000+00:00",
+          "archive_page": "2026-12-25/page-001-ed068af527690ece659a2ac26e5623536d51a1047b7bac4d85edca8a982034ab.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087045d00010302000000000000004900000000000000000000000000599e41025c610000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-19595",
+          "received_at": "2026-12-25T11:51:22.955000+00:00",
+          "archive_page": "2026-12-25/page-001-ed068af527690ece659a2ac26e5623536d51a1047b7bac4d85edca8a982034ab.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f00101870000002f00030000000000000000001a5c64911387141a5c64db000000000009095c61093a093d",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:61735",
       "start": 1798192205,
       "end": 1798192844,
