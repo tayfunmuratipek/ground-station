@@ -1,8 +1,68 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T23:33:34+00:00",
-  "total_messages": 1650,
+  "updated_at": "2026-12-25T23:36:32+00:00",
+  "total_messages": 1655,
   "receptions": [
+    {
+      "id": "msg-20972",
+      "received_at": "2026-12-25T23:33:56.803000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-20971",
+      "received_at": "2026-12-25T23:33:56.653000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-20970",
+      "received_at": "2026-12-25T23:33:56.320000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-20969",
+      "received_at": "2026-12-25T23:33:49.389000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-20968",
+      "received_at": "2026-12-25T23:33:48.707000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-20965",
       "received_at": "2026-12-25T23:32:01.456000+00:00",
@@ -632,84 +692,139 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-20406",
-      "received_at": "2026-12-25T19:12:36.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-20405",
-      "received_at": "2026-12-25T19:12:32.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-20404",
-      "received_at": "2026-12-25T19:12:28.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-20403",
-      "received_at": "2026-12-25T19:12:24.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-20402",
-      "received_at": "2026-12-25T19:12:20.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-20972",
+      "received_at": "2026-12-25T23:33:56.803000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f001010000002a00010000000000000000001e5c6491137e141a5c64db00000000000b5c610b0b1a582e",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F001010000002A00010000000000000000001E5C6491137E141A5C64DB00000000000B5C610B0B1A582E",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798241456,
+        1798241791
+      ],
+      "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json"
+    },
+    {
+      "id": "msg-20971",
+      "received_at": "2026-12-25T23:33:56.653000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046800010301000000000000005d008dfd2e6bc14ce4002900000003000000cea3000000000e006e018501c801800100000000000000000000651e00000000a50200000100000019008c",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087046800010301000000000000005D008DFD2E6BC14CE4002900000003000000CEA3000000000E006E018501C801800100000000000000000000651E00000000A50200000100000019008C",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798241456,
+        1798241791
+      ],
+      "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json"
+    },
+    {
+      "id": "msg-20970",
+      "received_at": "2026-12-25T23:33:56.320000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046600010300000000000000005000ff860330152e51003c815c6100000000006f0100005100043c0f6acc00aafd2e6b97dc2e6b01000000ff1f000000004604000000000000000069a5",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087046600010300000000000000005000FF860330152E51003C815C6100000000006F0100005100043C0F6ACC00AAFD2E6B97DC2E6B01000000FF1F000000004604000000000000000069A5",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798241456,
+        1798241791
+      ],
+      "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json"
+    },
+    {
+      "id": "msg-20969",
+      "received_at": "2026-12-25T23:33:49.389000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f001010000000000000000000000000000004407",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F001010000000000000000000000000000004407",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798241456,
+        1798241791
+      ],
+      "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json"
+    },
+    {
+      "id": "msg-20968",
+      "received_at": "2026-12-25T23:33:48.707000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078f1f7d4d7fcf002ff0955010f000101bfee",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0010113000000000078F1F7D4D7FCF002FF0955010F000101BFEE",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798241456,
+        1798241791
+      ],
+      "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json"
+    },
     {
       "id": "msg-20965",
       "received_at": "2026-12-25T23:32:01.456000+00:00",
@@ -2543,241 +2658,6 @@
         1798226160
       ],
       "archive_page": "2026-12-25/page-001-c6da5534ff8ec577f39885f85cb3feb528af681922a7bb1c3deeae838eb06fdb.json"
-    },
-    {
-      "id": "msg-20406",
-      "received_at": "2026-12-25T19:12:36.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2F",
-        "latitude_deg": 22.28297,
-        "longitude_deg": -5.45533,
-        "altitude_km": 694.729,
-        "speed_km_s": 7.1686
-      },
-      "satellite_position": {
-        "latitude": 22.28297,
-        "longitude": -5.45533,
-        "altitude_km": 694.729,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 22.28297°, -5.45533°. Altitude: 694.7 km. Earth-fixed speed: 7.169 km/s.",
-      "payload_hex": "1F2F43397E7D76E78B0A2E68B56AFD3DCEA4A50792099A07",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798225685,
-        1798226160
-      ],
-      "archive_page": "2026-12-25/page-001-c6da5534ff8ec577f39885f85cb3feb528af681922a7bb1c3deeae838eb06fdb.json"
-    },
-    {
-      "id": "msg-20405",
-      "received_at": "2026-12-25T19:12:32.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2F",
-        "latitude_deg": 22.11743,
-        "longitude_deg": -5.63207,
-        "altitude_km": 694.704,
-        "speed_km_s": 7.1687
-      },
-      "satellite_position": {
-        "latitude": 22.11743,
-        "longitude": -5.63207,
-        "altitude_km": 694.704,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 22.11743°, -5.63207°. Altitude: 694.7 km. Earth-fixed speed: 7.169 km/s.",
-      "payload_hex": "1F2FA63AEE2B764C87BA9D68BC692D71CEA0A50792090930",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798225685,
-        1798226160
-      ],
-      "archive_page": "2026-12-25/page-001-c6da5534ff8ec577f39885f85cb3feb528af681922a7bb1c3deeae838eb06fdb.json"
-    },
-    {
-      "id": "msg-20404",
-      "received_at": "2026-12-25T19:12:28.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2F",
-        "latitude_deg": 21.95151,
-        "longitude_deg": -5.8082,
-        "altitude_km": 694.679,
-        "speed_km_s": 7.1687
-      },
-      "satellite_position": {
-        "latitude": 21.95151,
-        "longitude": -5.8082,
-        "altitude_km": 694.679,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 21.95151°, -5.80820°. Altitude: 694.7 km. Earth-fixed speed: 7.169 km/s.",
-      "payload_hex": "1F2F033C7EDA75AD828A0D69BC68FDA3CE9CA5079209B44E",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798225685,
-        1798226160
-      ],
-      "archive_page": "2026-12-25/page-001-c6da5534ff8ec577f39885f85cb3feb528af681922a7bb1c3deeae838eb06fdb.json"
-    },
-    {
-      "id": "msg-20403",
-      "received_at": "2026-12-25T19:12:24.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2F",
-        "latitude_deg": 21.78537,
-        "longitude_deg": -5.98402,
-        "altitude_km": 694.65,
-        "speed_km_s": 7.1688
-      },
-      "satellite_position": {
-        "latitude": 21.78537,
-        "longitude": -5.98402,
-        "altitude_km": 694.65,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 21.78537°, -5.98402°. Altitude: 694.6 km. Earth-fixed speed: 7.169 km/s.",
-      "payload_hex": "1F2F593D0E89750B7E8A7D69B8677DD6CE98A50792097682",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798225685,
-        1798226160
-      ],
-      "archive_page": "2026-12-25/page-001-c6da5534ff8ec577f39885f85cb3feb528af681922a7bb1c3deeae838eb06fdb.json"
-    },
-    {
-      "id": "msg-20402",
-      "received_at": "2026-12-25T19:12:20.541553+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137460000.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2F",
-        "latitude_deg": 21.6191,
-        "longitude_deg": -6.15938,
-        "altitude_km": 694.635,
-        "speed_km_s": 7.1688
-      },
-      "satellite_position": {
-        "latitude": 21.6191,
-        "longitude": -6.15938,
-        "altitude_km": 694.635,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 21.61910°, -6.15938°. Altitude: 694.6 km. Earth-fixed speed: 7.169 km/s.",
-      "payload_hex": "1F2FA93EAE377567798AED69AE668D08CF94A5079209FA64",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798225685,
-        1798226160
-      ],
-      "archive_page": "2026-12-25/page-001-c6da5534ff8ec577f39885f85cb3feb528af681922a7bb1c3deeae838eb06fdb.json"
     }
   ],
   "demo": false,
@@ -2788,6 +2668,76 @@
       "end": 1798241791,
       "name": "CONNECTA T1.2",
       "items": [
+        {
+          "id": "msg-20972",
+          "received_at": "2026-12-25T23:33:56.803000+00:00",
+          "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001010000002a00010000000000000000001e5c6491137e141a5c64db00000000000b5c610b0b1a582e",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-20971",
+          "received_at": "2026-12-25T23:33:56.653000+00:00",
+          "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046800010301000000000000005d008dfd2e6bc14ce4002900000003000000cea3000000000e006e018501c801800100000000000000000000651e00000000a50200000100000019008c",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-20970",
+          "received_at": "2026-12-25T23:33:56.320000+00:00",
+          "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046600010300000000000000005000ff860330152e51003c815c6100000000006f0100005100043c0f6acc00aafd2e6b97dc2e6b01000000ff1f000000004604000000000000000069a5",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-20969",
+          "received_at": "2026-12-25T23:33:49.389000+00:00",
+          "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001010000000000000000000000000000004407",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-20968",
+          "received_at": "2026-12-25T23:33:48.707000+00:00",
+          "archive_page": "2026-12-25/page-001-57c38716f12b9f36b6702f12dd2981ff24194312ab7b72e1b0c38f5f585880a9.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078f1f7d4d7fcf002ff0955010f000101bfee",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
         {
           "id": "msg-20965",
           "received_at": "2026-12-25T23:32:01.456000+00:00",
