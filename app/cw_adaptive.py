@@ -1,270 +1,223 @@
-"""Burst-local adaptive carrier tracking for CW recovery."""
+"""Recording-wide adaptive CW recovery from Doppler-corrected IQ."""
 
 import numpy as np
 
-from scipy.signal import stft, butter, sosfiltfilt
-from scipy.ndimage import (
-    median_filter,
-    gaussian_filter1d,
-    binary_closing,
+from scipy.integrate import cumulative_trapezoid
+from scipy.signal import resample_poly
+from math import gcd
+
+from app import cw_soft_decision as soft
+from app.cw_carrier_tracking import (
+    observe_residual_carrier,
+    estimate_residual_track,
+    refine_residual_track,
 )
 
+VERSION = "0.1.0"
+RATE = 8000
+MAX_DURATION = 1200
+BANDWIDTHS = (25, 30, 35, 40)
 
-def burst_candidates(iq, rate):
-    f, t, z = stft(
-        iq,
-        fs=rate,
-        nperseg=1024,
-        noverlap=896,
-        nfft=4096,
-        return_onesided=False,
-    )
 
-    power = np.abs(z) ** 2
+def correct_carrier(iq, rate, times, frequencies):
+    """Apply a continuous oscillator across the entire recording."""
 
-    candidates = []
+    output = np.empty(len(iq), dtype=np.complex64)
+    phase = 0.0
+    previous_frequency = None
+    block_size = rate * 10
 
-    for center in range(-2500, 2501, 500):
-        band = np.abs(f - center) <= 375
+    for start in range(0, len(iq), block_size):
+        block = iq[start:start + block_size]
 
-        frequencies = f[band]
-        spectrum = power[band]
+        seconds = (
+            start + np.arange(len(block), dtype=np.float64)
+        ) / rate
 
-        if not len(frequencies):
-            continue
-
-        peak = np.argmax(spectrum, axis=0)
-
-        contrast = 10 * np.log10(
-            (spectrum.max(axis=0) + 1e-20)
-            / (np.median(spectrum, axis=0) + 1e-20)
+        frequency = np.interp(
+            seconds, times, frequencies
         )
 
-        strong = contrast >= 13
+        if previous_frequency is not None:
+            phase += (
+                np.pi
+                * (previous_frequency + frequency[0])
+                / rate
+            )
 
-        active = binary_closing(
-            strong,
-            structure=np.ones(
-                max(1, int(0.65 * rate / 128)),
-                dtype=bool,
-            ),
+        phases = phase + 2 * np.pi * cumulative_trapezoid(
+            frequency,
+            dx=1 / rate,
+            initial=0,
         )
 
-        edges = np.flatnonzero(
-            np.diff(np.r_[False, active, False])
+        output[start:start + len(block)] = (
+            block * np.exp(-1j * phases)
         )
 
-        for a, b in edges.reshape(-1, 2):
-            duration = (b - a) * 128 / rate
+        phase = float(phases[-1] % (2 * np.pi))
+        previous_frequency = float(frequency[-1])
 
-            if duration < 2:
-                continue
+    return output
 
-            selected = strong[a:b]
 
-            if selected.mean() < 0.20:
-                continue
+def decode_variant(iq, duration):
+    features = {
+        bandwidth: soft.raw_features(iq, bandwidth)
+        for bandwidth in BANDWIDTHS
+    }
 
-            offsets = frequencies[peak[a:b]][selected]
+    return {
+        "V5": soft.recover_normalized(
+            features, "adaptive_db", duration
+        ),
+        "V6": soft.recover_v6(
+            features, duration
+        ),
+    }
 
-            if np.percentile(offsets, 90) - np.percentile(offsets, 10) > 400:
-                continue
 
-            carrier = float(np.median(offsets))
+def candidates_agree(variant):
+    """Require matching text, Morse symbols and character timing."""
 
-            start = max(0, float(t[a]) - 1.0)
-            end = min(len(iq) / rate, float(t[b - 1]) + 1.0)
+    v5 = variant.get("V5")
+    v6 = variant.get("V6")
 
-            candidates.append({
-                "start": start,
-                "end": end,
-                "carrier": carrier,
-                "strength": float(np.median(contrast[a:b][selected])),
-            })
+    if not v5 or not v6:
+        return False
 
-    candidates.sort(
-        key=lambda item: item["strength"],
-        reverse=True,
-    )
+    text = v5["text"]
 
-    selected = []
+    if (
+        text != v6["text"]
+        or "?" in text
+        or len(text.replace(" ", "")) < 5
+        or len(set(text.replace(" ", ""))) < 3
+    ):
+        return False
 
-    for item in candidates:
-        duplicate = any(
-            abs(item["carrier"] - other["carrier"]) < 300
-            and min(item["end"], other["end"])
-                - max(item["start"], other["start"]) > 0
-            for other in selected
+    a = v5["characters"]
+    b = v6["characters"]
+
+    if not a or len(a) != len(b):
+        return False
+
+    for first, second in zip(a, b):
+        if (
+            first["character"] != second["character"]
+            or first["morse"] != second["morse"]
+            or first.get("boundary")
+            or second.get("boundary")
+        ):
+            return False
+
+        start = max(first["start"], second["start"])
+        end = min(first["end"], second["end"])
+
+        union = (
+            max(first["end"], second["end"])
+            - min(first["start"], second["start"])
         )
 
-        if not duplicate:
-            selected.append(item)
+        if union <= 0 or max(0, end - start) / union < 0.60:
+            return False
 
-        if len(selected) >= 6:
-            break
-
-    return selected
-
-
-def track_carrier(iq, rate, carrier):
-    f, t, z = stft(
-        iq,
-        fs=rate,
-        nperseg=1024,
-        noverlap=896,
-        nfft=4096,
-        return_onesided=False,
-    )
-
-    band = np.abs(f - carrier) <= 375
-    frequencies = f[band]
-    power = np.abs(z[band]) ** 2
-
-    if not len(frequencies):
-        return None
-
-    peak = np.argmax(power, axis=0)
-
-    contrast = 10 * np.log10(
-        (power.max(axis=0) + 1e-20)
-        / (np.median(power, axis=0) + 1e-20)
-    )
-
-    reliable = contrast >= 10
-
-    if reliable.sum() < 5:
-        return None
-
-    track = np.interp(
-        t,
-        t[reliable],
-        frequencies[peak[reliable]],
-    )
-
-    track = median_filter(track, size=9)
-    track = gaussian_filter1d(track, sigma=4)
-
-    return t, track
-
-
-def apply_track(iq, rate, times, frequencies):
-    seconds = np.arange(len(iq)) / rate
-
-    frequency = np.interp(
-        seconds,
-        times,
-        frequencies,
-    )
-
-    phase = 2 * np.pi * np.cumsum(frequency) / rate
-
-    return iq * np.exp(-1j * phase)
+    return True
 
 
 def recover_adaptive(iq, rate):
-    from app.cw_recovery import recover_static
+    """Recover candidates without asserting verified telemetry."""
 
-    results = []
+    iq = np.asarray(iq, dtype=np.complex64)
 
-    for burst in burst_candidates(iq, rate):
-        burst_results = []
-
-        for padding in (0.5, 1.0, 0.0):
-            a = max(0, int((burst["start"] - padding) * rate))
-            b = min(len(iq), int((burst["end"] + padding) * rate))
-
-            segment = iq[a:b]
-            seconds = np.arange(len(segment)) / rate
-            rotor = np.exp(2j * np.pi * 700 * seconds)
-
-            for correction in (0, -100, 100, -50, 50):
-                tracking = track_carrier(
-                    segment,
-                    rate,
-                    burst["carrier"] + correction,
-                )
-
-                if tracking is None:
-                    continue
-
-                times, frequencies = tracking
-
-                corrected = apply_track(
-                    segment, rate, times, frequencies
-                )
-
-                for bandwidth in (70, 150, 300):
-                    filtered = sosfiltfilt(
-                        butter(
-                            4,
-                            bandwidth / 2,
-                            fs=rate,
-                            output="sos",
-                        ),
-                        corrected,
-                    )
-
-                    candidate = (
-                        filtered * rotor
-                    ).astype(np.complex64)
-
-                    result = recover_static(candidate, rate)
-
-                    if result is None:
-                        continue
-
-                    result.update({
-                        "recovery_method": "adaptive_carrier",
-                        "burst_start_sample": a,
-                        "burst_end_sample": b,
-                        "tracking_times": times.tolist(),
-                        "tracking_frequencies": frequencies.tolist(),
-                        "tracking_bandwidth_hz": bandwidth,
-                        "tracking_center_hz": burst["carrier"] + correction,
-                        "tracking_padding_seconds": padding,
-                        "start_seconds": float(result["start_seconds"]) + a / rate,
-                        "end_seconds": float(result["end_seconds"]) + a / rate,
-                        "verified": False,
-                    })
-
-                    burst_results.append(result)
-
-                # Require agreement across distinct filter widths.
-                for candidate in burst_results:
-                    text = candidate["text"]
-
-                    agreeing = [
-                        other for other in burst_results
-                        if text in other["text"]
-                        or other["text"] in text
-                    ]
-
-                    widths = {
-                        other["tracking_bandwidth_hz"]
-                        for other in agreeing
-                    }
-
-                    if len(widths) >= 2:
-                        candidate["adaptive_bandwidth_support"] = len(widths)
-                        results.append(candidate)
-
-                if results:
-                    break
-
-            if results:
-                break
-
-        if results:
-            break
-
-    if not results:
+    if (
+        iq.ndim != 1
+        or not 4000 <= rate <= 48000
+        or not rate * 2 <= len(iq) <= rate * MAX_DURATION
+        or not np.isfinite(iq).all()
+    ):
         return None
 
-    return max(
-        results,
-        key=lambda result: (
-            len(result["text"]),
-            result["support_count"],
-            result["score"],
-        ),
+    if rate != RATE:
+        divisor = gcd(rate, RATE)
+
+        iq = resample_poly(
+            iq,
+            RATE // divisor,
+            rate // divisor,
+        ).astype(np.complex64)
+
+    duration = len(iq) / RATE
+
+    times, offsets = observe_residual_carrier(iq, RATE)
+
+    track = estimate_residual_track(
+        times, offsets, duration
     )
+
+    if track is None:
+        return None
+
+    grid = np.array([0.0, duration])
+
+    frequencies = (
+        track["offset_hz"]
+        + track["drift_hz_s"] * grid
+    )
+
+    variants = {}
+
+    def run_variant(name, t, f):
+        corrected = correct_carrier(
+            iq, RATE, t, f
+        )
+
+        decoded = decode_variant(
+            corrected, duration
+        )
+
+        variants[name] = {
+            **decoded,
+            "agreement": candidates_agree(decoded),
+            "tracking_times": t.tolist(),
+            "tracking_frequencies": f.tolist(),
+        }
+
+    run_variant("linear", grid, frequencies)
+
+    if not variants["linear"]["agreement"]:
+        refined = refine_residual_track(
+            times, offsets, duration, track
+        )
+
+        if (
+            refined["local_observations"] >= 2
+            and np.max(np.abs(refined["corrections"])) >= 1
+        ):
+            run_variant(
+                "refined",
+                refined["times"],
+                refined["frequencies"],
+            )
+
+    selected = None
+
+    for name, variant in variants.items():
+        if variant["agreement"]:
+            selected = {
+                "method": name,
+                "candidate": variant["V6"],
+            }
+            break
+
+    return {
+        "decoder_version": VERSION,
+        "recovery_method": "adaptive_soft_decision",
+        "recording_duration_seconds": duration,
+        "carrier_track": track,
+        "variants": variants,
+        "selected": selected,
+        "decoder_agreement": selected is not None,
+        "verified": False,
+        "partial": True,
+    }
