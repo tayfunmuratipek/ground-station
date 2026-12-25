@@ -458,7 +458,22 @@ class TelegramClient:
         if status in ("morse_eligible", "audio_eligible"):
             import base64
             import hashlib
-            from app.live_media import product_type
+            from app.live_media import product_type, CW_AUDIO_LIMIT
+
+            verification = message.get("verification") or {}
+
+            cw_audio = (
+                status == "morse_eligible"
+                and message.get("decoder_name") == "cw"
+                and message.get("protocol") == "CW"
+                and message.get("audio_classification") == "morse_candidate"
+                and verification.get("review_status") == "unverified"
+            )
+
+            blob_limit = (
+                4 * ((CW_AUDIO_LIMIT + 2) // 3)
+                if cw_audio else 5600000
+            )
 
             items = message.get("media") or []
 
@@ -467,12 +482,12 @@ class TelegramClient:
 
             blob = message.get("_product")
 
-            if not isinstance(blob, str) or len(blob) > 5600000:
+            if not isinstance(blob, str) or len(blob) > blob_limit:
                 raise ValueError("Invalid audio payload")
 
             data = base64.b64decode(blob, validate=True)
 
-            if product_type(data) != "wav":
+            if product_type(data, cw_audio=cw_audio) != "wav":
                 raise ValueError("Invalid WAV attachment")
 
             digest = hashlib.sha256(data).hexdigest()
