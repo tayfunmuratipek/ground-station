@@ -289,3 +289,93 @@ def refine_residual_track(times, offsets, duration, track):
         "local_observations": len(knots),
         "verified": False,
     }
+
+
+def observe_residual_carrier(iq, rate):
+    """Extract residual carrier observations from Doppler-corrected IQ.
+
+    Process bounded STFT blocks while preserving recording-wide timestamps.
+    Frequencies are relative to the already corrected channel center.
+    """
+
+    from scipy.signal import stft
+
+    iq = np.asarray(iq)
+
+    if (
+        iq.ndim != 1
+        or not 4000 <= rate <= 48000
+        or not rate * 2 <= len(iq) <= rate * 1200
+        or not np.isfinite(iq).all()
+    ):
+        return np.empty(0), np.empty(0)
+
+    window = max(256, round(rate * 0.08192))
+    hop = max(1, round(rate * 0.02048))
+    nfft = 2 ** int(np.ceil(np.log2(window * 4)))
+
+    block_size = hop * max(1, int(10 * rate / hop))
+
+    times = []
+    offsets = []
+
+    for start in range(0, len(iq), block_size):
+        stop = min(
+            len(iq),
+            start + block_size + window,
+        )
+
+        block = iq[start:stop]
+
+        if len(block) < window:
+            continue
+
+        f, t, z = stft(
+            block,
+            fs=rate,
+            nperseg=window,
+            noverlap=window - hop,
+            nfft=nfft,
+            return_onesided=False,
+            boundary=None,
+            padded=False,
+        )
+
+        band = np.abs(f) <= min(2500, rate * 0.4)
+
+        frequencies = f[band]
+        power = np.abs(z[band]) ** 2
+
+        if not len(frequencies):
+            continue
+
+        # Estimate the local spectral noise floor.
+        noise = np.maximum(
+            np.median(power, axis=0),
+            1e-20,
+        )
+
+        contrast = 10 * np.log10(
+            np.maximum(power, 1e-20) / noise
+        )
+
+        peaks = np.argmax(contrast, axis=0)
+        columns = np.arange(len(t))
+
+        reliable = (
+            (contrast[peaks, columns] >= 13)
+            & (t < block_size / rate)
+        )
+
+        times.extend(
+            (t[reliable] + start / rate).tolist()
+        )
+
+        offsets.extend(
+            frequencies[peaks[reliable]].tolist()
+        )
+
+    return (
+        np.asarray(times, dtype=np.float64),
+        np.asarray(offsets, dtype=np.float64),
+    )
