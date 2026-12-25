@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T01:22:34+00:00",
-  "total_messages": 1436,
+  "updated_at": "2026-12-25T01:55:29+00:00",
+  "total_messages": 1437,
   "receptions": [
+    {
+      "id": "msg-18595",
+      "received_at": "2026-12-25T01:51:17.088699+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E21",
+        "norad_id": 64536
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-18554",
       "received_at": "2026-12-25T01:19:11.385176+00:00",
@@ -617,21 +629,46 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-17822",
-      "received_at": "2026-12-24T19:38:51.152000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-18595",
+      "received_at": "2026-12-25T01:51:17.088699+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E21",
+        "norad_id": 64536
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 9,
+        "length": 212,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 212,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF9 · 125 kHz · 212 bytes · CRC verified.",
+      "payload_hex": "464F303231011DCC2D6BFF14CC2D6B000000636CF848BAA69C01F76034FF0A0506079C01A054517BEED61993C4642A1D8F8D0A0B1F3518A51549BEAC81F8DFB2FCA90244FA261FDC42DA2718CAE230D528E9A2D620C392F5F710ECF8D4ACDB0FD2057B207069D23B814205959406A77998BA5B6704DA8BC5706DF7F112EA51A4A5AC0F31C329054D6111F632327AC403CEAA684F040F5C66DA766A272CA1CDD3F257CB71C9C9192EE5EE1E32DA67F05EB00E42B8429445FE7FF7D0F905F622FD574012FB62B52D92EDA1CEAAD4A4EF23B6661B46",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798163277,
+        1798163718
+      ],
+      "archive_page": "2026-12-25/page-001-5d8951da7dfc5b431d4c77d587e3f0c5147c7a305dd1a6d98c9837ade2bd17d5.json"
+    },
     {
       "id": "msg-18554",
       "received_at": "2026-12-25T01:19:11.385176+00:00",
@@ -2397,46 +2434,38 @@
         ]
       },
       "archive_page": "2026-12-24/page-001-f84f738bc51969d990fa452e9e061849d93d2f7eeae4c905a7d189bb372830d7.json"
-    },
-    {
-      "id": "msg-17822",
-      "received_at": "2026-12-24T19:38:51.152000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "4E8C0CDE52D74892CDC135D38B670889783FED015C66C976F57002252E66692A1AC611DCA0D224C6767F5A4562D6A3F10F9979382EF5B0A20A26D8E0C894657E6D33A33C99E158381ECE5A2B951A54F999",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798140899,
-        1798141320
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-24/page-001-f84f738bc51969d990fa452e9e061849d93d2f7eeae4c905a7d189bb372830d7.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:64536",
+      "start": 1798163277,
+      "end": 1798163718,
+      "name": "FOSSASAT-2E21",
+      "items": [
+        {
+          "id": "msg-18595",
+          "received_at": "2026-12-25T01:51:17.088699+00:00",
+          "archive_page": "2026-12-25/page-001-5d8951da7dfc5b431d4c77d587e3f0c5147c7a305dd1a6d98c9837ade2bd17d5.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF9 · 125 kHz · 212 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 9,
+            "length": 212,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:33499",
       "start": 1798161196,
@@ -4015,140 +4044,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:27848",
-      "start": 1798136978,
-      "end": 1798137604,
-      "name": "CUBESAT XI-IV (CO-57)",
-      "items": [
-        {
-          "id": "msg-17667",
-          "received_at": "2026-12-24T18:31:16.530032+00:00",
-          "archive_page": "2026-12-24/page-001-5646b0ad02f0d46b208303f103182d0d46259b86c4532a52785c82ddaf1c63d7.json",
-          "frequency_hz": 436848700.0,
-          "protocol": "CW",
-          "decoded_message": "3E4202",
-          "media": [
-            {
-              "path": "media/fcce55e2916b0460768d72003f1c1fd73c050f372a912ba855f5b659e476cae4.wav",
-              "label": "Audio",
-              "size_bytes": 868890
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-17665",
-          "received_at": "2026-12-24T18:31:16.530032+00:00",
-          "archive_page": "2026-12-24/page-001-5646b0ad02f0d46b208303f103182d0d46259b86c4532a52785c82ddaf1c63d7.json",
-          "frequency_hz": 436847500.0,
-          "protocol": "CW",
-          "decoded_message": "43E4202 E",
-          "media": [
-            {
-              "path": "media/b9018707c9985b0ef40ff3cc3d62185ef5f8dd941c40f99211b3fb67d851efd0.wav",
-              "label": "Audio",
-              "size_bytes": 868890
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-17664",
-          "received_at": "2026-12-24T18:30:13.028288+00:00",
-          "archive_page": "2026-12-24/page-001-5646b0ad02f0d46b208303f103182d0d46259b86c4532a52785c82ddaf1c63d7.json",
-          "frequency_hz": 436848700.0,
-          "protocol": "CW",
-          "decoded_message": "3E0AF003B",
-          "media": [
-            {
-              "path": "media/b0e07cff873c1cc28b0f1f1913f643c2ee06a6f3ad2469af798e4f717cecce57.wav",
-              "label": "Audio",
-              "size_bytes": 936812
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-17663",
-          "received_at": "2026-12-24T18:30:13.028288+00:00",
-          "archive_page": "2026-12-24/page-001-5646b0ad02f0d46b208303f103182d0d46259b86c4532a52785c82ddaf1c63d7.json",
-          "frequency_hz": 436847500.0,
-          "protocol": "CW",
-          "decoded_message": "T3E0AF003B",
-          "media": [
-            {
-              "path": "media/8b082a42300d04bc0ba7af5b2c941c102e33849f2accf8b49e514b3b2d4c5712.wav",
-              "label": "Audio",
-              "size_bytes": 936812
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 144,
+  "total_passes": 145,
   "total_satellites": 32
 }
