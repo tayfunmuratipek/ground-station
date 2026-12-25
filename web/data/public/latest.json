@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T11:55:30+00:00",
-  "total_messages": 1516,
+  "updated_at": "2026-12-25T12:00:30+00:00",
+  "total_messages": 1517,
   "receptions": [
+    {
+      "id": "msg-19619",
+      "received_at": "2026-12-25T11:55:32.102235+00:00",
+      "satellite": {
+        "name": "KOWSAR 1.5",
+        "norad_id": 67264
+      },
+      "frequency_hz": 436100000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-19608",
       "received_at": "2026-12-25T11:52:44.419000+00:00",
@@ -656,21 +668,46 @@
       "modulation": "FSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-18689",
-      "received_at": "2026-12-25T02:28:08.774000+00:00",
-      "satellite": {
-        "name": "AISAT",
-        "norad_id": 40054
-      },
-      "frequency_hz": 437250000.0,
-      "modulation": "AFSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-19619",
+      "received_at": "2026-12-25T11:55:32.102235+00:00",
+      "satellite": {
+        "name": "KOWSAR 1.5",
+        "norad_id": 67264
+      },
+      "frequency_hz": 436100000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 8,
+        "length": 107,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 107,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF8 · 125 kHz · 107 bytes · CRC verified.",
+      "payload_hex": "54494E594753F2060660DC43040000B4C2060660DC43050000B4C2060660DC4306170003F4060660DD4301666666BF060660DD4302666666BF060660DD4303666666BF060660DD43040000B4C2060660DD43050000B4C2060660DD4306310000F40006FF0192091808501C",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798199625,
+        1798200055
+      ],
+      "archive_page": "2026-12-25/page-001-59426fa1c1f6d5247704e20cf5a2355b4834fe4ee686ea77838ac3ecf1d2fd4c.json"
+    },
     {
       "id": "msg-19608",
       "received_at": "2026-12-25T11:52:44.419000+00:00",
@@ -2561,46 +2598,38 @@
         1798175666
       ],
       "archive_page": "2026-12-25/page-001-a8241d17c27afee72d6240841ccb018e94e28da78b6f79c7b6c4acdd4c554e1b.json"
-    },
-    {
-      "id": "msg-18689",
-      "received_at": "2026-12-25T02:28:08.774000+00:00",
-      "satellite": {
-        "name": "AISAT",
-        "norad_id": 40054
-      },
-      "frequency_hz": 437250000.0,
-      "modulation": "AFSK",
-      "protocol": "SATYAML.U482C",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Unverified packet candidate · 63 bytes",
-      "payload_hex": "EF4A007A8DFFDED7115EF8A8D1E548BBF1E67ED3D060022BC176C1806D77F67D1A7FECD68BAC9E7613B3006F7E7F5741FEDE3003BF47EC4CD301DF92123DDC",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798165511,
-        1798165952
-      ],
-      "verification": {
-        "publication_status": "unverified_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "u482c_integrity_identity_unverified"
-        ]
-      },
-      "archive_page": "2026-12-25/page-001-b40b6bb43a241d1ffb540395cafdfb5b71177837216071e714f118f9ec6dd4ee.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:67264",
+      "start": 1798199625,
+      "end": 1798200055,
+      "name": "KOWSAR 1.5",
+      "items": [
+        {
+          "id": "msg-19619",
+          "received_at": "2026-12-25T11:55:32.102235+00:00",
+          "archive_page": "2026-12-25/page-001-59426fa1c1f6d5247704e20cf5a2355b4834fe4ee686ea77838ac3ecf1d2fd4c.json",
+          "frequency_hz": 436100000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF8 · 125 kHz · 107 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 8,
+            "length": 107,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:55012",
       "start": 1798199387,
@@ -3598,47 +3627,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:27848",
-      "start": 1798181575,
-      "end": 1798182188,
-      "name": "CUBESAT XI-IV (CO-57)",
-      "items": [
-        {
-          "id": "msg-19209",
-          "received_at": "2026-12-25T07:00:17.473890+00:00",
-          "archive_page": "2026-12-25/page-001-332470bd873f18b6d0ee0fc7461f8f2dbe58e15365e4bcd7c8857de58586bbe9.json",
-          "frequency_hz": 436847500.0,
-          "protocol": "CW",
-          "decoded_message": "E T I",
-          "media": [
-            {
-              "path": "media/843651f3db7128677b05b428e4a9cf16df58c3ba9656aa0609c6c298ccda7de6.wav",
-              "label": "Audio",
-              "size_bytes": 149290
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 161,
+  "total_passes": 162,
   "total_satellites": 39
 }
