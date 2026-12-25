@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 DEFAULT_WINDOW_SECONDS = 60
+DEFAULT_OVERLAP_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ def plan_windows(
     decoder_name,
     *,
     window_seconds=DEFAULT_WINDOW_SECONDS,
+    overlap_seconds=0,
 ):
     metadata = recording["metadata"]
 
@@ -77,18 +79,36 @@ def plan_windows(
     if window_samples <= 0:
         raise ValueError("Window contains no samples")
 
-    return [
-        IQDecodeWindow(
-            index,
-            start,
-            min(start + window_samples, total_samples),
-            rate,
+    if not 0 <= overlap_seconds < window_seconds:
+        raise ValueError("Invalid decode window overlap")
+
+    overlap_samples = int(rate * overlap_seconds)
+    step_samples = window_samples - overlap_samples
+
+    if step_samples <= 0:
+        raise ValueError("Invalid decode window step")
+
+    windows = []
+    start = 0
+
+    while start < total_samples:
+        end = min(start + window_samples, total_samples)
+
+        windows.append(
+            IQDecodeWindow(
+                len(windows) + 1,
+                start,
+                end,
+                rate,
+            )
         )
-        for index, start in enumerate(
-            range(0, total_samples, window_samples),
-            start=1,
-        )
-    ]
+
+        if end == total_samples:
+            break
+
+        start += step_samples
+
+    return windows
 
 
 def window_recording(recording, window):
