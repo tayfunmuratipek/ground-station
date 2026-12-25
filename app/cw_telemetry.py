@@ -82,7 +82,10 @@ def enrich_messages(messages, norad_id):
 
         metadata = message.get("metadata") or {}
 
-        if metadata.get("decoder_approach") != "cw_continuous":
+        if metadata.get("decoder_approach") not in (
+            "cw_continuous",
+            "cw_deepcw",
+        ):
             continue
 
         if metadata.get("continuous_recording") is not True:

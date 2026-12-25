@@ -145,60 +145,60 @@ def decode(mode, iq, rate, start, frequency):
 
         samples = complex_iq(raw)
 
-        result = recover_continuous(samples, rate)
+        from app.cw_deepcw import recover_deepcw
 
-        from app.cw_adaptive_v2 import (
-            recover_adaptive,
-            selected_recovery,
-        )
-
-        adaptive_result = recover_adaptive(samples, rate)
-
-        approach = "cw_continuous"
         audio_bounds = {}
+        audio_rate = rate
+        approach = "cw_deepcw"
+        result = None
 
-        if result is None:
-            result = selected_recovery(adaptive_result)
+        if importlib.util.find_spec("onnxruntime") is not None:
+            recovered = recover_deepcw(samples, rate)
 
-            if result is not None:
-                approach = "cw_adaptive_v2"
+            if recovered is None:
+                return []
 
-        if result is not None:
-            audio = recovered_continuous_audio(
-                samples, rate, result
-            )
+            result, audio = recovered
+            audio_rate = 8000
 
-            audio, audio_bounds = trim_continuous_audio(
-                audio, rate, result, padding=2.0
-            )
-
-            # Tracking arrays are internal DSP state, not
-            # publication metadata.
-            result = dict(result)
-            result.pop("tracking_times", None)
-            result.pop("tracking_frequencies", None)
-
-        elif len(raw) <= rate * 120:
-            result = recover(samples, rate)
-            approach = "cw_recovery"
+        else:
+            approach = "cw_continuous"
+            result = recover_continuous(samples, rate)
 
             if result is not None:
-                audio = recovered_audio(
+                audio = recovered_continuous_audio(
                     samples, rate, result
                 )
 
+                audio, audio_bounds = trim_continuous_audio(
+                    audio, rate, result, padding=2.0
+                )
+
+                result = dict(result)
+                result.pop("tracking_times", None)
+                result.pop("tracking_frequencies", None)
+
+            elif len(raw) <= rate * 120:
+                result = recover(samples, rate)
+                approach = "cw_recovery"
+
+                if result is not None:
+                    audio = recovered_audio(
+                        samples, rate, result
+                    )
+
         if result is not None:
-            if rate != 8000:
+            if audio_rate != 8000:
                 from scipy.signal import resample_poly
                 from math import gcd
 
-                divisor = gcd(rate, 8000)
+                divisor = gcd(audio_rate, 8000)
 
                 audio = np.clip(
                     resample_poly(
                         audio.astype(np.float32),
                         8000 // divisor,
-                        rate // divisor,
+                        audio_rate // divisor,
                     ),
                     -32767,
                     32767,
@@ -225,15 +225,12 @@ def decode(mode, iq, rate, start, frequency):
                 "recording_duration_seconds": len(raw) / rate,
                 **audio_bounds,
                 "audio_duration_seconds": len(audio) / 8000,
-                "continuous_recording": approach in ("cw_continuous", "cw_adaptive_v2"),
+                "continuous_recording": approach in ("cw_continuous", "cw_adaptive_v2", "cw_deepcw"),
             }
-
-            if adaptive_result is not None:
-                metadata["cw_adaptive"] = adaptive_result
 
             if product_type(
                 data,
-                cw_audio=approach in ("cw_continuous", "cw_adaptive_v2"),
+                cw_audio=approach in ("cw_continuous", "cw_adaptive_v2", "cw_deepcw"),
             ) == "wav":
                 metadata["satellite_media"] = (
                     base64.b64encode(data).decode("ascii")
