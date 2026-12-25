@@ -471,3 +471,35 @@ def recovered_continuous_audio(iq, rate, result):
         -32767,
         32767,
     ).astype("<i2")
+
+
+def trim_continuous_audio(audio, rate, result, padding=2.0):
+    """Remove only leading and trailing non-Morse audio."""
+    from math import floor, ceil, isfinite
+
+    duration = len(audio) / rate
+
+    try:
+        start = float(result["start_seconds"])
+        end = float(result["end_seconds"])
+
+        if (
+            not isfinite(start)
+            or not isfinite(end)
+            or not 0 <= start < end <= duration
+        ):
+            raise ValueError("Invalid Morse boundaries")
+
+        first = max(0, floor((start - padding) * rate))
+        last = min(len(audio), ceil((end + padding) * rate))
+
+    except (KeyError, TypeError, ValueError, OverflowError):
+        first = 0
+        last = len(audio)
+
+    return audio[first:last], {
+        "audio_start_seconds": first / rate,
+        "audio_end_seconds": last / rate,
+        "audio_duration_seconds": (last - first) / rate,
+        "audio_trimmed": first > 0 or last < len(audio),
+    }

@@ -132,6 +132,7 @@ def decode(mode, iq, rate, start, frequency):
             MAX_DURATION,
             recover_continuous,
             recovered_continuous_audio,
+            trim_continuous_audio,
         )
         from app.cw_recovery import recover, recovered_audio
         from app.live_media import product_type
@@ -146,10 +147,15 @@ def decode(mode, iq, rate, start, frequency):
 
         result = recover_continuous(samples, rate)
         approach = "cw_continuous"
+        audio_bounds = {}
 
         if result is not None:
             audio = recovered_continuous_audio(
                 samples, rate, result
+            )
+
+            audio, audio_bounds = trim_continuous_audio(
+                audio, rate, result, padding=2.0
             )
 
             # Tracking arrays are internal DSP state, not
@@ -203,6 +209,7 @@ def decode(mode, iq, rate, start, frequency):
                 "timestamp_precision": "segment",
                 "audio_source": "received_iq",
                 "recording_duration_seconds": len(raw) / rate,
+                **audio_bounds,
                 "audio_duration_seconds": len(audio) / 8000,
                 "continuous_recording": approach == "cw_continuous",
             }

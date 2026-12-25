@@ -112,10 +112,49 @@ class ContinuousCWIntegrationTests(unittest.TestCase):
             240,
         )
 
-        self.assertEqual(
+        recovery = metadata["cw_recovery"]
+
+        self.assertTrue(metadata["audio_trimmed"])
+
+        self.assertAlmostEqual(
+            metadata["audio_start_seconds"],
+            recovery["start_seconds"] - 2,
+            delta=1 / self.RATE,
+        )
+
+        self.assertAlmostEqual(
+            metadata["audio_end_seconds"],
+            recovery["end_seconds"] + 2,
+            delta=1 / self.RATE,
+        )
+
+        self.assertAlmostEqual(
+            metadata["audio_duration_seconds"],
+            metadata["audio_end_seconds"]
+            - metadata["audio_start_seconds"],
+            delta=1 / self.RATE,
+        )
+
+        self.assertLess(
             metadata["audio_duration_seconds"],
             240,
         )
+
+        self.assertGreater(
+            metadata["audio_duration_seconds"],
+            200,
+        )
+
+        data = base64.b64decode(
+            metadata["satellite_media"]
+        )
+
+        with wave.open(io.BytesIO(data), "rb") as wav:
+            self.assertAlmostEqual(
+                wav.getnframes() / wav.getframerate(),
+                metadata["audio_duration_seconds"],
+                delta=1 / self.RATE,
+            )
 
         self.assertNotIn(
             "tracking_times",
@@ -127,7 +166,7 @@ class ContinuousCWIntegrationTests(unittest.TestCase):
             metadata["cw_recovery"],
         )
 
-    def test_short_recording_preserves_complete_wav(self):
+    def test_short_recording_preserves_morse_wav(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "input.s8"
 
@@ -154,7 +193,15 @@ class ContinuousCWIntegrationTests(unittest.TestCase):
             self.assertEqual(wav.getframerate(), 8000)
             self.assertEqual(wav.getnchannels(), 1)
             self.assertEqual(wav.getsampwidth(), 2)
-            self.assertEqual(wav.getnframes(), 480000)
+            self.assertLess(wav.getnframes(), 480000)
+
+            self.assertAlmostEqual(
+                wav.getnframes() / 8000,
+                metadata["audio_duration_seconds"],
+                delta=1 / self.RATE,
+            )
+
+            self.assertTrue(metadata["audio_trimmed"])
 
     def test_long_recording_never_uses_legacy_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
