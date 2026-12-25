@@ -214,7 +214,10 @@ def decode(mode, iq, rate, start, frequency):
                 "continuous_recording": approach == "cw_continuous",
             }
 
-            if product_type(data) == "wav":
+            if product_type(
+                data,
+                cw_audio=approach == "cw_continuous",
+            ) == "wav":
                 metadata["satellite_media"] = (
                     base64.b64encode(data).decode("ascii")
                 )

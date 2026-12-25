@@ -8,13 +8,50 @@ import wave
 import zlib
 
 LIMIT = 4 * 1024**2
+CW_AUDIO_LIMIT = 20 * 1024**2
+CW_AUDIO_MAX_FRAMES = 8000 * 1200
 TYPES = {'png':'Image','jpg':'Image','wav':'Audio','mp4':'Video'}
 
 
 def product_type(
-    data, *, meteor_composite=False, meteor_native=False
+    data, *, meteor_composite=False, meteor_native=False, cw_audio=False
 ):
     limit = LIMIT
+
+    if cw_audio:
+        if meteor_composite or meteor_native:
+            return None
+
+        if not 44 <= len(data) <= CW_AUDIO_LIMIT:
+            return None
+
+        if (
+            not data.startswith(b"RIFF")
+            or data[8:12] != b"WAVE"
+            or int.from_bytes(data[4:8], "little") + 8 != len(data)
+        ):
+            return None
+
+        try:
+            with wave.open(io.BytesIO(data), "rb") as wav:
+                frames = wav.getnframes()
+
+                if (
+                    wav.getnchannels() != 1
+                    or wav.getsampwidth() != 2
+                    or wav.getframerate() != 8000
+                    or wav.getcomptype() != "NONE"
+                    or not 1 <= frames <= CW_AUDIO_MAX_FRAMES
+                ):
+                    return None
+
+                if len(wav.readframes(frames)) != frames * 2:
+                    return None
+
+                return "wav"
+
+        except (ValueError, wave.Error, EOFError, struct.error):
+            return None
 
     if meteor_composite:
         from app.meteor_media import METEOR_IMAGE_LIMIT
@@ -363,12 +400,13 @@ def collect(directory, start, *, weather=False):
 
 
 def attachment(
-    data, *, meteor_composite=False, meteor_native=False
+    data, *, meteor_composite=False, meteor_native=False, cw_audio=False
 ):
     ext=product_type(
         data,
         meteor_composite=meteor_composite,
         meteor_native=meteor_native,
+        cw_audio=cw_audio,
     )
     if not ext:
         raise ValueError('Unrecognized satellite product')
