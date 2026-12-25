@@ -43,6 +43,18 @@ def evidence(message):
         and meta.get("decoder_approach") == "cw_continuous"
     )
 
+    deepcw = (
+        decoder == "cw"
+        and protocol == "CW"
+        and meta.get("decoder_approach") == "cw_deepcw"
+    )
+
+    if deepcw:
+        from app.cw_deepcw_publication import eligible
+
+        if not eligible(message, meta, recovery):
+            return None
+
     if continuous:
         if (
             meta.get("continuous_recording") is not True
@@ -85,6 +97,8 @@ def evidence(message):
             or recovery.get("parameter_variants") != len(unique)
         ):
             return None
+
+    continuous = continuous or deepcw
 
     blob = meta.get("satellite_media")
 
@@ -154,18 +168,19 @@ def evidence(message):
         if recovery.get("partial") is not True:
             return None
 
-        support = recovery.get("support_count")
-        variants = recovery.get("parameter_variants")
-        timing = recovery.get("timing")
+        if not deepcw:
+            support = recovery.get("support_count")
+            variants = recovery.get("parameter_variants")
+            timing = recovery.get("timing")
 
-        if type(support) is not int or support < 3:
-            return None
+            if type(support) is not int or support < 3:
+                return None
 
-        if type(variants) is not int or variants < 3:
-            return None
+            if type(variants) is not int or variants < 3:
+                return None
 
-        if type(timing) not in (int, float) or not .75 <= timing <= 1:
-            return None
+            if type(timing) not in (int, float) or not .75 <= timing <= 1:
+                return None
 
         if decoder == "audio" and (
             analysis.get("classification") != "morse_candidate"
