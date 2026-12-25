@@ -282,6 +282,50 @@
       "name": "ORBCOMM (RF ID 0x28)",
       "items": [
         {
+          "id": "msg-19562",
+          "received_at": "2026-12-25T07:26:21.969249+00:00",
+          "archive_page": "2026-12-25/page-001-7f4da54bdd32dc11cc59de2209cc969d49bd6485ccac229eca2fdb6d4e9e29c9.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 29.38881°, 3.66705°. Altitude: 698.4 km. Earth-fixed speed: 7.164 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x28",
+            "latitude_deg": 29.38881,
+            "longitude_deg": 3.66705,
+            "altitude_km": 698.366,
+            "speed_km_s": 7.164
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-19561",
+          "received_at": "2026-12-25T07:26:17.969249+00:00",
+          "archive_page": "2026-12-25/page-001-7f4da54bdd32dc11cc59de2209cc969d49bd6485ccac229eca2fdb6d4e9e29c9.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 29.23635°, 3.46594°. Altitude: 698.4 km. Earth-fixed speed: 7.164 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x28",
+            "latitude_deg": 29.23635,
+            "longitude_deg": 3.46594,
+            "altitude_km": 698.35,
+            "speed_km_s": 7.164
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
           "id": "msg-19560",
           "received_at": "2026-12-25T07:25:09.229916+00:00",
           "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json",
