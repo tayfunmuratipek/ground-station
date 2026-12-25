@@ -339,6 +339,83 @@ def decode_pulses(pulses, dot):
     }
 
 
+def select_continuous_candidate(results):
+    """Measure agreement without discarding any decoded text."""
+
+    if not results:
+        return None
+
+    def supporting_candidates(candidate):
+        tolerance = max(
+            0.1,
+            2.4 / candidate["wpm"],
+        )
+
+        return [
+            other for other in results
+            if other["text"] == candidate["text"]
+            and other["morse"] == candidate["morse"]
+            and other["pulse_count"] == candidate["pulse_count"]
+            and abs(
+                other["start_seconds"]
+                - candidate["start_seconds"]
+            ) <= tolerance
+            and abs(
+                other["end_seconds"]
+                - candidate["end_seconds"]
+            ) <= tolerance
+            and abs(
+                other["wpm"] - candidate["wpm"]
+            ) <= candidate["wpm"] * 0.10
+            and other["timing"] >= 0.75
+        ]
+
+    def variants(candidates):
+        return {
+            (item["bandwidth_hz"], item["threshold"])
+            for item in candidates
+        }
+
+    def rank(candidate):
+        support = supporting_candidates(candidate)
+        count = len(variants(support))
+
+        return (
+            candidate["pulse_count"],
+            count >= 3,
+            count,
+            candidate["score"],
+            len(candidate["text"].replace("?", "")),
+        )
+
+    best = dict(max(results, key=rank))
+
+    support = supporting_candidates(best)
+    parameters = variants(support)
+
+    best.update({
+        "support_count": len(parameters),
+        "parameter_variants": len(parameters),
+        "agreement_scope": "complete_recording",
+        "agreement_parameters": [
+            {
+                "bandwidth_hz": bandwidth,
+                "threshold": threshold,
+            }
+            for bandwidth, threshold in sorted(parameters)
+        ],
+        "agreement_candidate_count": len(results),
+        "agreement_sufficient": (
+            len(parameters) >= 3
+            and "?" not in best["text"]
+            and best["timing"] >= 0.75
+            and best["validity"] == 1.0
+        ),
+    })
+
+    return best
+
+
 def recover_continuous(iq, rate):
     iq = np.asarray(iq, dtype=np.complex64)
 
@@ -413,13 +490,7 @@ def recover_continuous(iq, rate):
     if not results:
         return None
 
-    best = max(
-        results,
-        key=lambda r: (
-            r["score"],
-            len(r["text"].replace("?", "")),
-        ),
-    )
+    best = select_continuous_candidate(results)
 
     best.update({
         "decoder_version": VERSION,
