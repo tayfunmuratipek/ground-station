@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-18554",
+      "received_at": "2026-12-25T01:19:11.385176+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "LOTHIS",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798161196,
+        1798161603
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/6637ceedccbe99dc3176fa4f4c92bf5aa229701fa190bc22ece74db242345c57.wav",
+          "label": "Audio",
+          "size_bytes": 301024
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
