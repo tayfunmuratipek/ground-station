@@ -69,6 +69,116 @@ class CaptureSegmentPlannerTests(unittest.TestCase):
         for segment in segments:
             self.assertAlmostEqual(segment["duration_seconds"], 53.8383276, places=5)
 
+
+    def make_cw_session(self):
+        session = self.make_session()
+
+        session["tasks"] = [{
+            "task_key": "origamisat-cw",
+            "satellite_name": "ORIGAMISAT-2",
+            "norad_id": 68795,
+            "rise_at": session["start_at"],
+            "set_at": session["end_at"],
+            "transmitters": [{
+                "frequency_type": "exact",
+                "low_hz": 437505000,
+                "high_hz": 437505000,
+                "mode": "CW",
+            }],
+        }]
+
+        session["center_frequency_hz"] = 437505000
+        session["low_hz"] = 436505000
+        session["high_hz"] = 438505000
+
+        return session
+
+    def test_cw_recording_is_continuous(self):
+        session = self.make_cw_session()
+        result = self.planner.plan_segments(session)
+
+        self.assertEqual(result["segment_count"], 1)
+
+        segment = result["segments"][0]
+
+        self.assertEqual(segment["start_at"], session["start_at"])
+        self.assertEqual(segment["end_at"], session["end_at"])
+        self.assertEqual(segment["duration_seconds"], 130.0)
+
+    def test_cw_recording_with_balanced_segments(self):
+        session = self.make_cw_session()
+        session["balance_live_segments"] = True
+
+        result = self.planner.plan_segments(session)
+
+        self.assertEqual(result["segment_count"], 1)
+        self.assertEqual(
+            result["segments"][0]["duration_seconds"],
+            130.0,
+        )
+
+    def test_mixed_cw_and_gmsk_recording(self):
+        session = self.make_cw_session()
+
+        task = session["tasks"][0]
+        task["norad_id"] = 68796
+        task["satellite_name"] = "ARICA-2"
+        task["transmitters"] = [{
+            "frequency_type": "exact",
+            "low_hz": 436830000,
+            "high_hz": 436830000,
+            "mode": "GMSK CW",
+        }]
+
+        session["center_frequency_hz"] = 436830000
+        session["low_hz"] = 435830000
+        session["high_hz"] = 437830000
+
+        result = self.planner.plan_segments(session)
+
+        self.assertEqual(result["segment_count"], 1)
+
+    def test_cw_recording_twenty_minutes(self):
+        session = self.make_cw_session()
+
+        session["end_at"] = "2026-12-03T10:20:00+00:00"
+        session["tasks"][0]["set_at"] = session["end_at"]
+
+        result = self.planner.plan_segments(session)
+
+        self.assertEqual(result["segment_count"], 1)
+        self.assertEqual(
+            result["segments"][0]["duration_seconds"],
+            1200.0,
+        )
+
+    def test_cw_recording_respects_duration_limit(self):
+        session = self.make_cw_session()
+
+        session["end_at"] = "2026-12-03T10:20:01+00:00"
+        session["tasks"][0]["set_at"] = session["end_at"]
+
+        result = self.planner.plan_segments(session)
+
+        self.assertGreater(result["segment_count"], 1)
+
+    def test_non_cw_recording_remains_segmented(self):
+        session = self.make_cw_session()
+
+        session["tasks"][0]["transmitters"][0].update(
+            mode="FSK",
+            framing="AX25",
+            baudrate=1200,
+        )
+
+        result = self.planner.plan_segments(session)
+
+        self.assertEqual(result["segment_count"], 3)
+        self.assertEqual(
+            [s["duration_seconds"] for s in result["segments"]],
+            [60.0, 60.0, 10.0],
+        )
+
     def test_splits_session_into_consecutive_segments(self):
         result = self.planner.plan_segments(
             self.make_session()

@@ -88,7 +88,30 @@ class CaptureSegmentPlanner:
 
         segment_span = timedelta(seconds=self.segment_duration_seconds)
         session_span = end_at - start_at
-        if session.get("continuous_lrpt") and session_span <= timedelta(minutes=20):
+        from app.decoder_context import build_decoder_contexts
+
+        cw_transmitters = [
+            {
+                "norad_id": task.get("norad_id"),
+                "satellite_name": task.get("satellite_name"),
+                **transmitter,
+            }
+            for task, rise_at, set_at in parsed_tasks
+            if rise_at < end_at and set_at > start_at
+            for transmitter in task.get("transmitters", [])
+            if isinstance(transmitter, dict)
+        ]
+
+        continuous_cw = any(
+            context["protocol"] == "CW"
+            for context in build_decoder_contexts({
+                "transmitters": cw_transmitters,
+            })
+        )
+
+        if (
+            session.get("continuous_lrpt") or continuous_cw
+        ) and session_span <= timedelta(minutes=20):
             segment_span = session_span
         segment_count, tail = divmod(session_span, segment_span)
         if tail:
