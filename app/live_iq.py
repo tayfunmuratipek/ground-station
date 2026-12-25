@@ -4,7 +4,7 @@ import logging
 import shutil
 from pathlib import Path
 from app import database
-from app.science_priority import protected_science_norad_ids
+from app.science_priority import EQSL_IDS, protected_science_norad_ids
 
 
 log = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ LEGACY_PROTECTED_NORAD_IDS = frozenset({
 })
 
 PROTECTED_NORAD_IDS = (
-    LEGACY_PROTECTED_NORAD_IDS | protected_science_norad_ids()
+    LEGACY_PROTECTED_NORAD_IDS | protected_science_norad_ids() | EQSL_IDS
 )
 
 PROTECTED_NORAD_SQL = ",".join(

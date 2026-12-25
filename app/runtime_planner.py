@@ -8,7 +8,7 @@ from app.database import (
 )
 from app.decoder_context import build_decoder_contexts
 from app.rf_window_selector import RFWindowSelector
-from app.science_priority import science_priority
+from app.science_priority import EQSL_IDS, EQSL_SCORE, science_priority
 from app.pass_window import live_window
 from app.signal_identity import build_signal_key
 from app.satellite_identity import has_identity_conflict
@@ -33,6 +33,9 @@ def priority_rank(task):
         and 137_000_000 <= frequency <= 138_000_000
     ):
         return 2
+
+    if task.get("norad_id") in EQSL_IDS:
+        return 1.5
 
     if VHF_PRIORITY_LOW_HZ <= frequency <= VHF_PRIORITY_HIGH_HZ:
         return 1
@@ -88,6 +91,8 @@ class RuntimePlanner:
 
     def reception_priority(self, task):
         if self.science_first:
+            if task.get("norad_id") in EQSL_IDS:
+                return max(EQSL_SCORE, science_priority(task))
             return science_priority(task)
         return priority_rank(task)
 
@@ -253,16 +258,22 @@ class RuntimePlanner:
                                          for tx in t.get("transmitters", [])]
                     })
                 )]
+                eqsl = [
+                    t for t in active
+                    if t.get("norad_id") in EQSL_IDS
+                ]
+
                 vhf = [t for t in active if priority_rank(t) == 1]
                 vhf_orbital = [t for t in orbital if priority_rank(t) == 1]
                 vhf_digital = [t for t in digital if priority_rank(t) == 1]
 
                 groups = (
-                    (primary, meteor, active)
+                    (primary, meteor, eqsl, active)
                     if self.science_first
                     else (
                         primary,
                         meteor,
+                        eqsl,
                         vhf_orbital,
                         vhf_digital,
                         vhf,
