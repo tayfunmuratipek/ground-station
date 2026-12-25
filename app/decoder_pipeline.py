@@ -844,15 +844,21 @@ class DecoderPipeline:
                     decoder_context["orbcomm_busy"] = True
 
             try:
-                iq_chunks = self.iq_storage.read_recording_chunks(
-                    recording["iq_file_path"],
-                    chunk_size=chunk_size,
-                )
+                from app.iq_window_decoder import decode_windows
 
                 with self._decoder_lock:
-                    decoded = definition.decoder(
-                        iq_chunks,
+                    decoded = decode_windows(
+                        definition.decoder,
+                        recording,
                         decoder_context,
+                        definition.name,
+                        chunk_size=chunk_size,
+                        read_full_recording=lambda: (
+                            self.iq_storage.read_recording_chunks(
+                                recording["iq_file_path"],
+                                chunk_size=chunk_size,
+                            )
+                        ),
                     )
 
                     if (
