@@ -30,6 +30,45 @@
       ]
     },
     {
+      "identity": "norad:39152",
+      "start": 1798162189,
+      "end": 1798162403,
+      "name": "TURKSAT 3U",
+      "items": [
+        {
+          "id": "msg-18606",
+          "received_at": "2026-12-25T01:33:21.626265+00:00",
+          "archive_page": "2026-12-25/page-001-81372627ffd26a37e89252f48fed9695f1d9a5d217cc7bd40f2993755bfab95e.json",
+          "frequency_hz": 437225000.0,
+          "protocol": "CW",
+          "decoded_message": "TEI E",
+          "media": [
+            {
+              "path": "media/81520f054e72ccbdf7f590d8a943080385468e5c8b83a39ccc1ee119356ac154.wav",
+              "label": "Audio",
+              "size_bytes": 159648
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:33499",
       "start": 1798161196,
       "end": 1798161603,

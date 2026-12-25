@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-18606",
+      "received_at": "2026-12-25T01:33:21.626265+00:00",
+      "satellite": {
+        "name": "TURKSAT 3U",
+        "norad_id": 39152
+      },
+      "frequency_hz": 437225000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "TEI E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798162189,
+        1798162403
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/81520f054e72ccbdf7f590d8a943080385468e5c8b83a39ccc1ee119356ac154.wav",
+          "label": "Audio",
+          "size_bytes": 159648
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
