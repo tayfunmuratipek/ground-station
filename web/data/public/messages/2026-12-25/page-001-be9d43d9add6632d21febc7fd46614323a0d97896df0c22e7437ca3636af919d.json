@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-20376",
+      "received_at": "2026-12-25T19:04:25.269000+00:00",
+      "satellite": {
+        "name": "GOMX-1",
+        "norad_id": 39430
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 178 bytes",
+      "payload_hex": "C059FE187C47C9AC6F276341E03E3E22D4E7E1930576C03B635F6639CF8FB0ADC3A3FC27927C228EE123C7F161A3AA70B1CA04F0FFB7FA7EEF6FDE3C126081E5F9160D5F632FB5F077918C4B2F6FDD3A3DF84705F5D1CCF3C67EF4717F2D65F9BF6F0CF3CAC3B5EFF9744DDE5500D6EEFB1FCFF03EFEF7BC53623C7208FFD4391D6EFFC19F7CEC5DF69C1A8F7C7F0B878679575A171F80FF8844BF0BF81FD49F079FFBB1D84EF64E7E77FD144021FFC0E771",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798225455,
+        1798225919
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    }
+  ]
+}
