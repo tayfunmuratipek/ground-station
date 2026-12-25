@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:61735",
+      "start": 1798192205,
+      "end": 1798192844,
+      "name": "IONOSFERA-M 1",
+      "items": [
+        {
+          "id": "msg-19387",
+          "received_at": "2026-12-25T10:00:10.678386+00:00",
+          "archive_page": "2026-12-25/page-001-75d4ba7c7e95d10e4af71d21ea8cc167f3f49a32123482da266b7999b5d64db1.json",
+          "frequency_hz": 399920000.0,
+          "protocol": "CW",
+          "decoded_message": "E S I",
+          "media": [
+            {
+              "path": "media/f8ccaec4aeb72a0fda99504c86d8b78b5779451112041b3b7e0b320a67fd49ea.wav",
+              "label": "Audio",
+              "size_bytes": 156830
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:40908",
       "start": 1798191905,
       "end": 1798192266,

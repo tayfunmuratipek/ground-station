@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-19387",
+      "received_at": "2026-12-25T10:00:10.678386+00:00",
+      "satellite": {
+        "name": "IONOSFERA-M 1",
+        "norad_id": 61735
+      },
+      "frequency_hz": 399920000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "E S I",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798192205,
+        1798192844
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/f8ccaec4aeb72a0fda99504c86d8b78b5779451112041b3b7e0b320a67fd49ea.wav",
+          "label": "Audio",
+          "size_bytes": 156830
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
