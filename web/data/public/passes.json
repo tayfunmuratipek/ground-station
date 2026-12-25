@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:37839",
+      "start": 1798224723,
+      "end": 1798225226,
+      "name": "JUGNU",
+      "items": [
+        {
+          "id": "msg-20373",
+          "received_at": "2026-12-25T18:58:44.797728+00:00",
+          "archive_page": "2026-12-25/page-001-9b1502aa97f27ae9e8335ea3c2868ae56701cf1d4494c1ff49150d1b964db7ab.json",
+          "frequency_hz": 437275000.0,
+          "protocol": "CW",
+          "decoded_message": "EEAEE II EI",
+          "media": [
+            {
+              "path": "media/c13281cc32c8ad2c1c6c98007891aefb18bf761b36c5cee6b9294194bd61bd7b.wav",
+              "label": "Audio",
+              "size_bytes": 101872
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:44530",
       "start": 1798223040,
       "end": 1798223554,

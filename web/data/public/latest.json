@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T18:35:41+00:00",
-  "total_messages": 1593,
+  "updated_at": "2026-12-25T19:04:40+00:00",
+  "total_messages": 1594,
   "receptions": [
+    {
+      "id": "msg-20373",
+      "received_at": "2026-12-25T18:58:44.797728+00:00",
+      "satellite": {
+        "name": "JUGNU",
+        "norad_id": 37839
+      },
+      "frequency_hz": 437275000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-20340",
       "received_at": "2026-12-25T18:32:36.323000+00:00",
@@ -590,21 +602,52 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-20283",
-      "received_at": "2026-12-25T18:26:00.271000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-20373",
+      "received_at": "2026-12-25T18:58:44.797728+00:00",
+      "satellite": {
+        "name": "JUGNU",
+        "norad_id": 37839
+      },
+      "frequency_hz": 437275000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "EEAEE II EI",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798224723,
+        1798225226
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/c13281cc32c8ad2c1c6c98007891aefb18bf761b36c5cee6b9294194bd61bd7b.wav",
+          "label": "Audio",
+          "size_bytes": 101872
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-9b1502aa97f27ae9e8335ea3c2868ae56701cf1d4494c1ff49150d1b964db7ab.json"
+    },
     {
       "id": "msg-20341",
       "received_at": "2026-12-25T18:32:36.323000+00:00",
@@ -2368,46 +2411,49 @@
         ]
       },
       "archive_page": "2026-12-25/page-001-a68e79742bca50c6f4d35624d3e30d8c197ad741e2012df598d3406217a4686f.json"
-    },
-    {
-      "id": "msg-20283",
-      "received_at": "2026-12-25T18:26:00.271000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "33D74FE83FD0512B1A2F3D1FAEE594788B3E0DDF1E118CBAA2E1726387C7FDE9F7F82A563C4C35C2DAE44E044B031944A0E21B411D9E0E591CBDF13C2ED3EF1945E8CB3FD68ED9297F5801CE9EF4CEB056",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798223040,
-        1798223554
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-25/page-001-a68e79742bca50c6f4d35624d3e30d8c197ad741e2012df598d3406217a4686f.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:37839",
+      "start": 1798224723,
+      "end": 1798225226,
+      "name": "JUGNU",
+      "items": [
+        {
+          "id": "msg-20373",
+          "received_at": "2026-12-25T18:58:44.797728+00:00",
+          "archive_page": "2026-12-25/page-001-9b1502aa97f27ae9e8335ea3c2868ae56701cf1d4494c1ff49150d1b964db7ab.json",
+          "frequency_hz": 437275000.0,
+          "protocol": "CW",
+          "decoded_message": "EEAEE II EI",
+          "media": [
+            {
+              "path": "media/c13281cc32c8ad2c1c6c98007891aefb18bf761b36c5cee6b9294194bd61bd7b.wav",
+              "label": "Audio",
+              "size_bytes": 101872
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:44530",
       "start": 1798223040,
@@ -4407,36 +4453,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:67264",
-      "start": 1798199625,
-      "end": 1798200055,
-      "name": "KOWSAR 1.5",
-      "items": [
-        {
-          "id": "msg-19619",
-          "received_at": "2026-12-25T11:55:32.102235+00:00",
-          "archive_page": "2026-12-25/page-001-59426fa1c1f6d5247704e20cf5a2355b4834fe4ee686ea77838ac3ecf1d2fd4c.json",
-          "frequency_hz": 436100000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF8 · 125 kHz · 107 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 8,
-            "length": 107,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 171,
-  "total_satellites": 43
+  "total_passes": 172,
+  "total_satellites": 44
 }

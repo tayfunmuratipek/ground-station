@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-20373",
+      "received_at": "2026-12-25T18:58:44.797728+00:00",
+      "satellite": {
+        "name": "JUGNU",
+        "norad_id": 37839
+      },
+      "frequency_hz": 437275000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "EEAEE II EI",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798224723,
+        1798225226
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/c13281cc32c8ad2c1c6c98007891aefb18bf761b36c5cee6b9294194bd61bd7b.wav",
+          "label": "Audio",
+          "size_bytes": 101872
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
