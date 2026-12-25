@@ -40,6 +40,7 @@ class CaptureExecutor:
         dry_run=True,
         pipeline=None,
         iq_storage=None,
+        continuous_capture_limit_seconds=None,
     ):
         self.planner = planner or RuntimePlanner()
         self.segment_planner = (
@@ -48,6 +49,10 @@ class CaptureExecutor:
         self.segment_manager = (
             segment_manager or CaptureSegmentManager()
         )
+        self.continuous_capture_limit_seconds = (
+            continuous_capture_limit_seconds
+        )
+
         self.dry_run = bool(dry_run)
         self.capture_mode = "dry_run" if self.dry_run else "live"
         if not self.dry_run and (
@@ -419,6 +424,11 @@ class CaptureExecutor:
                     )
                 )
 
+            if self.continuous_capture_limit_seconds is not None:
+                session["continuous_capture_limit_seconds"] = (
+                    self.continuous_capture_limit_seconds
+                )
+
             result["database_created"] = create_capture_session(
                 session,
                 session_key,
@@ -519,6 +529,11 @@ class CaptureExecutor:
             return result
 
         # Resume or retry with the layout that was persisted at creation.
+        session["continuous_capture_limit_seconds"] = (
+            database_session["metadata"].get(
+                "continuous_capture_limit_seconds"
+            )
+        )
         session["continuous_cw"] = database_session["metadata"].get(
             "continuous_cw", False,
         )

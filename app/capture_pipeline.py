@@ -30,6 +30,7 @@ class CapturePipeline:
         iq_storage=None,
         source_factory=None,
         decoder_pipeline=None,
+        continuous_capture_limit_seconds=None,
     ):
         self.segment_manager = (
             segment_manager or CaptureSegmentManager()
@@ -42,6 +43,9 @@ class CapturePipeline:
         if self.decoder_pipeline is not None:
             self.decoder_pipeline.iq_storage = self.iq_storage
         self.segment_planner = CaptureSegmentPlanner()
+        self.continuous_capture_limit_seconds = (
+            continuous_capture_limit_seconds
+        )
 
     def _decode_recording(
         self,
@@ -335,9 +339,15 @@ class CapturePipeline:
 
     def plan_session(self, session_metadata):
         """Create a segment plan without touching storage or the database."""
-        return self.segment_planner.plan_segments(
-            session_metadata
-        )
+        session = dict(session_metadata)
+
+        if self.continuous_capture_limit_seconds is not None:
+            session.setdefault(
+                "continuous_capture_limit_seconds",
+                self.continuous_capture_limit_seconds,
+            )
+
+        return self.segment_planner.plan_segments(session)
 
     def _write_source_recording(self, source, duration_seconds, **recording_options):
         chunks = source.read_chunks(duration_seconds=duration_seconds)

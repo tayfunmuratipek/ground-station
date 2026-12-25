@@ -1848,6 +1848,14 @@ def create_capture_session(session, session_key):
     metadata["continuous_cw"] = bool(
         session.get("continuous_cw", False)
     )
+
+    limit = session.get("continuous_capture_limit_seconds")
+
+    if limit is not None:
+        if type(limit) is not int or not 1 <= limit <= 1200:
+            raise ValueError("Invalid continuous capture limit")
+
+        metadata["continuous_capture_limit_seconds"] = limit
     if session.get("balance_live_segments"):
         metadata["balance_live_segments"] = True
 

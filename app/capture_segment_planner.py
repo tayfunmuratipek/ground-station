@@ -2,6 +2,24 @@ from datetime import datetime, timedelta, timezone
 
 
 DEFAULT_SEGMENT_DURATION_SECONDS = 60
+MAX_CONTINUOUS_DURATION_SECONDS = 1200
+
+
+def continuous_capture_limit(sample_rate_hz):
+    from app.rtl_sdr_iq_source import RtlSdrIQSource
+
+    if type(sample_rate_hz) is not int or sample_rate_hz <= 0:
+        raise ValueError("Invalid SDR sample rate")
+
+    limit = min(
+        MAX_CONTINUOUS_DURATION_SECONDS,
+        RtlSdrIQSource.MAX_COMPLEX_SAMPLES // sample_rate_hz,
+    )
+
+    if limit < 1:
+        raise ValueError("SDR sample rate exceeds capture limits")
+
+    return limit
 
 
 class CaptureSegmentPlanner:
@@ -140,10 +158,24 @@ class CaptureSegmentPlanner:
                 session, parsed_tasks=parsed_tasks
             )
 
-        if (
-            session.get("continuous_lrpt") or continuous_cw
-        ) and session_span <= timedelta(minutes=20):
-            segment_span = session_span
+        if session.get("continuous_lrpt") or continuous_cw:
+            limit = session.get("continuous_capture_limit_seconds")
+
+            if limit is None:
+                # Preserve the layout of previously persisted sessions.
+                if session_span <= timedelta(minutes=20):
+                    segment_span = session_span
+            else:
+                if (
+                    type(limit) is not int
+                    or not 1 <= limit <= MAX_CONTINUOUS_DURATION_SECONDS
+                ):
+                    raise ValueError("Invalid continuous capture limit")
+
+                segment_span = min(
+                    session_span,
+                    timedelta(seconds=limit),
+                )
         segment_count, tail = divmod(session_span, segment_span)
         if tail:
             segment_count += 1

@@ -240,7 +240,18 @@ def start_ground_station():
         iq_storage=iq_storage,
     )
 
+    from app.capture_segment_planner import continuous_capture_limit
+
+    capture_limit = (
+        continuous_capture_limit(
+            source_factory.keywords["sample_rate_hz"]
+        )
+        if source_factory is not None
+        else None
+    )
+
     capture_pipeline = CapturePipeline(
+        continuous_capture_limit_seconds=capture_limit,
         segment_manager=segment_manager,
         iq_storage=iq_storage,
         decoder_pipeline=decoder_pipeline,
@@ -327,6 +338,7 @@ def start_ground_station():
     )
 
     executor = CaptureExecutor(
+        continuous_capture_limit_seconds=capture_limit,
         planner=planner,
         dry_run=source_factory is None,
         segment_manager=segment_manager,

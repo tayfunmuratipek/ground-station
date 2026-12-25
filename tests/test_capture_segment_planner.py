@@ -462,5 +462,125 @@ class CaptureSegmentPlannerTests(unittest.TestCase):
                 }],
             )
 
+class HardwareCaptureLimitTests(CaptureSegmentPlannerTests):
+
+    def long_session(self, seconds=1200):
+        from datetime import timedelta
+
+        session = self.make_cw_session()
+        start = datetime.fromisoformat(session["start_at"])
+
+        session["end_at"] = (
+            start + timedelta(seconds=seconds)
+        ).isoformat()
+
+        session["tasks"][0]["set_at"] = session["end_at"]
+        session["continuous_cw"] = True
+
+        return session
+
+    def test_hardware_capture_limits(self):
+        from app.capture_segment_planner import continuous_capture_limit
+
+        for rate, expected in (
+            (240_000, 1200),
+            (1_000_000, 1200),
+            (2_000_000, 1073),
+            (2_400_000, 894),
+        ):
+            with self.subTest(rate=rate):
+                self.assertEqual(
+                    continuous_capture_limit(rate),
+                    expected,
+                )
+
+    def test_invalid_sample_rates(self):
+        from app.capture_segment_planner import continuous_capture_limit
+
+        for rate in (0, -1, True, 2_000_000.0, 2**32):
+            with self.subTest(rate=rate):
+                with self.assertRaises(ValueError):
+                    continuous_capture_limit(rate)
+
+    def test_long_cw_respects_hardware_limit(self):
+        session = self.long_session()
+        session["continuous_capture_limit_seconds"] = 1073
+
+        segments = self.planner.plan_segments(session)["segments"]
+
+        self.assertEqual(
+            [s["duration_seconds"] for s in segments],
+            [1073.0, 127.0],
+        )
+
+        self.assertEqual(
+            segments[0]["end_at"],
+            segments[1]["start_at"],
+        )
+
+    def test_normal_cw_remains_continuous(self):
+        session = self.long_session(600)
+        session["continuous_capture_limit_seconds"] = 1073
+
+        segments = self.planner.plan_segments(session)["segments"]
+
+        self.assertEqual(len(segments), 1)
+        self.assertEqual(segments[0]["duration_seconds"], 600)
+
+    def test_lrpt_respects_hardware_limit(self):
+        session = self.long_session()
+        session["continuous_cw"] = False
+        session["continuous_lrpt"] = True
+        session["continuous_capture_limit_seconds"] = 894
+
+        segments = self.planner.plan_segments(session)["segments"]
+
+        self.assertEqual(
+            [s["duration_seconds"] for s in segments],
+            [894.0, 306.0],
+        )
+
+    def test_balanced_cw_respects_hardware_limit(self):
+        session = self.long_session()
+        session["continuous_capture_limit_seconds"] = 1073
+        session["balance_live_segments"] = True
+
+        segments = self.planner.plan_segments(session)["segments"]
+
+        self.assertEqual(
+            [s["duration_seconds"] for s in segments],
+            [600.0, 600.0],
+        )
+
+    def test_legacy_long_cw_layout_unchanged(self):
+        session = self.long_session()
+
+        segments = self.planner.plan_segments(session)["segments"]
+
+        self.assertEqual(len(segments), 1)
+        self.assertEqual(segments[0]["duration_seconds"], 1200)
+
+    def test_non_cw_layout_unchanged(self):
+        session = self.make_session()
+        session["continuous_cw"] = False
+        session["continuous_capture_limit_seconds"] = 1073
+
+        segments = self.planner.plan_segments(session)["segments"]
+
+        self.assertEqual(
+            [s["duration_seconds"] for s in segments],
+            [60.0, 60.0, 10.0],
+        )
+
+    def test_invalid_persisted_limits(self):
+        for limit in (0, -1, 1201, True, 1073.5):
+            with self.subTest(limit=limit):
+                session = self.long_session()
+                session["continuous_capture_limit_seconds"] = limit
+
+                with self.assertRaises(ValueError):
+                    self.planner.plan_segments(session)
+
+
 if __name__ == "__main__":
     unittest.main()
