@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-19294",
+      "received_at": "2026-12-25T09:23:00.648263+00:00",
+      "satellite": {
+        "name": "KOSEN-1",
+        "norad_id": 49402
+      },
+      "frequency_hz": 435525000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "A Y0 80",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798190294,
+        1798190714
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/f84b43ea13c534da4cf98d8c3c781bb6adc0f179a4e737a262cfd4628e08cc4d.wav",
+          "label": "Audio",
+          "size_bytes": 123306
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}

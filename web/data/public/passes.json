@@ -52,6 +52,45 @@
       ]
     },
     {
+      "identity": "norad:49402",
+      "start": 1798190294,
+      "end": 1798190714,
+      "name": "KOSEN-1",
+      "items": [
+        {
+          "id": "msg-19294",
+          "received_at": "2026-12-25T09:23:00.648263+00:00",
+          "archive_page": "2026-12-25/page-001-ede22941f846ffd02f9bba7ebe4c4c3df9fc01241168132f014996bc982dccaf.json",
+          "frequency_hz": 435525000.0,
+          "protocol": "CW",
+          "decoded_message": "A Y0 80",
+          "media": [
+            {
+              "path": "media/f84b43ea13c534da4cf98d8c3c781bb6adc0f179a4e737a262cfd4628e08cc4d.wav",
+              "label": "Audio",
+              "size_bytes": 123306
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:11416",
       "start": 1798188918,
       "end": 1798189531,

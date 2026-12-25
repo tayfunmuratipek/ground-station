@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T10:08:34+00:00",
-  "total_messages": 1479,
+  "updated_at": "2026-12-25T10:18:30+00:00",
+  "total_messages": 1480,
   "receptions": [
     {
       "id": "msg-19271",
@@ -36,6 +36,18 @@
       },
       "frequency_hz": 437225000.0,
       "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-19294",
+      "received_at": "2026-12-25T09:23:00.648263+00:00",
+      "satellite": {
+        "name": "KOSEN-1",
+        "norad_id": 49402
+      },
+      "frequency_hz": 435525000.0,
+      "modulation": "CW",
       "decoded": true,
       "status": "decoded"
     },
@@ -650,18 +662,6 @@
       "modulation": "FSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-18147",
-      "received_at": "2026-12-24T23:08:21.209000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
@@ -742,6 +742,49 @@
         1798192266
       ],
       "archive_page": "2026-12-25/page-001-4827a21dedd9407409973c5ce2da8ddf59edfe3bdb80156f0c8c28099d460b58.json"
+    },
+    {
+      "id": "msg-19294",
+      "received_at": "2026-12-25T09:23:00.648263+00:00",
+      "satellite": {
+        "name": "KOSEN-1",
+        "norad_id": 49402
+      },
+      "frequency_hz": 435525000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "A Y0 80",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798190294,
+        1798190714
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/f84b43ea13c534da4cf98d8c3c781bb6adc0f179a4e737a262cfd4628e08cc4d.wav",
+          "label": "Audio",
+          "size_bytes": 123306
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-ede22941f846ffd02f9bba7ebe4c4c3df9fc01241168132f014996bc982dccaf.json"
     },
     {
       "id": "msg-19265",
@@ -2644,32 +2687,6 @@
         1798153856
       ],
       "archive_page": "2026-12-24/page-001-2a07cb64f970fdd89c3c2ba7ae983d0fe1c7426702b7187872a9e64956e1f390.json"
-    },
-    {
-      "id": "msg-18147",
-      "received_at": "2026-12-24T23:08:21.209000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f001010000002b00030000000000000000001e5c648c1382141a5c64db0000000000060606061abced",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F001010000002B00030000000000000000001E5C648C1382141A5C64DB0000000000060606061ABCED",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798153565,
-        1798153856
-      ],
-      "archive_page": "2026-12-24/page-001-2a07cb64f970fdd89c3c2ba7ae983d0fe1c7426702b7187872a9e64956e1f390.json"
     }
   ],
   "demo": false,
@@ -2720,6 +2737,45 @@
             "label": "Frame Decoded",
             "quality": 30,
             "science_value": 5
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:49402",
+      "start": 1798190294,
+      "end": 1798190714,
+      "name": "KOSEN-1",
+      "items": [
+        {
+          "id": "msg-19294",
+          "received_at": "2026-12-25T09:23:00.648263+00:00",
+          "archive_page": "2026-12-25/page-001-ede22941f846ffd02f9bba7ebe4c4c3df9fc01241168132f014996bc982dccaf.json",
+          "frequency_hz": 435525000.0,
+          "protocol": "CW",
+          "decoded_message": "A Y0 80",
+          "media": [
+            {
+              "path": "media/f84b43ea13c534da4cf98d8c3c781bb6adc0f179a4e737a262cfd4628e08cc4d.wav",
+              "label": "Audio",
+              "size_bytes": 123306
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
           }
         }
       ]
@@ -3466,176 +3522,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:57794",
-      "start": 1798164227,
-      "end": 1798164852,
-      "name": "TIANQI-23",
-      "items": [
-        {
-          "id": "msg-18646",
-          "received_at": "2026-12-25T02:10:33.331897+00:00",
-          "archive_page": "2026-12-25/page-001-f99573ab7bee49371701b08286eb7dbbee4c11d386c2b47cf8d99dc8b8c5f4ad.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-18640",
-          "received_at": "2026-12-25T02:10:18.708562+00:00",
-          "archive_page": "2026-12-25/page-001-f99573ab7bee49371701b08286eb7dbbee4c11d386c2b47cf8d99dc8b8c5f4ad.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-18642",
-          "received_at": "2026-12-25T02:10:03.707986+00:00",
-          "archive_page": "2026-12-25/page-001-f99573ab7bee49371701b08286eb7dbbee4c11d386c2b47cf8d99dc8b8c5f4ad.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-18641",
-          "received_at": "2026-12-25T02:09:48.863058+00:00",
-          "archive_page": "2026-12-25/page-001-f99573ab7bee49371701b08286eb7dbbee4c11d386c2b47cf8d99dc8b8c5f4ad.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-18644",
-          "received_at": "2026-12-25T02:09:18.849128+00:00",
-          "archive_page": "2026-12-25/page-001-f99573ab7bee49371701b08286eb7dbbee4c11d386c2b47cf8d99dc8b8c5f4ad.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-18634",
-          "received_at": "2026-12-25T02:08:17.107419+00:00",
-          "archive_page": "2026-12-25/page-001-d92d2182e8f5a3c393f2559d339e1a815d43670624f5ec87a064427ee28cd047.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-18633",
-          "received_at": "2026-12-25T02:08:02.131419+00:00",
-          "archive_page": "2026-12-25/page-001-d92d2182e8f5a3c393f2559d339e1a815d43670624f5ec87a064427ee28cd047.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-18635",
-          "received_at": "2026-12-25T02:07:47.106267+00:00",
-          "archive_page": "2026-12-25/page-001-d92d2182e8f5a3c393f2559d339e1a815d43670624f5ec87a064427ee28cd047.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 156,
-  "total_satellites": 36
+  "total_passes": 157,
+  "total_satellites": 37
 }
