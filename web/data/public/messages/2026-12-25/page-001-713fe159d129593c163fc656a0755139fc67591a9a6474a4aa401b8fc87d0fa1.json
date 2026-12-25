@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-18495",
+      "received_at": "2026-12-25T00:42:13.000922+00:00",
+      "satellite": {
+        "name": "KOSTKA",
+        "norad_id": 69935
+      },
+      "frequency_hz": 436870000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "4E11P9 AR",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798159033,
+        1798159490
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/28b82206845dde2e89ecaa5127ab0c9f3d3fde3078b7a36c3b476e7758f08f20.wav",
+          "label": "Audio",
+          "size_bytes": 143632
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}

@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-24T23:42:37+00:00",
-  "total_messages": 1425,
+  "updated_at": "2026-12-25T00:46:32+00:00",
+  "total_messages": 1426,
   "receptions": [
+    {
+      "id": "msg-18495",
+      "received_at": "2026-12-25T00:42:13.000922+00:00",
+      "satellite": {
+        "name": "KOSTKA",
+        "norad_id": 69935
+      },
+      "frequency_hz": 436870000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-18288",
       "received_at": "2026-12-24T23:12:44.612329+00:00",
@@ -590,21 +602,52 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-17811",
-      "received_at": "2026-12-24T19:36:57.575000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-18495",
+      "received_at": "2026-12-25T00:42:13.000922+00:00",
+      "satellite": {
+        "name": "KOSTKA",
+        "norad_id": 69935
+      },
+      "frequency_hz": 436870000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "4E11P9 AR",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798159033,
+        1798159490
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/28b82206845dde2e89ecaa5127ab0c9f3d3fde3078b7a36c3b476e7758f08f20.wav",
+          "label": "Audio",
+          "size_bytes": 143632
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-713fe159d129593c163fc656a0755139fc67591a9a6474a4aa401b8fc87d0fa1.json"
+    },
     {
       "id": "msg-18288",
       "received_at": "2026-12-24T23:12:44.612329+00:00",
@@ -2257,46 +2300,49 @@
         ]
       },
       "archive_page": "2026-12-24/page-001-ed4c1be39c40e4c7239140bd399984dbe2ce0912a9640c0d3fdb13f0cb141c29.json"
-    },
-    {
-      "id": "msg-17811",
-      "received_at": "2026-12-24T19:36:57.575000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "BFDEB7DDFFDC37DBFF9DFC797FFFFFC3FFFD4130816377A56350CBC9C61A4E2F4BC95826EB99436AFB822C095D0619A09AAA5AB08B881A2FF2B66EB6795A400363ED7EB323459E9894A4120C774E087610",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798140899,
-        1798141320
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-24/page-001-ed4c1be39c40e4c7239140bd399984dbe2ce0912a9640c0d3fdb13f0cb141c29.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:69935",
+      "start": 1798159033,
+      "end": 1798159490,
+      "name": "KOSTKA",
+      "items": [
+        {
+          "id": "msg-18495",
+          "received_at": "2026-12-25T00:42:13.000922+00:00",
+          "archive_page": "2026-12-25/page-001-713fe159d129593c163fc656a0755139fc67591a9a6474a4aa401b8fc87d0fa1.json",
+          "frequency_hz": 436870000.0,
+          "protocol": "CW",
+          "decoded_message": "4E11P9 AR",
+          "media": [
+            {
+              "path": "media/28b82206845dde2e89ecaa5127ab0c9f3d3fde3078b7a36c3b476e7758f08f20.wav",
+              "label": "Audio",
+              "size_bytes": 143632
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:67274",
       "start": 1798153806,
@@ -4435,40 +4481,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:42794",
-      "start": 1798131657,
-      "end": 1798132137,
-      "name": "DSAT",
-      "items": [
-        {
-          "id": "msg-17516",
-          "received_at": "2026-12-24T17:07:13.475000+00:00",
-          "archive_page": "2026-12-24/page-001-276a2ef7f56530a8507665c14a09a60318eda2b4422bca21f587b979fc101e9a.json",
-          "frequency_hz": 437505000.0,
-          "protocol": "SATYAML.U482C",
-          "decoded_message": "Unverified packet candidate · 215 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "unverified_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "u482c_integrity_identity_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 141,
-  "total_satellites": 30
+  "total_passes": 142,
+  "total_satellites": 31
 }
