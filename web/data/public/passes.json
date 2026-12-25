@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:42829",
+      "start": 1798217421,
+      "end": 1798217882,
+      "name": "TECHNOSAT",
+      "items": [
+        {
+          "id": "msg-20135",
+          "received_at": "2026-12-25T16:55:24.650618+00:00",
+          "archive_page": "2026-12-25/page-001-9c35d27c8f274dbb4fc582858d768984463a56bf8ce0f978f9c74cf59a807da2.json",
+          "frequency_hz": 435950000.0,
+          "protocol": "CW",
+          "decoded_message": "DP0TBA",
+          "media": [
+            {
+              "path": "media/f4dd1fe5189061d556e5185d5f2e9b9158eac7e716fd60b75e106c19c659498c.wav",
+              "label": "Audio",
+              "size_bytes": 143520
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:68796",
       "start": 1798215690,
       "end": 1798216135,

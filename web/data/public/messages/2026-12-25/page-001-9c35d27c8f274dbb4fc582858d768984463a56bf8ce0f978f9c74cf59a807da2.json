@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-20135",
+      "received_at": "2026-12-25T16:55:24.650618+00:00",
+      "satellite": {
+        "name": "TECHNOSAT",
+        "norad_id": 42829
+      },
+      "frequency_hz": 435950000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "DP0TBA",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798217421,
+        1798217882
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/f4dd1fe5189061d556e5185d5f2e9b9158eac7e716fd60b75e106c19c659498c.wav",
+          "label": "Audio",
+          "size_bytes": 143520
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
