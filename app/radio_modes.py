@@ -147,12 +147,21 @@ def decode(mode, iq, rate, start, frequency):
 
         result = recover_continuous(samples, rate)
 
-        from app.cw_adaptive_v2 import recover_adaptive
+        from app.cw_adaptive_v2 import (
+            recover_adaptive,
+            selected_recovery,
+        )
 
         adaptive_result = recover_adaptive(samples, rate)
 
         approach = "cw_continuous"
         audio_bounds = {}
+
+        if result is None:
+            result = selected_recovery(adaptive_result)
+
+            if result is not None:
+                approach = "cw_adaptive_v2"
 
         if result is not None:
             audio = recovered_continuous_audio(
@@ -216,7 +225,7 @@ def decode(mode, iq, rate, start, frequency):
                 "recording_duration_seconds": len(raw) / rate,
                 **audio_bounds,
                 "audio_duration_seconds": len(audio) / 8000,
-                "continuous_recording": approach == "cw_continuous",
+                "continuous_recording": approach in ("cw_continuous", "cw_adaptive_v2"),
             }
 
             if adaptive_result is not None:
@@ -224,7 +233,7 @@ def decode(mode, iq, rate, start, frequency):
 
             if product_type(
                 data,
-                cw_audio=approach == "cw_continuous",
+                cw_audio=approach in ("cw_continuous", "cw_adaptive_v2"),
             ) == "wav":
                 metadata["satellite_media"] = (
                     base64.b64encode(data).decode("ascii")

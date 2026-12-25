@@ -221,3 +221,69 @@ def recover_adaptive(iq, rate):
         "verified": False,
         "partial": True,
     }
+
+
+
+def selected_recovery(adaptive_result):
+    """Convert an agreed V5/V6 candidate into a CW audio recovery."""
+
+    if not adaptive_result:
+        return None
+
+    selected = adaptive_result.get("selected")
+
+    if not selected or not adaptive_result.get("decoder_agreement"):
+        return None
+
+    variant = adaptive_result["variants"][selected["method"]]
+
+    if not candidates_agree(variant):
+        return None
+
+    candidate = variant["V6"]
+    characters = []
+
+    for item in candidate["characters"]:
+        characters.append({
+            "character": item["character"],
+            "morse": item["morse"],
+            "start_seconds": float(item["start"]),
+            "end_seconds": float(item["end"]),
+        })
+
+    if not characters:
+        return None
+
+    start = characters[0]["start_seconds"]
+    end = characters[-1]["end_seconds"]
+    duration = adaptive_result["recording_duration_seconds"]
+
+    if not 0 <= start < end <= duration:
+        return None
+
+    bandwidth = float(candidate["bandwidth"])
+
+    if bandwidth not in BANDWIDTHS:
+        return None
+
+    return {
+        "text": candidate["text"],
+        "morse": " ".join(
+            item["morse"] for item in characters
+        ),
+        "characters": characters,
+        "start_seconds": start,
+        "end_seconds": end,
+        "bandwidth_hz": bandwidth,
+        "wpm": candidate["wpm"],
+        "score": candidate["score"],
+        "tracking_times": variant["tracking_times"],
+        "tracking_frequencies": variant["tracking_frequencies"],
+        "recovery_method": "adaptive_soft_decision",
+        "tracking_method": selected["method"],
+        "decoder_version": VERSION,
+        "decoder_agreement": True,
+        "agreement_sufficient": False,
+        "verified": False,
+        "partial": True,
+    }
