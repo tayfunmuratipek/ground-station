@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-20596",
+      "received_at": "2026-12-25T19:55:43.821359+00:00",
+      "satellite": {
+        "name": "CUBESAT XI-IV (CO-57)",
+        "norad_id": 27848
+      },
+      "frequency_hz": 436848700.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "ISE I",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798228123,
+        1798228949
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/68f90a56e50e9e3e9c1cda1177e7f231a96b6ca666a0d3f88f3262adbe525cb2.wav",
+          "label": "Audio",
+          "size_bytes": 159460
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
