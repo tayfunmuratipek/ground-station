@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-19680",
+      "received_at": "2026-12-25T12:18:49.919883+00:00",
+      "satellite": {
+        "name": "ITUPSAT1",
+        "norad_id": 35935
+      },
+      "frequency_hz": 437325000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "I ETU",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798201032,
+        1798201592
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/fd24a065b676f7c8d95f2c9a325b9117262ada84688a976a5d8d1048d60c947e.wav",
+          "label": "Audio",
+          "size_bytes": 140606
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
