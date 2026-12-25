@@ -52,6 +52,45 @@
       ]
     },
     {
+      "identity": "norad:44909",
+      "start": 1798190564,
+      "end": 1798191434,
+      "name": "RS-44 & BREEZE-KM R/B",
+      "items": [
+        {
+          "id": "msg-19319",
+          "received_at": "2026-12-25T09:27:24.451101+00:00",
+          "archive_page": "2026-12-25/page-001-190807231ccbad44c241a92b7553b506146a0d07a0d2f828b19450cb7d335a3d.json",
+          "frequency_hz": 435605000.0,
+          "protocol": "CW",
+          "decoded_message": "RS44 RS4",
+          "media": [
+            {
+              "path": "media/9846c91006b5fe57247522f97baa85bd16ba631821bdc8eb802edf136dd8c543.wav",
+              "label": "Audio",
+              "size_bytes": 569656
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:49402",
       "start": 1798190294,
       "end": 1798190714,

@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-19319",
+      "received_at": "2026-12-25T09:27:24.451101+00:00",
+      "satellite": {
+        "name": "RS-44 & BREEZE-KM R/B",
+        "norad_id": 44909
+      },
+      "frequency_hz": 435605000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "RS44 RS4",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798190564,
+        1798191434
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/9846c91006b5fe57247522f97baa85bd16ba631821bdc8eb802edf136dd8c543.wav",
+          "label": "Audio",
+          "size_bytes": 569656
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
