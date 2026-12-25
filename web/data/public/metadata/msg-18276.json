@@ -2,18 +2,32 @@
   "id": "msg-18276",
   "received_at": "2026-12-24T23:08:24.531247+00:00",
   "satellite": {
-    "cospar_id": "2025-313AK"
+    "cospar_id": "2025-313AK",
+    "orbit_type": "LEO"
   },
   "rf": {
     "bandwidth_hz": 125000.0,
     "sample_rate_hz": 2000000.0,
     "center_frequency_hz": 401314346.0,
-    "capture_bandwidth_hz": 2000000.0
+    "capture_bandwidth_hz": 2000000.0,
+    "doppler_hz": -3202.22,
+    "doppler_source": "SGP4 prediction"
   },
   "packet_length_bytes": 143,
   "crc_valid": true,
   "receiver": "RTL-SDR Blog V4L",
   "iq_verified": true,
   "station_name": "Canary Islands Ground Station",
-  "decoder_version": "1"
+  "decoder_version": "1",
+  "satellite_position": {
+    "latitude": 29.7622,
+    "longitude": -14.5279,
+    "altitude_km": 489.429,
+    "azimuth_deg": 25.29,
+    "elevation_deg": 65.16,
+    "distance_km": 534.926,
+    "timestamp": "2026-12-24T23:08:24.531247+00:00",
+    "orbital_elements_epoch": "2026-12-24T21:26:02.375520+00:00",
+    "source": "SGP4 estimate / active.csv"
+  }
 }
