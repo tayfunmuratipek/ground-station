@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-19074",
+      "received_at": "2026-12-25T05:29:57.326646+00:00",
+      "satellite": {
+        "name": "CUTE-1.7+APD II (CO-65)",
+        "norad_id": 32785
+      },
+      "frequency_hz": 437275000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "A6 6A 3C",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798176407,
+        1798176806
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/75a1229e10100758f0ee025cf0e92fd7ef0e51c2299af568f1faf4b8b5132b28.wav",
+          "label": "Audio",
+          "size_bytes": 540460
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}

@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:32785",
+      "start": 1798176407,
+      "end": 1798176806,
+      "name": "CUTE-1.7+APD II (CO-65)",
+      "items": [
+        {
+          "id": "msg-19074",
+          "received_at": "2026-12-25T05:29:57.326646+00:00",
+          "archive_page": "2026-12-25/page-001-04f0a5c9c82ff6c9e7cb15632c2b472c0a8bc11b44735ef6a0dc0193d05cf2c0.json",
+          "frequency_hz": 437275000.0,
+          "protocol": "CW",
+          "decoded_message": "A6 6A 3C",
+          "media": [
+            {
+              "path": "media/75a1229e10100758f0ee025cf0e92fd7ef0e51c2299af568f1faf4b8b5132b28.wav",
+              "label": "Audio",
+              "size_bytes": 540460
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:42829",
       "start": 1798175274,
       "end": 1798175666,

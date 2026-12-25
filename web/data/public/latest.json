@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T05:16:30+00:00",
-  "total_messages": 1468,
+  "updated_at": "2026-12-25T06:28:30+00:00",
+  "total_messages": 1469,
   "receptions": [
+    {
+      "id": "msg-19074",
+      "received_at": "2026-12-25T05:29:57.326646+00:00",
+      "satellite": {
+        "name": "CUTE-1.7+APD II (CO-65)",
+        "norad_id": 32785
+      },
+      "frequency_hz": 437275000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-18948",
       "received_at": "2026-12-25T05:10:00.913000+00:00",
@@ -653,24 +665,52 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-18518",
-      "received_at": "2026-12-24T21:58:20.144614+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137712500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-19074",
+      "received_at": "2026-12-25T05:29:57.326646+00:00",
+      "satellite": {
+        "name": "CUTE-1.7+APD II (CO-65)",
+        "norad_id": 32785
+      },
+      "frequency_hz": 437275000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "A6 6A 3C",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798176407,
+        1798176806
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/75a1229e10100758f0ee025cf0e92fd7ef0e51c2299af568f1faf4b8b5132b28.wav",
+          "label": "Audio",
+          "size_bytes": 540460
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-04f0a5c9c82ff6c9e7cb15632c2b472c0a8bc11b44735ef6a0dc0193d05cf2c0.json"
+    },
     {
       "id": "msg-18948",
       "received_at": "2026-12-25T05:10:00.913000+00:00",
@@ -2567,57 +2607,49 @@
         1798149664
       ],
       "archive_page": "2026-12-24/page-001-e4545fdeb8e6165e657a56ada39cfd970d5b838ca6fdefd5d2a660a031e4898f.json"
-    },
-    {
-      "id": "msg-18518",
-      "received_at": "2026-12-24T21:58:20.144614+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137712500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2F",
-        "latitude_deg": 38.88328,
-        "longitude_deg": -15.76106,
-        "altitude_km": 698.621,
-        "speed_km_s": 7.1631
-      },
-      "satellite_position": {
-        "latitude": 38.88328,
-        "longitude": -15.76106,
-        "altitude_km": 698.621,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 38.88328°, -15.76106°. Altitude: 698.6 km. Earth-fixed speed: 7.163 km/s.",
-      "payload_hex": "1F2F8011CD1C69A4385C4E77EACEBE4BAFFD7A069209FE4C",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798149152,
-        1798149664
-      ],
-      "archive_page": "2026-12-24/page-001-e4545fdeb8e6165e657a56ada39cfd970d5b838ca6fdefd5d2a660a031e4898f.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:32785",
+      "start": 1798176407,
+      "end": 1798176806,
+      "name": "CUTE-1.7+APD II (CO-65)",
+      "items": [
+        {
+          "id": "msg-19074",
+          "received_at": "2026-12-25T05:29:57.326646+00:00",
+          "archive_page": "2026-12-25/page-001-04f0a5c9c82ff6c9e7cb15632c2b472c0a8bc11b44735ef6a0dc0193d05cf2c0.json",
+          "frequency_hz": 437275000.0,
+          "protocol": "CW",
+          "decoded_message": "A6 6A 3C",
+          "media": [
+            {
+              "path": "media/75a1229e10100758f0ee025cf0e92fd7ef0e51c2299af568f1faf4b8b5132b28.wav",
+              "label": "Audio",
+              "size_bytes": 540460
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:42829",
       "start": 1798175274,
@@ -3460,36 +3492,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:67281",
-      "start": 1798153467,
-      "end": 1798153896,
-      "name": "2025-313AK",
-      "items": [
-        {
-          "id": "msg-18276",
-          "received_at": "2026-12-24T23:08:24.531247+00:00",
-          "archive_page": "2026-12-24/page-001-de14a7405b65b5a77dd911d8a6fa0f7b49c0b9ad637c199e206b28f399e75969.json",
-          "frequency_hz": 401315000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF9 · 125 kHz · 143 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 9,
-            "length": 143,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 150,
-  "total_satellites": 33
+  "total_passes": 151,
+  "total_satellites": 34
 }
