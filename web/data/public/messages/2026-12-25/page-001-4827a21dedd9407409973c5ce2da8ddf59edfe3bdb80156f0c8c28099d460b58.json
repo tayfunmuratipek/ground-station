@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-19264",
+      "received_at": "2026-12-25T09:48:08.239000+00:00",
+      "satellite": {
+        "name": "LILACSAT-2",
+        "norad_id": 40908
+      },
+      "frequency_hz": 437225000.0,
+      "modulation": "FSK",
+      "protocol": "SATYAML.CCSDS CONCATENATED",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "c0a6543f0013a12c02021a00000000b203400102000000000300000000000000001f560000000100000055000000000000000000000000010000000000013ac300002b000000002f993d50c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "payload_hex": "C0A6543F0013A12C02021A00000000B203400102000000000300000000000000001F560000000100000055000000000000000000000000010000000000013AC300002B000000002F993D50C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798191905,
+        1798192266
+      ]
+    },
+    {
+      "id": "msg-19265",
+      "received_at": "2026-12-25T08:58:12.334440+00:00",
+      "satellite": {
+        "name": "NOAA 6",
+        "norad_id": 11416
+      },
+      "frequency_hz": 137500000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "I E T E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798188918,
+        1798189531
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/3877ebf031df930a375326d92e202e33beb78f70cdac1dac81e1f3fede337f6d.wav",
+          "label": "Audio",
+          "size_bytes": 192596
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}

@@ -1,8 +1,32 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T09:19:33+00:00",
-  "total_messages": 1475,
+  "updated_at": "2026-12-25T10:05:30+00:00",
+  "total_messages": 1477,
   "receptions": [
+    {
+      "id": "msg-19264",
+      "received_at": "2026-12-25T09:48:08.239000+00:00",
+      "satellite": {
+        "name": "LILACSAT-2",
+        "norad_id": 40908
+      },
+      "frequency_hz": 437225000.0,
+      "modulation": "FSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-19265",
+      "received_at": "2026-12-25T08:58:12.334440+00:00",
+      "satellite": {
+        "name": "NOAA 6",
+        "norad_id": 11416
+      },
+      "frequency_hz": 137500000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-19159",
       "received_at": "2026-12-25T07:36:18.775924+00:00",
@@ -638,33 +662,78 @@
       "modulation": "FSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-18141",
-      "received_at": "2026-12-24T23:07:48.308000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-18140",
-      "received_at": "2026-12-24T23:07:48.124000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-19264",
+      "received_at": "2026-12-25T09:48:08.239000+00:00",
+      "satellite": {
+        "name": "LILACSAT-2",
+        "norad_id": 40908
+      },
+      "frequency_hz": 437225000.0,
+      "modulation": "FSK",
+      "protocol": "SATYAML.CCSDS CONCATENATED",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "c0a6543f0013a12c02021a00000000b203400102000000000300000000000000001f560000000100000055000000000000000000000000010000000000013ac300002b000000002f993d50c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "payload_hex": "C0A6543F0013A12C02021A00000000B203400102000000000300000000000000001F560000000100000055000000000000000000000000010000000000013AC300002B000000002F993D50C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798191905,
+        1798192266
+      ],
+      "archive_page": "2026-12-25/page-001-4827a21dedd9407409973c5ce2da8ddf59edfe3bdb80156f0c8c28099d460b58.json"
+    },
+    {
+      "id": "msg-19265",
+      "received_at": "2026-12-25T08:58:12.334440+00:00",
+      "satellite": {
+        "name": "NOAA 6",
+        "norad_id": 11416
+      },
+      "frequency_hz": 137500000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "I E T E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798188918,
+        1798189531
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/3877ebf031df930a375326d92e202e33beb78f70cdac1dac81e1f3fede337f6d.wav",
+          "label": "Audio",
+          "size_bytes": 192596
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-4827a21dedd9407409973c5ce2da8ddf59edfe3bdb80156f0c8c28099d460b58.json"
+    },
     {
       "id": "msg-19159",
       "received_at": "2026-12-25T07:36:18.775924+00:00",
@@ -2601,62 +2670,71 @@
         1798153856
       ],
       "archive_page": "2026-12-24/page-001-2a07cb64f970fdd89c3c2ba7ae983d0fe1c7426702b7187872a9e64956e1f390.json"
-    },
-    {
-      "id": "msg-18141",
-      "received_at": "2026-12-24T23:07:48.308000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047900010301000000000000005d00dea52d6b13f5e2002900000003000000849d000000000e0073018901c801800100000000000000000000311c00000000a10000000300000021008e",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087047900010301000000000000005D00DEA52D6B13F5E2002900000003000000849D000000000E0073018901C801800100000000000000000000311C00000000A10000000300000021008E",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798153565,
-        1798153856
-      ],
-      "archive_page": "2026-12-24/page-001-2a07cb64f970fdd89c3c2ba7ae983d0fe1c7426702b7187872a9e64956e1f390.json"
-    },
-    {
-      "id": "msg-18140",
-      "received_at": "2026-12-24T23:07:48.124000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f00101bb13000000000078eff1d5d7f1f3fcff0955010f000101a9c7",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F00101BB13000000000078EFF1D5D7F1F3FCFF0955010F000101A9C7",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798153565,
-        1798153856
-      ],
-      "archive_page": "2026-12-24/page-001-2a07cb64f970fdd89c3c2ba7ae983d0fe1c7426702b7187872a9e64956e1f390.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:40908",
+      "start": 1798191905,
+      "end": 1798192266,
+      "name": "LILACSAT-2",
+      "items": [
+        {
+          "id": "msg-19264",
+          "received_at": "2026-12-25T09:48:08.239000+00:00",
+          "archive_page": "2026-12-25/page-001-4827a21dedd9407409973c5ce2da8ddf59edfe3bdb80156f0c8c28099d460b58.json",
+          "frequency_hz": 437225000.0,
+          "protocol": "SATYAML.CCSDS CONCATENATED",
+          "decoded_message": "c0a6543f0013a12c02021a00000000b203400102000000000300000000000000001f560000000100000055000000000000000000000000010000000000013ac300002b000000002f993d50c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:11416",
+      "start": 1798188918,
+      "end": 1798189531,
+      "name": "NOAA 6",
+      "items": [
+        {
+          "id": "msg-19265",
+          "received_at": "2026-12-25T08:58:12.334440+00:00",
+          "archive_page": "2026-12-25/page-001-4827a21dedd9407409973c5ce2da8ddf59edfe3bdb80156f0c8c28099d460b58.json",
+          "frequency_hz": 137500000.0,
+          "protocol": "CW",
+          "decoded_message": "I E T E",
+          "media": [
+            {
+              "path": "media/3877ebf031df930a375326d92e202e33beb78f70cdac1dac81e1f3fede337f6d.wav",
+              "label": "Audio",
+              "size_bytes": 192596
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:57794",
       "start": 1798183764,
@@ -3528,75 +3606,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:64536",
-      "start": 1798163277,
-      "end": 1798163718,
-      "name": "FOSSASAT-2E21",
-      "items": [
-        {
-          "id": "msg-18595",
-          "received_at": "2026-12-25T01:51:17.088699+00:00",
-          "archive_page": "2026-12-25/page-001-5d8951da7dfc5b431d4c77d587e3f0c5147c7a305dd1a6d98c9837ade2bd17d5.json",
-          "frequency_hz": 401700000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF9 · 125 kHz · 212 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 9,
-            "length": 212,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        }
-      ]
-    },
-    {
-      "identity": "norad:39152",
-      "start": 1798162189,
-      "end": 1798162403,
-      "name": "TURKSAT 3U",
-      "items": [
-        {
-          "id": "msg-18606",
-          "received_at": "2026-12-25T01:33:21.626265+00:00",
-          "archive_page": "2026-12-25/page-001-81372627ffd26a37e89252f48fed9695f1d9a5d217cc7bd40f2993755bfab95e.json",
-          "frequency_hz": 437225000.0,
-          "protocol": "CW",
-          "decoded_message": "TEI E",
-          "media": [
-            {
-              "path": "media/81520f054e72ccbdf7f590d8a943080385468e5c8b83a39ccc1ee119356ac154.wav",
-              "label": "Audio",
-              "size_bytes": 159648
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 154,
-  "total_satellites": 34
+  "total_passes": 156,
+  "total_satellites": 36
 }
