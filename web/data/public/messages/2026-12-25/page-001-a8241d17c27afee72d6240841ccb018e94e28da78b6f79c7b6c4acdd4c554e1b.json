@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-18948",
+      "received_at": "2026-12-25T05:10:00.913000+00:00",
+      "satellite": {
+        "name": "TECHNOSAT",
+        "norad_id": 42829
+      },
+      "frequency_hz": 435950000.0,
+      "modulation": "FSK",
+      "protocol": "MOBITEX",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "21f1e62886820dfcb7e0fb6fdd6b939afc372c89f5b9604d67694de9421b37391de044a24e5ad78468ca058e94dcaa03000000bb",
+      "payload_hex": "21F1E62886820DFCB7E0FB6FDD6B939AFC372C89F5B9604D67694DE9421B37391DE044A24E5AD78468CA058E94DCAA03000000BB",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798175274,
+        1798175666
+      ]
+    }
+  ]
+}
