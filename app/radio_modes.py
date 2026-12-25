@@ -127,67 +127,121 @@ def decode(mode, iq, rate, start, frequency):
         import wave
         import base64
         import io
+
+        from app.cw_continuous import (
+            MAX_DURATION,
+            recover_continuous,
+            recovered_continuous_audio,
+        )
         from app.cw_recovery import recover, recovered_audio
         from app.live_media import product_type
 
-        if 4000 <= rate <= 48000 and len(raw) <= rate * 120:
-            samples = complex_iq(raw)
+        if not 4000 <= rate <= 48000:
+            return []
+
+        if not rate * 2 <= len(raw) <= rate * MAX_DURATION:
+            return []
+
+        samples = complex_iq(raw)
+
+        result = recover_continuous(samples, rate)
+        approach = "cw_continuous"
+
+        if result is not None:
+            audio = recovered_continuous_audio(
+                samples, rate, result
+            )
+
+            # Tracking arrays are internal DSP state, not
+            # publication metadata.
+            result = dict(result)
+            result.pop("tracking_times", None)
+            result.pop("tracking_frequencies", None)
+
+        elif len(raw) <= rate * 120:
             result = recover(samples, rate)
+            approach = "cw_recovery"
 
             if result is not None:
-                audio = recovered_audio(samples, rate, result)
+                audio = recovered_audio(
+                    samples, rate, result
+                )
 
-                if rate != 8000:
-                    from scipy.signal import resample_poly
-                    from math import gcd
+        if result is not None:
+            if rate != 8000:
+                from scipy.signal import resample_poly
+                from math import gcd
 
-                    divisor = gcd(rate, 8000)
-                    audio = np.clip(
-                        resample_poly(
-                            audio.astype(np.float32),
-                            8000 // divisor,
-                            rate // divisor,
-                        ),
-                        -32767,
-                        32767,
-                    ).astype("<i2")
+                divisor = gcd(rate, 8000)
 
-                buffer = io.BytesIO()
+                audio = np.clip(
+                    resample_poly(
+                        audio.astype(np.float32),
+                        8000 // divisor,
+                        rate // divisor,
+                    ),
+                    -32767,
+                    32767,
+                ).astype("<i2")
 
-                with wave.open(buffer, "wb") as wav:
-                    wav.setnchannels(1)
-                    wav.setsampwidth(2)
-                    wav.setframerate(8000)
-                    wav.writeframes(audio.astype("<i2").tobytes())
+            buffer = io.BytesIO()
 
-                data = buffer.getvalue()
+            with wave.open(buffer, "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(8000)
+                wav.writeframes(
+                    audio.astype("<i2").tobytes()
+                )
 
-                metadata = {
-                    "verified": False,
-                    "cw_recovery": result,
-                    "decoder_approach": "cw_recovery",
-                    "timestamp_precision": "segment",
-                    "audio_source": "received_iq",
-                }
+            data = buffer.getvalue()
 
-                if product_type(data) == "wav":
-                    metadata["satellite_media"] = (
-                        base64.b64encode(data).decode("ascii")
-                    )
+            metadata = {
+                "verified": False,
+                "cw_recovery": result,
+                "decoder_approach": approach,
+                "timestamp_precision": "segment",
+                "audio_source": "received_iq",
+                "recording_duration_seconds": len(raw) / rate,
+                "audio_duration_seconds": len(audio) / 8000,
+                "continuous_recording": approach == "cw_continuous",
+            }
 
-                return [{
-                    "message_type": "morse_candidate",
-                    "decode_status": "decoded",
-                    "captured_at": start,
-                    "message_content": result["text"],
-                    "metadata": metadata,
-                }]
+            if product_type(data) == "wav":
+                metadata["satellite_media"] = (
+                    base64.b64encode(data).decode("ascii")
+                )
+
+            return [{
+                "message_type": "morse_candidate",
+                "decode_status": "decoded",
+                "captured_at": start,
+                "message_content": result["text"],
+                "metadata": metadata,
+            }]
+
+        # Never replace a long recording with a short
+        # fragment from the legacy envelope decoder.
+        if len(raw) > rate * 120:
+            return []
 
         text = cw_text(raw, rate)
+
         if not text:
             return []
-        return [{"message_type":"morse_candidate", "decode_status":"decoded", "captured_at":start,
-                 "message_content":text, "metadata":{"verified":False}}]
+
+        return [{
+            "message_type": "morse_candidate",
+            "decode_status": "decoded",
+            "captured_at": start,
+            "message_content": text,
+            "metadata": {
+                "verified": False,
+                "decoder_approach": "cw_envelope_fallback",
+                "continuous_recording": False,
+            },
+        }]
+
     if mode == "LORA":
         return [{"message_type":"lora_frame", "captured_at":start, "payload_hex":payload.hex(),
                  "message_content":f"LoRa SF{sf}, {len(payload)} bytes",
