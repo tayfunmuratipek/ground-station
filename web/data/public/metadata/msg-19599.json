@@ -1,0 +1,81 @@
+{
+  "id": "msg-19599",
+  "received_at": "2026-12-25T11:51:42.203000+00:00",
+  "satellite": {
+    "cospar_id": "2023-001D",
+    "orbit_type": "LEO",
+    "type": "IoT communications / Technology demonstration",
+    "operator": "Plan-S",
+    "metadata_sources": [
+      "https://plan.space/track-record/connecta-t1-2/",
+      "https://space.skyrocket.de/doc_sdat/connecta-t1-2.htm"
+    ]
+  },
+  "satellite_position": {
+    "latitude": 30.6752,
+    "longitude": -11.7163,
+    "altitude_km": 351.919,
+    "azimuth_deg": 50.47,
+    "elevation_deg": 34.31,
+    "distance_km": 592.115,
+    "timestamp": "2026-12-25T11:51:42.203000+00:00",
+    "orbital_elements_epoch": "2026-12-25T03:35:49.346016+00:00",
+    "source": "SGP4 estimate / active.csv"
+  },
+  "rf": {
+    "doppler_hz": 6183.06,
+    "doppler_source": "SGP4 prediction",
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 401524998.0,
+    "capture_bandwidth_hz": 2000000.0,
+    "symbol_rate_baud": 1200.0
+  },
+  "packet_length_bytes": 93,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station",
+  "protocol_analysis": {
+    "protocol": "AX25",
+    "structure_valid": true,
+    "source": {
+      "callsign": "CONT12",
+      "ssid": 0
+    },
+    "destination": {
+      "callsign": "PLANS1",
+      "ssid": 0
+    },
+    "digipeaters": [],
+    "control": "0x03",
+    "pid": "0xF0",
+    "frame_type": "UI",
+    "address_bytes": 14,
+    "header_bytes": 16,
+    "frame_bytes": 93,
+    "information_bytes": 77,
+    "content_type": "binary"
+  },
+  "application_telemetry": {
+    "decoder": "connecta_t1_2",
+    "decoder_version": "0.3.0",
+    "interpretation_status": "experimental",
+    "application_bytes": 77,
+    "sequence_candidate": 96,
+    "subtype_candidate": 0,
+    "identifier_raw": 80,
+    "numeric_fields": [
+      {
+        "name": "Counter A candidate",
+        "offset": 22,
+        "raw_hex": "92895000",
+        "value": 5278098
+      },
+      {
+        "name": "Counter B candidate",
+        "offset": 26,
+        "raw_hex": "5F6B5C61",
+        "value": 1633446751
+      }
+    ]
+  }
+}
