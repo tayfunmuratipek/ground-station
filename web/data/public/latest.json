@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T12:27:30+00:00",
-  "total_messages": 1523,
+  "updated_at": "2026-12-25T13:39:30+00:00",
+  "total_messages": 1524,
   "receptions": [
+    {
+      "id": "msg-19832",
+      "received_at": "2026-12-25T13:36:36.988638+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-19687",
       "received_at": "2026-12-25T12:24:40.306376+00:00",
@@ -650,24 +662,52 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-19542",
-      "received_at": "2026-12-25T07:23:07.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-19832",
+      "received_at": "2026-12-25T13:36:36.988638+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "HELLO E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798205734,
+        1798206243
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/a55ca72a0334b7239a8d3e5ad94d77f542c70b73be9c07f9ec0e12caca3719de.wav",
+          "label": "Audio",
+          "size_bytes": 158386
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-fa08990143349140bdac02a1eb4189547b627c15fd0891165e7d76f4a82fe2d8.json"
+    },
     {
       "id": "msg-19687",
       "received_at": "2026-12-25T12:24:40.306376+00:00",
@@ -2575,57 +2615,49 @@
         1798183596
       ],
       "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
-    },
-    {
-      "id": "msg-19542",
-      "received_at": "2026-12-25T07:23:07.390418+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x28)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 21.55312,
-        "longitude_deg": -5.50532,
-        "altitude_km": 697.272,
-        "speed_km_s": 7.1657
-      },
-      "satellite_position": {
-        "latitude": 21.55312,
-        "longitude": -5.50532,
-        "altitude_km": 697.272,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 21.55312°, -5.50532°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
-      "payload_hex": "1F28D941CE5976CC775A016934612D11CF5BFF0692091D41",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798183132,
-        1798183596
-      ],
-      "archive_page": "2026-12-25/page-001-476d9e2d439b1ce092b0586f14a9fe6aad51c889ac1683e99b663add9dcb0e54.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:33499",
+      "start": 1798205734,
+      "end": 1798206243,
+      "name": "KKS-1 (KISEKI)",
+      "items": [
+        {
+          "id": "msg-19832",
+          "received_at": "2026-12-25T13:36:36.988638+00:00",
+          "archive_page": "2026-12-25/page-001-fa08990143349140bdac02a1eb4189547b627c15fd0891165e7d76f4a82fe2d8.json",
+          "frequency_hz": 437385000.0,
+          "protocol": "CW",
+          "decoded_message": "HELLO E",
+          "media": [
+            {
+              "path": "media/a55ca72a0334b7239a8d3e5ad94d77f542c70b73be9c07f9ec0e12caca3719de.wav",
+              "label": "Audio",
+              "size_bytes": 158386
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:35935",
       "start": 1798201032,
@@ -3237,76 +3269,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:57794",
-      "start": 1798183764,
-      "end": 1798184181,
-      "name": "TIANQI-23",
-      "items": [
-        {
-          "id": "msg-19159",
-          "received_at": "2026-12-25T07:36:18.775924+00:00",
-          "archive_page": "2026-12-25/page-001-ecb17eccdd6eff93a53191fbebd022bb40632400bf7e2b1e5ee9f5021f685e1a.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-19157",
-          "received_at": "2026-12-25T07:36:03.783540+00:00",
-          "archive_page": "2026-12-25/page-001-ecb17eccdd6eff93a53191fbebd022bb40632400bf7e2b1e5ee9f5021f685e1a.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-19158",
-          "received_at": "2026-12-25T07:35:48.766580+00:00",
-          "archive_page": "2026-12-25/page-001-ecb17eccdd6eff93a53191fbebd022bb40632400bf7e2b1e5ee9f5021f685e1a.json",
-          "frequency_hz": 400265000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 100,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 164,
+  "total_passes": 165,
   "total_satellites": 41
 }

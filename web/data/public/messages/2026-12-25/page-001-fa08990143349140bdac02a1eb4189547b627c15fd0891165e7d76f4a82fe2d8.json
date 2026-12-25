@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-25",
+  "messages": [
+    {
+      "id": "msg-19832",
+      "received_at": "2026-12-25T13:36:36.988638+00:00",
+      "satellite": {
+        "name": "KKS-1 (KISEKI)",
+        "norad_id": 33499
+      },
+      "frequency_hz": 437385000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "HELLO E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798205734,
+        1798206243
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/a55ca72a0334b7239a8d3e5ad94d77f542c70b73be9c07f9ec0e12caca3719de.wav",
+          "label": "Audio",
+          "size_bytes": 158386
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}

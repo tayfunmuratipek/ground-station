@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:33499",
+      "start": 1798205734,
+      "end": 1798206243,
+      "name": "KKS-1 (KISEKI)",
+      "items": [
+        {
+          "id": "msg-19832",
+          "received_at": "2026-12-25T13:36:36.988638+00:00",
+          "archive_page": "2026-12-25/page-001-fa08990143349140bdac02a1eb4189547b627c15fd0891165e7d76f4a82fe2d8.json",
+          "frequency_hz": 437385000.0,
+          "protocol": "CW",
+          "decoded_message": "HELLO E",
+          "media": [
+            {
+              "path": "media/a55ca72a0334b7239a8d3e5ad94d77f542c70b73be9c07f9ec0e12caca3719de.wav",
+              "label": "Audio",
+              "size_bytes": 158386
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:35935",
       "start": 1798201032,
       "end": 1798201592,
