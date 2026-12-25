@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:35935",
+      "start": 1798201032,
+      "end": 1798201592,
+      "name": "ITUPSAT1",
+      "items": [
+        {
+          "id": "msg-19677",
+          "received_at": "2026-12-25T12:19:44.236223+00:00",
+          "archive_page": "2026-12-25/page-001-1290b39f23ea35919852887ccdda249013e198702012c2b015542eb795709fb8.json",
+          "frequency_hz": 437325000.0,
+          "protocol": "CW",
+          "decoded_message": "TA1K E",
+          "media": [
+            {
+              "path": "media/1d833d8f3ca4ce134ab90f3f84c1da5264f1ac18a804dfb0acb136dbab7eef30.wav",
+              "label": "Audio",
+              "size_bytes": 153632
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:62616",
       "start": 1798200351,
       "end": 1798200779,
