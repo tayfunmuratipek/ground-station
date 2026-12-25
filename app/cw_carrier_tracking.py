@@ -190,3 +190,102 @@ def estimate_residual_track(times, offsets, duration):
         }
 
     return best
+
+
+def refine_residual_track(times, offsets, duration, track):
+    """Refine a linear carrier model using supported local observations."""
+
+    times = np.asarray(times, dtype=np.float64)
+    offsets = np.asarray(offsets, dtype=np.float64)
+
+    if (
+        times.ndim != 1
+        or times.shape != offsets.shape
+        or not np.isfinite(duration)
+        or not 0 < duration <= 1200
+    ):
+        raise ValueError("Invalid carrier observations")
+
+    intercept = float(track["offset_hz"])
+    slope = float(track["drift_hz_s"])
+
+    if not np.isfinite([intercept, slope]).all():
+        raise ValueError("Invalid linear carrier model")
+
+    valid = (
+        np.isfinite(times)
+        & np.isfinite(offsets)
+        & (times >= 0)
+        & (times <= duration)
+    )
+
+    times = times[valid]
+    offsets = offsets[valid]
+
+    residual = offsets - (
+        intercept + slope * times
+    )
+
+    knots = []
+    corrections = []
+
+    for start in np.arange(0, duration, 1.0):
+        selected = (
+            (times >= start)
+            & (times < start + 1.0)
+            & (np.abs(residual) <= 75)
+        )
+
+        if selected.sum() < 5:
+            continue
+
+        values = residual[selected]
+        median = np.median(values)
+        mad = np.median(np.abs(values - median))
+
+        if mad > 15:
+            continue
+
+        knots.append(float(np.median(times[selected])))
+        corrections.append(float(median))
+
+    grid = np.arange(0, duration + 0.1, 0.1)
+    local = np.zeros_like(grid)
+
+    if len(knots) >= 2:
+        weights = np.zeros_like(grid)
+        weighted = np.zeros_like(grid)
+
+        for knot, correction in zip(knots, corrections):
+            first = np.searchsorted(grid, knot - 2.0)
+            last = np.searchsorted(
+                grid, knot + 2.0, side="right"
+            )
+
+            distance = np.abs(grid[first:last] - knot)
+
+            weight = np.exp(
+                -0.5 * (distance / 0.75) ** 2
+            )
+
+            weights[first:last] += weight
+            weighted[first:last] += weight * correction
+
+        local = weighted / np.maximum(weights, 0.5)
+
+        local = gaussian_filter1d(
+            local,
+            sigma=3,
+        )
+
+        local = np.clip(local, -75, 75)
+
+    frequencies = intercept + slope * grid + local
+
+    return {
+        "times": grid,
+        "frequencies": frequencies,
+        "corrections": local,
+        "local_observations": len(knots),
+        "verified": False,
+    }
