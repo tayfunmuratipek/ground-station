@@ -126,6 +126,45 @@
       ]
     },
     {
+      "identity": "norad:27848",
+      "start": 1798181575,
+      "end": 1798182188,
+      "name": "CUBESAT XI-IV (CO-57)",
+      "items": [
+        {
+          "id": "msg-19209",
+          "received_at": "2026-12-25T07:00:17.473890+00:00",
+          "archive_page": "2026-12-25/page-001-332470bd873f18b6d0ee0fc7461f8f2dbe58e15365e4bcd7c8857de58586bbe9.json",
+          "frequency_hz": 436847500.0,
+          "protocol": "CW",
+          "decoded_message": "E T I",
+          "media": [
+            {
+              "path": "media/843651f3db7128677b05b428e4a9cf16df58c3ba9656aa0609c6c298ccda7de6.wav",
+              "label": "Audio",
+              "size_bytes": 149290
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:32785",
       "start": 1798176407,
       "end": 1798176806,

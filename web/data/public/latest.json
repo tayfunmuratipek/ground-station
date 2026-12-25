@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T07:55:30+00:00",
-  "total_messages": 1474,
+  "updated_at": "2026-12-25T09:19:33+00:00",
+  "total_messages": 1475,
   "receptions": [
     {
       "id": "msg-19159",
@@ -60,6 +60,18 @@
       },
       "frequency_hz": 437250000.0,
       "modulation": "AFSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-19209",
+      "received_at": "2026-12-25T07:00:17.473890+00:00",
+      "satellite": {
+        "name": "CUBESAT XI-IV (CO-57)",
+        "norad_id": 27848
+      },
+      "frequency_hz": 436847500.0,
+      "modulation": "CW",
       "decoded": true,
       "status": "decoded"
     },
@@ -650,18 +662,6 @@
       "modulation": "FSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-18139",
-      "received_at": "2026-12-24T23:07:47.947000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
@@ -847,6 +847,49 @@
         ]
       },
       "archive_page": "2026-12-25/page-001-00c8251183e4a865af4dcc3413a2727e95aa91773eae6c939ff70f63db46ddc0.json"
+    },
+    {
+      "id": "msg-19209",
+      "received_at": "2026-12-25T07:00:17.473890+00:00",
+      "satellite": {
+        "name": "CUBESAT XI-IV (CO-57)",
+        "norad_id": 27848
+      },
+      "frequency_hz": 436847500.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "E T I",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798181575,
+        1798182188
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/843651f3db7128677b05b428e4a9cf16df58c3ba9656aa0609c6c298ccda7de6.wav",
+          "label": "Audio",
+          "size_bytes": 149290
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-332470bd873f18b6d0ee0fc7461f8f2dbe58e15365e4bcd7c8857de58586bbe9.json"
     },
     {
       "id": "msg-19074",
@@ -2610,32 +2653,6 @@
         1798153856
       ],
       "archive_page": "2026-12-24/page-001-2a07cb64f970fdd89c3c2ba7ae983d0fe1c7426702b7187872a9e64956e1f390.json"
-    },
-    {
-      "id": "msg-18139",
-      "received_at": "2026-12-24T23:07:47.947000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087047800010300000000000000005000ff860330b1d64f0070535c610000000000690100002e00043c0f6acc00f3a52d6bb79a2d6b01000000275c61000000004604000000000000000041",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087047800010300000000000000005000FF860330B1D64F0070535C610000000000690100002E00043C0F6ACC00F3A52D6BB79A2D6B01000000275C61000000004604000000000000000041",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798153565,
-        1798153856
-      ],
-      "archive_page": "2026-12-24/page-001-2a07cb64f970fdd89c3c2ba7ae983d0fe1c7426702b7187872a9e64956e1f390.json"
     }
   ],
   "demo": false,
@@ -2759,6 +2776,45 @@
             "review_status": "unverified",
             "review_reasons": [
               "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:27848",
+      "start": 1798181575,
+      "end": 1798182188,
+      "name": "CUBESAT XI-IV (CO-57)",
+      "items": [
+        {
+          "id": "msg-19209",
+          "received_at": "2026-12-25T07:00:17.473890+00:00",
+          "archive_page": "2026-12-25/page-001-332470bd873f18b6d0ee0fc7461f8f2dbe58e15365e4bcd7c8857de58586bbe9.json",
+          "frequency_hz": 436847500.0,
+          "protocol": "CW",
+          "decoded_message": "E T I",
+          "media": [
+            {
+              "path": "media/843651f3db7128677b05b428e4a9cf16df58c3ba9656aa0609c6c298ccda7de6.wav",
+              "label": "Audio",
+              "size_bytes": 149290
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
             ]
           }
         }
@@ -3539,47 +3595,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:33499",
-      "start": 1798161196,
-      "end": 1798161603,
-      "name": "KKS-1 (KISEKI)",
-      "items": [
-        {
-          "id": "msg-18554",
-          "received_at": "2026-12-25T01:19:11.385176+00:00",
-          "archive_page": "2026-12-25/page-001-dc07b92af0a1930c1de7125f397bec45faf976fd8a352718a731a6e58981b94f.json",
-          "frequency_hz": 437385000.0,
-          "protocol": "CW",
-          "decoded_message": "LOTHIS",
-          "media": [
-            {
-              "path": "media/6637ceedccbe99dc3176fa4f4c92bf5aa229701fa190bc22ece74db242345c57.wav",
-              "label": "Audio",
-              "size_bytes": 301024
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 153,
+  "total_passes": 154,
   "total_satellites": 34
 }
