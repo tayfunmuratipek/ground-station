@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T19:07:39+00:00",
-  "total_messages": 1595,
+  "updated_at": "2026-12-25T19:12:42+00:00",
+  "total_messages": 1596,
   "receptions": [
+    {
+      "id": "msg-20395",
+      "received_at": "2026-12-25T19:11:08.837000+00:00",
+      "satellite": {
+        "name": "GOMX-1",
+        "norad_id": 39430
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-20376",
       "received_at": "2026-12-25T19:04:25.269000+00:00",
@@ -590,21 +602,45 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-20285",
-      "received_at": "2026-12-25T18:26:00.675000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-20395",
+      "received_at": "2026-12-25T19:11:08.837000+00:00",
+      "satellite": {
+        "name": "GOMX-1",
+        "norad_id": 39430
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 212 bytes",
+      "payload_hex": "F73CBAF01F4B7FBC65CA2FBBFD5FD9B23BF083F80A7FAE298792C22EB813B97F2F80700E3E2F1F3B97FF490C226ABEF6FD6008A31EFBD060FE343F99297FECE9FADF47FD3F77E85B4BC9F9FF0EBBE3BA8C05C7BB9DD4036112670035CBDCBF2F25F0F89B4B66FFC88FFF3863EE17BFB3673C5B9A5DF80DFA6011E2585B36CB1E76F019FFEA71EC1B9FA49E2EE765F776487047E47688E53BAA382BBE34AF54B7FB7743E78E98AFAFBDBE5E9F92F15F7C27475C7BD7E77B7CE0717E11E78F4AFC878EF1719FCFC7BDE7768BA7F6C1A17F5A4D9DB1",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798225455,
+        1798225919
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      },
+      "archive_page": "2026-12-25/page-001-3a5fc5b2a36c3ba565634fcb91c83e6fd27d925cbf9ed6af4f1bbd846acecdaa.json"
+    },
     {
       "id": "msg-20376",
       "received_at": "2026-12-25T19:04:25.269000+00:00",
@@ -2375,42 +2411,6 @@
         ]
       },
       "archive_page": "2026-12-25/page-001-a68e79742bca50c6f4d35624d3e30d8c197ad741e2012df598d3406217a4686f.json"
-    },
-    {
-      "id": "msg-20285",
-      "received_at": "2026-12-25T18:26:00.675000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "0CC1AC1DD58A96504769219025B03356B09E6DCDDD0D8FE53C2DC5088F711EB1406A2ED99DD000084929EEFF300AD96C4E218F9D4D9737AA885B8D7EED6A7F2F44BE78D064EAC37FC5201581A09E20A4CE",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798223040,
-        1798223554
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-25/page-001-a68e79742bca50c6f4d35624d3e30d8c197ad741e2012df598d3406217a4686f.json"
     }
   ],
   "demo": false,
@@ -2421,6 +2421,30 @@
       "end": 1798225919,
       "name": "GOMX-1",
       "items": [
+        {
+          "id": "msg-20395",
+          "received_at": "2026-12-25T19:11:08.837000+00:00",
+          "archive_page": "2026-12-25/page-001-3a5fc5b2a36c3ba565634fcb91c83e6fd27d925cbf9ed6af4f1bbd846acecdaa.json",
+          "frequency_hz": 437250000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 212 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        },
         {
           "id": "msg-20376",
           "received_at": "2026-12-25T19:04:25.269000+00:00",

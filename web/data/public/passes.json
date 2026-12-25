@@ -8,6 +8,30 @@
       "name": "GOMX-1",
       "items": [
         {
+          "id": "msg-20395",
+          "received_at": "2026-12-25T19:11:08.837000+00:00",
+          "archive_page": "2026-12-25/page-001-3a5fc5b2a36c3ba565634fcb91c83e6fd27d925cbf9ed6af4f1bbd846acecdaa.json",
+          "frequency_hz": 437250000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 212 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        },
+        {
           "id": "msg-20376",
           "received_at": "2026-12-25T19:04:25.269000+00:00",
           "archive_page": "2026-12-25/page-001-be9d43d9add6632d21febc7fd46614323a0d97896df0c22e7437ca3636af919d.json",
