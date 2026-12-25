@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from app.cw_adaptive import (
+from app.cw_adaptive_v2 import (
     correct_carrier,
     candidates_agree,
     recover_adaptive,
@@ -117,22 +117,22 @@ class AdaptiveCWTests(unittest.TestCase):
 
         with (
             patch(
-                "app.cw_adaptive.observe_residual_carrier",
+                "app.cw_adaptive_v2.observe_residual_carrier",
                 return_value=(np.arange(50), np.zeros(50)),
             ),
             patch(
-                "app.cw_adaptive.estimate_residual_track",
+                "app.cw_adaptive_v2.estimate_residual_track",
                 return_value=track,
             ),
             patch(
-                "app.cw_adaptive.decode_variant",
+                "app.cw_adaptive_v2.decode_variant",
                 return_value={
                     "V5": candidate(),
                     "V6": candidate(),
                 },
             ),
             patch(
-                "app.cw_adaptive.refine_residual_track"
+                "app.cw_adaptive_v2.refine_residual_track"
             ) as refine,
         ):
             result = recover_adaptive(iq, 8000)

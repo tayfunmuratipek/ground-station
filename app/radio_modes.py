@@ -146,6 +146,11 @@ def decode(mode, iq, rate, start, frequency):
         samples = complex_iq(raw)
 
         result = recover_continuous(samples, rate)
+
+        from app.cw_adaptive_v2 import recover_adaptive
+
+        adaptive_result = recover_adaptive(samples, rate)
+
         approach = "cw_continuous"
         audio_bounds = {}
 
@@ -213,6 +218,9 @@ def decode(mode, iq, rate, start, frequency):
                 "audio_duration_seconds": len(audio) / 8000,
                 "continuous_recording": approach == "cw_continuous",
             }
+
+            if adaptive_result is not None:
+                metadata["cw_adaptive"] = adaptive_result
 
             if product_type(
                 data,
