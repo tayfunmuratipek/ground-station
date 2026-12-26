@@ -41,7 +41,8 @@ def eligible(message, metadata, recovery):
     if message.get("message_content") != text:
         return False
 
-    if not re.fullmatch(r"[A-Z0-9 ]{5,50000}", text):
+    alphabet = r"[A-Z0-9 .-]{5,50000}" if message.get("norad_id") == 68792 else r"[A-Z0-9 ]{5,50000}"
+    if not re.fullmatch(alphabet, text):
         return False
 
     identity = IDENTITIES.get(message.get("norad_id"))

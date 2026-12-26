@@ -69,7 +69,7 @@ def enrich_messages(messages, norad_id, frequency=None):
 
     parser = PARSERS.get(norad_id)
 
-    if parser is None and norad_id not in (68797, 68798):
+    if parser is None and norad_id not in (68792, 68797, 68798):
         return messages
 
     for message in messages:

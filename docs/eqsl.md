@@ -32,3 +32,10 @@ science score. The automatic publisher must re-read the payload type,
 content and frequency from the original message. Do not clear an existing
 quarantine to republish it. Report submission and public disclosure are
 separate decisions from local decoding.
+
+FSI-SAT2 transmits JS1YQU FSISAT followed by a mode code, including 0.
+Require two complete CW records on 437.175 MHz before presenting a candidate.
+Show only the literal V and A fields and retain D without assigning a unit.
+These readings have no independent checksum and are excluded from science
+statistics. The [operator contact form](https://trifne.futuresci.org/contactform/)
+offers a QSL Report category. No external submission is automatic.
