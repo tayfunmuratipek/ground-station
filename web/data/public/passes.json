@@ -8,6 +8,26 @@
       "name": "TIANQI-23",
       "items": [
         {
+          "id": "msg-21092",
+          "received_at": "2026-12-26T01:46:18.687290+00:00",
+          "archive_page": "2026-12-26/page-001-b0a789e328d62bb48b006c236eac6fd926e65b3f1cb089bf8c20d214d677237d.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
           "id": "msg-21087",
           "received_at": "2026-12-26T01:44:33.924832+00:00",
           "archive_page": "2026-12-26/page-001-709162c402f79468a077a06093087e955258a45410ed72abbd09467fc58e6e59.json",
