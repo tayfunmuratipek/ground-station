@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "messages": [
+    {
+      "id": "msg-21080",
+      "received_at": "2026-12-26T01:41:48.967732+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBF16810E5A15D170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798249149,
+        1798249781
+      ]
+    }
+  ]
+}
