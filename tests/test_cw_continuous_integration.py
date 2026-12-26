@@ -71,7 +71,8 @@ class ContinuousCWIntegrationTests(unittest.TestCase):
 
         raw.tofile(path)
 
-    def test_complete_recording_produces_one_message(self):
+    @patch("app.cw_deepcw.recover_deepcw", return_value=None)
+    def test_complete_recording_produces_one_message(self, _deepcw):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "input.s8"
 
@@ -166,7 +167,8 @@ class ContinuousCWIntegrationTests(unittest.TestCase):
             metadata["cw_recovery"],
         )
 
-    def test_short_recording_preserves_morse_wav(self):
+    @patch("app.cw_deepcw.recover_deepcw", return_value=None)
+    def test_short_recording_preserves_morse_wav(self, _deepcw):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "input.s8"
 

@@ -562,9 +562,12 @@ class TestRuntimePlanner(unittest.TestCase):
         pipeline._decoder_lock = Lock()
         with patch("app.database.finish_decode_job", return_value=True) as finish:
             result = DecoderPipeline._decode_recording_with_definition(
-                pipeline, {"iq_file_path":"sample.iq"}, {}, definition,
+                pipeline, {"iq_file_path":"sample.iq", "file_size_bytes":16000,
+                           "metadata":{"sample_format":"ci8_interleaved","sample_rate_hz":8000}},
+                {"protocol":"AX25"}, definition,
                 decode_job_id=1, attempt_count=1)
             self.assertEqual(result["status"], "failed")
+            definition.decoder.assert_called_once()
             self.assertFalse(finish.call_args.kwargs["retryable"])
 
     def test_overnight_channel_profiles(self):
