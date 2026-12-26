@@ -318,14 +318,15 @@ class RadioMode(ChannelDecoder):
 
         messages = decode(
             context["protocol"], iq, rate,
-            start, context["frequency_hz"]
+            start, context["frequency_hz"],
+            **({"norad_id": context.get("norad_id")} if context["protocol"] == "CW" else {})
         )
 
         if context["protocol"] == "CW":
             from app.cw_telemetry import enrich_messages
 
             return enrich_messages(
-                messages, context.get("norad_id")
+                messages, context.get("norad_id"), context.get("frequency_hz")
             )
 
         return messages

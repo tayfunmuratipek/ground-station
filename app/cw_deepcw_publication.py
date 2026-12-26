@@ -47,7 +47,8 @@ def eligible(message, metadata, recovery):
     identity = IDENTITIES.get(message.get("norad_id"))
 
     if identity is None:
-        return False
+        from app.eqsl import candidate
+        return candidate(message, recovery)
 
     callsign, satellite = identity
 

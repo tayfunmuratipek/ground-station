@@ -1,5 +1,7 @@
 """Execute bounded decoder windows over a continuous IQ recording."""
 
+import hashlib
+
 from app.iq_decode_windows import (
     plan_windows,
     read_window_chunks,
@@ -16,11 +18,18 @@ def decode_windows(
     chunk_size=None,
     read_full_recording=None,
 ):
+    # Keep one complete telemetry frame / Robot36 transmission across cuts.
+    # Longer SSTV windows avoid tripling the amount of work on the Pi.
+    mode = (context.get("norad_id"), context["protocol"])
+    size, overlap = {
+        (39444, "SATYAML.AO-40 FEC"): (60, 6),
+        (68792, "SSTV"): (120, 40),
+    }.get(mode, (60, 0))
     windows = plan_windows(
         recording,
         context["protocol"],
         decoder_name,
-        overlap_seconds=0,
+        window_seconds=size, overlap_seconds=overlap,
     )
 
     # Preserve the original decoder behavior for continuous
@@ -33,7 +42,9 @@ def decode_windows(
     frame_counts = {}
     fallback_engines = set()
 
+    previous = set()
     for window in windows:
+        current_keys = set()
         current = window_recording(recording, window)
 
         local_context = {
@@ -83,6 +94,14 @@ def decode_windows(
                     "Decoder output must contain dictionaries"
                 )
 
+            if overlap:
+                key = message.get("payload_hex") or (message.get("metadata") or {}).get("satellite_media")
+                if isinstance(key, str) and key:
+                    digest = hashlib.sha256(key.encode()).digest()
+                    if digest in previous:
+                        previous.remove(digest)
+                        continue
+                    current_keys.add(digest)
             messages.append({
                 **message,
                 "metadata": {
@@ -91,6 +110,7 @@ def decode_windows(
                 },
             })
 
+        previous = current_keys
         counts = local_context.get("_frame_counts") or {}
 
         for key, value in counts.items():

@@ -256,7 +256,7 @@ class PublicationQueue:
             if "decode_status" not in candidate or "metadata" not in candidate:
                 original = connection.execute(
                     """
-                    SELECT decode_status, metadata
+                    SELECT decode_status, metadata, message_type, message_content
                     FROM messages
                     WHERE id = ?
                     """,
@@ -268,6 +268,8 @@ class PublicationQueue:
 
                 candidate["decode_status"] = original["decode_status"]
                 candidate["metadata"] = original["metadata"]
+                candidate["message_content"] = original["message_content"]
+                candidate["message_type"] = original["message_type"]
 
             metadata = candidate.get("metadata") or {}
 
@@ -480,7 +482,7 @@ class PublicationQueue:
             rows = connection.execute("""
                 SELECT m.id, m.satellite_name, m.norad_id, m.captured_at, m.frequency_hz,
                        m.modulation, m.protocol, m.decoder, m.decoder_version, m.decode_status,
-                       m.metadata, m.payload_hex, m.message_content, c.planned_start_at, c.planned_end_at, json_extract(c.metadata, '$.tasks') AS tasks,
+                       m.metadata, m.payload_hex, m.message_content, m.message_type, c.planned_start_at, c.planned_end_at, json_extract(c.metadata, '$.tasks') AS tasks,
                        json_extract(c.metadata, '$.capture_mode') AS capture_mode
                 FROM messages m
                 LEFT JOIN capture_sessions c ON c.session_key = m.capture_session_key
@@ -537,8 +539,7 @@ class PublicationQueue:
 
             candidates = connection.execute("""
                 SELECT q.message_id, q.message AS queued_message,
-                       m.decode_status, m.protocol, m.metadata,
-                       m.decoder, m.norad_id, m.payload_hex
+                       m.*
                 FROM public_publish_queue q
                 LEFT JOIN messages m ON m.id = q.message_id
                 WHERE q.batch_id IS NULL

@@ -64,12 +64,12 @@ def attach_packet_timing(packet, text, characters):
     packet["timestamp_precision"] = "morse_character_estimated"
 
 
-def enrich_messages(messages, norad_id):
+def enrich_messages(messages, norad_id, frequency=None):
     """Preserve the complete reception and attach telemetry candidates."""
 
     parser = PARSERS.get(norad_id)
 
-    if parser is None:
+    if parser is None and norad_id not in (68797, 68798):
         return messages
 
     for message in messages:
@@ -100,7 +100,20 @@ def enrich_messages(messages, norad_id):
         if recovery.get("text") != text:
             continue
 
-        packets = parser(text)
+        if parser is None:
+            from app.eqsl import packets as extract
+            # A frame must come from a single uninterrupted decode.
+            bursts = recovery.get("bursts")
+            if bursts:
+                packets = []
+                for burst in bursts:
+                    for packet in extract(norad_id, frequency, burst["text"]):
+                        packet["burst_start_seconds"] = burst["start_seconds"]
+                        packets.append(packet)
+            else:
+                packets = extract(norad_id, frequency, text)
+        else:
+            packets = parser(text)
 
         if not packets:
             continue

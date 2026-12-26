@@ -121,7 +121,7 @@ def lora_frames(raw, rate, frequency):
                     yield payload, sf
 
 
-def decode(mode, iq, rate, start, frequency):
+def decode(mode, iq, rate, start, frequency, *, norad_id=None):
     raw = np.memmap(iq, dtype=np.int8, mode="r").reshape(-1, 2)
     if mode == "CW":
         import wave
@@ -154,14 +154,15 @@ def decode(mode, iq, rate, start, frequency):
 
         if importlib.util.find_spec("onnxruntime") is not None:
             recovered = recover_deepcw(samples, rate)
+            if recovered is None and norad_id is not None:
+                from app.cw_bursts import recover_bursts
+                recovered = recover_bursts(samples, rate, norad_id, frequency)
 
-            if recovered is None:
-                return []
+            if recovered is not None and (recovered[0].get("text") or "").strip():
+                result, audio = recovered
+                audio_rate = 8000
 
-            result, audio = recovered
-            audio_rate = 8000
-
-        else:
+        if result is None:
             approach = "cw_continuous"
             result = recover_continuous(samples, rate)
 
@@ -236,10 +237,16 @@ def decode(mode, iq, rate, start, frequency):
                     base64.b64encode(data).decode("ascii")
                 )
 
+            captured = start
+            if result.get("tracking_method") == "nominal_bursts":
+                from datetime import datetime, timedelta
+                captured = (datetime.fromisoformat(start) + timedelta(
+                    seconds=result["audio_start_seconds"])).isoformat()
+                metadata["timestamp_precision"] = "burst_window_start"
             return [{
                 "message_type": "morse_candidate",
                 "decode_status": "decoded",
-                "captured_at": start,
+                "captured_at": captured,
                 "message_content": result["text"],
                 "metadata": metadata,
             }]
