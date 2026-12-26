@@ -16,6 +16,12 @@ CARRIERS = {
     68793: {436750000: None, 436830000: None},
 }
 
+# Only transcribe the literal V/A/D fields. D has no confirmed calibration.
+FSI = re.compile(
+    r'(?<![A-Z0-9.\-])([01]) *JS1YQU *FSISAT *([0-9]{1,2}) +'
+    r'([0-9]\.[0-9]{2})V *(-?[0-9]\.[0-9]{2})A *(-?[0-9]{1,2}\.[0-9]{2})D(?![A-Z0-9.\-])'
+)
+
 WASEDA = re.compile(
     r'(?<![A-Z0-9])WS *([0-9]{4}) *([CD])([0-9]{4}) *([AB])'
     r' *S([0-9]{4}) *X([0-9]{4}) *Y([0-9]{4}) *Z([0-9]{4})(?![A-Z0-9])'
@@ -31,7 +37,12 @@ def packets(norad, frequency, text):
     if not identity or not isinstance(text, str):
         return []
     found = []
-    if norad == 68797:
+    if norad == 68792:
+        for m in FSI.finditer(text):
+            fields = dict(prefix=m[1], mode_code=m[2], voltage_v=float(m[3]),
+                          current_a=float(m[4]), raw_d=m[5])
+            found.append(dict(text_start=m.start(), text_end=m.end(), fields=fields))
+    elif norad == 68797:
         for m in WASEDA.finditer(text):
             raw = [int(m[i]) for i in (3, 5, 6, 7, 8)]
             if max(raw) > 4095:
@@ -57,6 +68,8 @@ def cw_identity(norad, frequency, text):
     """Only strong literal evidence can be shown as an unverified candidate."""
     if not isinstance(text, str):
         return False
+    if norad == 68792:
+        return len(packets(norad, frequency, text)) >= 2
     if packets(norad, frequency, text):
         return True
     call = CARRIERS.get(norad, {}).get(frequency)
@@ -73,7 +86,7 @@ def signature(norad, call, text):
         # A Morse hyphen may be transcribed as A. Keep the original text.
         part = 'T' if call == 'JJ2YXF' else 'P'
         return bool(re.search(r'\b' + call + r' +MAGNARO[ A]?' + part + r'\b', text))
-    return bool(re.search(r'\bJS1YQU +FSI *SAT *2\b', text))
+    return False
 
 
 def candidate(message, recovery):
@@ -104,6 +117,8 @@ def candidate(message, recovery):
         parts.append(burst["text"])
     if " ".join(parts) != text:
         return False
+    if n == 68792:
+        return sum(bool(packets(n, f, part)) for part in parts) >= 2
     if any(packets(n, f, part) for part in parts):
         return True
     call = CARRIERS.get(n, {}).get(f)

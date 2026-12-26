@@ -153,7 +153,10 @@ def evidence(message):
         if not isinstance(text, str):
             return None
 
-        if continuous:
+        if deepcw:
+            # eligible() already checked the mission-specific alphabet and identity.
+            pass
+        elif continuous:
             if not re.fullmatch(r"[A-Z0-9 ]{5,50000}", text):
                 return None
         elif not re.fullmatch(r"[A-Z0-9 ]{5,256}", text):

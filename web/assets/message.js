@@ -1289,7 +1289,22 @@ async function renderPass(params) {
   }
 })();
 
+function fsiReadings(m) {
+  if (m.verification?.publication_status !== 'morse_eligible' ||
+      (m.satellite?.norad_id ?? m.norad_id) !== 68792 ||
+      m.frequency_hz !== 437175000 || m.protocol !== 'CW') return '';
+  const pattern = /(?<![A-Z0-9.\-])[01] *JS1YQU *FSISAT *[0-9]{1,2} +([0-9]\.[0-9]{2})V *(-?[0-9]\.[0-9]{2})A *(-?[0-9]{1,2}\.[0-9]{2})D(?![A-Z0-9.\-])/g;
+  const frames = Array.from(String(m.decoded_message || '').matchAll(pattern));
+  if (frames.length < 2) return '';
+  return '<h3>FSI-SAT2 · Unverified Morse readings</h3><p>In reception order. The D field has no confirmed unit.</p>' +
+    '<dl class="details">' + frames.map((f,i) =>
+      `<div><dt>Beacon ${i+1}</dt><dd>${f[1]} V · ${f[2]} A · ${f[3]}D</dd></div>`
+    ).join('') + '</dl>';
+}
+
 function scienceReadings(message){
+  const fsi = fsiReadings(message);
+  if (fsi) return fsi;
   const report=message.observation;
   if(!report?.readings?.length)return '';
   return `<h3>Instrument data</h3><p>${report.measured_at?'Measurement time '+esc(report.measured_at):'Measurement time unknown. The record shows reception time.'}</p>

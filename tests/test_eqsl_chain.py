@@ -138,3 +138,26 @@ class BurstRecovery(unittest.TestCase):
             self.assertEqual(len(recovery['bursts']),2)
             self.assertFalse(recovery['verified'])
             self.assertEqual(len(audio), len(iq))
+
+class FsiTest(unittest.TestCase):
+    def test_numeric_fields_and_publication(self):
+        from app.message_verification import classify
+        from app.cw_telemetry import enrich_messages
+        from test_cw_deepcw_publication import make_message
+        a = '0 JS1YQU FSISAT 0 3.73V 0.35A 10.21D TTTEEEEEEEEE'
+        b = '0 JS1YQUFSISAT0 3.72V -0.29A 8.85D TTTEEEEEEEE'
+        def make(text, hz=437175000):
+            return dict(make_message(text, 68792),frequency_hz=hz)
+        m = make(a+' '+b)
+        enrich_messages([m],68792,437175000)
+        t = m['metadata']['cw_telemetry']
+        self.assertEqual(t['packet_count'],2)
+        self.assertFalse(t['verified'])
+        self.assertEqual(t['packets'][1]['fields']['current_a'],-0.29)
+        self.assertEqual(t['packets'][0]['fields']['raw_d'],'10.21')
+        self.assertEqual(classify(m)['publication_status'],'morse_eligible')
+        for bad in (make(a),make(a+' '+b,437200000),make(a+' '+b.replace('YQU','YQF')),
+                    make(a+' '+b.replace('3.72','3R.72')),make(a+' '+b+'<b>')):
+            self.assertEqual(classify(bad)['publication_status'],'technical_only')
+        m['metadata']['verification']={'publication_status':'technical_only'}
+        self.assertEqual(classify(m)['publication_status'],'technical_only')
