@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "messages": [
+    {
+      "id": "msg-21675",
+      "received_at": "2026-12-26T12:18:37.177000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046800010300000000000000005000ff86033001e15100e7965c610000000000710100001c00043c0f6acc00cbb02f6b3b9e2f6b010000007b110000000046040000000000000000edb3",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087046800010300000000000000005000FF86033001E15100E7965C610000000000710100001C00043C0F6ACC00CBB02F6B3B9E2F6B010000007B110000000046040000000000000000EDB3",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798287299,
+        1798287621
+      ]
+    },
+    {
+      "id": "msg-21676",
+      "received_at": "2026-12-26T12:18:37.299000+00:00",
+      "satellite": {
+        "name": "CONNECTA T1.2",
+        "norad_id": 55012
+      },
+      "frequency_hz": 401525000.0,
+      "modulation": "FSK",
+      "protocol": "AX25",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078f900f6ff14f102ff0955010f000101c4a3",
+      "payload_hex": "A098829CA662E0869E9CA86264E103F0010113000000000078F900F6FF14F102FF0955010F000101C4A3",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798287299,
+        1798287621
+      ]
+    }
+  ]
+}
