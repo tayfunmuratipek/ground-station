@@ -1,5 +1,6 @@
 from app.signal_profiles import resolve_baud
 from app.mode_normalizer import normalize_modes
+from app.science_priority import EQSL_IDS
 from app.orbcomm_decoder import orbcomm_frequency
 from app.signal_identity import build_signal_key
 
@@ -168,6 +169,36 @@ def build_decoder_contexts(segment):
 
         modulations = classification["modulations"]
         protocols = classification["protocols"]
+
+        # Explicitly catalogued standalone modes on e-QSL carriers.
+        # Do not infer packet framing from mixed modulation labels.
+        if norad_id in EQSL_IDS:
+            alternatives = []
+
+            if "CW" in modulations:
+                alternatives.append(("CW", "CW", []))
+
+            if "SSTV" in classification["data_formats"]:
+                alternatives.append(("FM", "SSTV", ["SSTV"]))
+
+            for modulation, protocol, formats in alternatives:
+                contexts.append(dict(
+                    norad_id=norad_id,
+                    satellite_name=str(satellite_name),
+                    frequency_hz=low_hz,
+                    modulation=modulation,
+                    protocol=protocol,
+                    data_formats=formats,
+                    symbol_rate=None,
+                    transmitter_name=transmitter.get("transmitter_name"),
+                ))
+
+            if alternatives and (
+                len(modulations) != 1
+                or modulations == ["CW"]
+                or classification["data_formats"] == ["SSTV"]
+            ):
+                continue
 
         if not protocols and modulations in (["CW"], ["LORA"]):
             protocols = modulations

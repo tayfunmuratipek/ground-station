@@ -108,6 +108,35 @@ class TestDecoderContext(unittest.TestCase):
             [],
         )
 
+    def test_eqsl_mixed_modes(self):
+        tx = self.make_transmitter(
+            norad_id=68792,
+            satellite_name="FSI-SAT2",
+            low_hz=437175000,
+            high_hz=437175000,
+            mode="CW AFSK GMSK SSTV",
+            modulation=None,
+            framing=None,
+            baudrate=None,
+        )
+
+        contexts = build_decoder_contexts({"transmitters": [tx]})
+
+        self.assertEqual(
+            {c["protocol"] for c in contexts},
+            {"CW", "SSTV"},
+        )
+        self.assertTrue(
+            all(c["symbol_rate"] is None for c in contexts)
+        )
+
+        # Other satellites retain the existing ambiguity filter.
+        tx["norad_id"] = 12345
+        self.assertEqual(
+            build_decoder_contexts({"transmitters": [tx]}),
+            [],
+        )
+
     def test_skips_frequency_range(self):
         segment = {
             "transmitters": [

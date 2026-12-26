@@ -132,6 +132,48 @@ class ListeningSchedulerTransmitterTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
+    def test_eqsl_unknown_exact_frequency(self):
+        with sqlite3.connect(self.database_path) as db:
+            db.execute("DELETE FROM radio_frequencies")
+            db.execute("DELETE FROM satellite_passes")
+
+            for norad in (68797, 12345):
+                db.execute("""
+                    INSERT INTO satellite_passes
+                    (norad_id, satellite_name, rise_at, set_at,
+                     max_elevation_deg)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (
+                    norad, "Test Satellite",
+                    "2030-01-01T10:00:00+00:00",
+                    "2030-01-01T11:00:00+00:00", 45,
+                ))
+
+                for status, kind, frequency in (
+                    ("unknown", "exact", 437200000),
+                    ("unknown", "range", 437300000),
+                    ("inactive", "exact", 437400000),
+                ):
+                    db.execute("""
+                        INSERT INTO radio_frequencies
+                        (norad_id, low_hz, high_hz, source,
+                         mode, status, frequency_type)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, (
+                        norad, frequency, frequency,
+                        "test", "CW", status, kind,
+                    ))
+
+        tasks = self.scheduler._load_tasks(
+            datetime(2030, 1, 1, 9, tzinfo=timezone.utc)
+        )
+
+        self.assertEqual(len(tasks), 1)
+        self.assertEqual(tasks[0]["norad_id"], 68797)
+        self.assertEqual(
+            tasks[0]["center_frequency_hz"], 437200000
+        )
+
     def test_transmitter_metadata_is_preserved(self):
         now = datetime(
             2030, 1, 1, 9, 0,
