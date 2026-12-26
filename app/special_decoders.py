@@ -316,14 +316,9 @@ class RadioMode(ChannelDecoder):
 
             return messages
 
-        from app.science_priority import EQSL_IDS
-
-        options = {}
-        if context["protocol"] == "CW" and context.get("norad_id") in EQSL_IDS:
-            options["cw_fallback"] = True
         messages = decode(
             context["protocol"], iq, rate,
-            start, context["frequency_hz"], **options
+            start, context["frequency_hz"]
         )
 
         if context["protocol"] == "CW":

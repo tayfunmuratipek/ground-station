@@ -121,7 +121,7 @@ def lora_frames(raw, rate, frequency):
                     yield payload, sf
 
 
-def decode(mode, iq, rate, start, frequency, *, cw_fallback=False):
+def decode(mode, iq, rate, start, frequency):
     raw = np.memmap(iq, dtype=np.int8, mode="r").reshape(-1, 2)
     if mode == "CW":
         import wave
@@ -155,11 +155,9 @@ def decode(mode, iq, rate, start, frequency, *, cw_fallback=False):
         if importlib.util.find_spec("onnxruntime") is not None:
             recovered = recover_deepcw(samples, rate)
 
-            if recovered is not None:
+            if recovered is not None and (recovered[0].get("text") or "").strip():
                 result, audio = recovered
                 audio_rate = 8000
-            elif not cw_fallback:
-                return []
 
         if result is None:
             approach = "cw_continuous"

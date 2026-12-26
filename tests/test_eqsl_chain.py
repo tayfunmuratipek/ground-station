@@ -7,17 +7,22 @@ from app.radio_modes import decode
 
 
 class Chain(unittest.TestCase):
-    def test_selective_continuous_retry(self):
+    def test_continuous_retry(self):
         with tempfile.TemporaryDirectory() as root:
             p = Path(root) / 'samples'
             p.write_bytes(bytes(8000 * 2 * 121))
-            with (patch('app.cw_deepcw.recover_deepcw', return_value=None),
-                  patch('app.cw_continuous.recover_continuous', return_value=None) as cw,
+            with (patch('app.cw_continuous.recover_continuous', return_value=None) as cw,
                   patch('app.cw_recovery.recover') as short,
-                  patch('app.radio_modes.importlib.util.find_spec', return_value=True)):
+                  patch('app.radio_modes.importlib.util.find_spec', return_value=True),
+                  patch('app.cw_deepcw.recover_deepcw') as deep):
                 args = ('CW', p, 8000, 'now', 437175000)
-                self.assertEqual(decode(*args), [])
+                import numpy as np
+                for empty in (None, ({"text": " "}, None)):
+                    deep.return_value = empty
+                    self.assertEqual(decode(*args), [])
+                    cw.assert_called_once()
+                    cw.reset_mock()
+                deep.return_value = ({"text": "CQ TEST"}, np.ones(8000, dtype="i2"))
+                self.assertEqual(decode(*args)[0]["message_content"], "CQ TEST")
                 cw.assert_not_called()
-                self.assertEqual(decode(*args, cw_fallback=True), [])
-                cw.assert_called_once()
                 short.assert_not_called()
