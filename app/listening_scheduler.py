@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from app.mode_normalizer import normalize_modes
 from app.science_priority import EQSL_IDS
-from app.science_priority import EQSL_IDS
 from app.satellite_identity import has_identity_conflict
 from app.database import (
     save_listening_tasks,

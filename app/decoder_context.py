@@ -173,6 +173,21 @@ def build_decoder_contexts(segment):
         # Explicitly catalogued standalone modes on e-QSL carriers.
         # Do not infer packet framing from mixed modulation labels.
         if norad_id in EQSL_IDS:
+            # AO-73 uses a single 1200 Bd DBPSK/AO-40 FEC chain.
+            # Do not lose that profile when only the mixed AMSAT row remains.
+            if (norad_id == 39444 and low_hz == 145935000
+                    and {"BPSK", "DBPSK"}.intersection(modulations)):
+                contexts.append(dict(
+                    norad_id=norad_id, satellite_name=str(satellite_name),
+                    frequency_hz=low_hz, modulation="DBPSK",
+                    protocol="SATYAML.AO-40 FEC", data_formats=[],
+                    symbol_rate=1200, transmitter_name="1k2 BPSK downlink",
+                ))
+                continue
+
+            # 436.830 is also ARICA-2. Do not assign its CW to KOSEN.
+            if norad_id == 68793 and low_hz == 436830000:
+                continue
             alternatives = []
 
             if "CW" in modulations:
@@ -193,12 +208,14 @@ def build_decoder_contexts(segment):
                     transmitter_name=transmitter.get("transmitter_name"),
                 ))
 
-            if alternatives and (
-                len(modulations) != 1
-                or modulations == ["CW"]
-                or classification["data_formats"] == ["SSTV"]
-            ):
-                continue
+            if alternatives:
+                remaining = [m for m in modulations if m not in ("CW", "FM", "NFM")]
+                if len(remaining) != 1 or len(protocols) != 1:
+                    continue
+                modulations = remaining
+                classification["data_formats"] = [
+                    fmt for fmt in classification["data_formats"] if fmt != "SSTV"
+                ]
 
         if not protocols and modulations in (["CW"], ["LORA"]):
             protocols = modulations
