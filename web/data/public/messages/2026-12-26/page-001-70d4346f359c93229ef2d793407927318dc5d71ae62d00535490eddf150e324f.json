@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "messages": [
+    {
+      "id": "msg-21770",
+      "received_at": "2026-12-26T14:27:40.456000+00:00",
+      "satellite": {
+        "name": "AISAT",
+        "norad_id": 40054
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 125 bytes",
+      "payload_hex": "1938DCFC54937723ED1F4CF2343D254A34A8526A43E207A1DF232C7DFAFD84C049A14DCF5DE7166380A90EAC110A7672C3E5B5978A75C9DBD9D9DC8F1A04375FBE993DBDF70243B53B3C124B39611BDB7FA71937BCF81D19FD99A0248CE1B2497BB6BCC4A9D7761C81676A809500E9DDEF44E99059FD836A22B851F8C5",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798295103,
+        1798295380
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    },
+    {
+      "id": "msg-21771",
+      "received_at": "2026-12-26T14:30:41.667000+00:00",
+      "satellite": {
+        "name": "AISAT",
+        "norad_id": 40054
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 58 bytes",
+      "payload_hex": "3DFF234DF7BCEFAF63FFFD7D9DF3AEDFFFC12982EE7E760FD01FB7E3C7A393A2A7BF52BB00232BFBFEBC6B444DFF6690DE3EB9C07E3F764086F9",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798295198,
+        1798295767
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    }
+  ]
+}
