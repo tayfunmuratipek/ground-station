@@ -1,8 +1,32 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-26T16:07:08+00:00",
-  "total_messages": 1804,
+  "updated_at": "2026-12-26T17:24:19+00:00",
+  "total_messages": 1806,
   "receptions": [
+    {
+      "id": "msg-21831",
+      "received_at": "2026-12-26T16:31:10.556000+00:00",
+      "satellite": {
+        "name": "DSAT",
+        "norad_id": 42794
+      },
+      "frequency_hz": 437505000.0,
+      "modulation": "AFSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-21856",
+      "received_at": "2026-12-26T16:10:36.214961+00:00",
+      "satellite": {
+        "name": "FSI-SAT2",
+        "norad_id": 68792
+      },
+      "frequency_hz": 437175000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-21810",
       "received_at": "2026-12-26T15:21:20.646553+00:00",
@@ -578,33 +602,88 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-21411",
-      "received_at": "2026-12-26T06:53:26.366000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-21408",
-      "received_at": "2026-12-26T06:53:26.362000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-21831",
+      "received_at": "2026-12-26T16:31:10.556000+00:00",
+      "satellite": {
+        "name": "DSAT",
+        "norad_id": 42794
+      },
+      "frequency_hz": 437505000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 95 bytes",
+      "payload_hex": "B65D9B1EAE2FD3C087A6022F8FF25A8B4C86ED43645B2300DDD40B2FA19BEFC95DC90D9A46671E9A2C01FCA4ABAEDA40739773E56434AF9B6050C19036666BC380EC72A37EFB2F95B36304F2F23D64D3A15FDBCE64EDEE52DB48BB3ABE90F6",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798302421,
+        1798302845
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      },
+      "archive_page": "2026-12-26/page-001-5d732d401e513c5801c5796178f8e509fb68c158e52c0668a5c65efddfb02cd4.json"
+    },
+    {
+      "id": "msg-21856",
+      "received_at": "2026-12-26T16:10:36.214961+00:00",
+      "satellite": {
+        "name": "FSI-SAT2",
+        "norad_id": 68792
+      },
+      "frequency_hz": 437175000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "0 JS1YQU FSISAT 0 3.73V 0.35A 10.21D TTTEEEEEEEEE T 0JS1YQFFSISAT 0 3.72V 0.29A 8.85D TTTEEEESES TEET WS1YQU FSISAT 0 3.70V 0.20A 8.85D TTTEEEEEEEEE 0 JS1YQU FSISAT 0 3.70V 0.22A 8.29D TTTEEEEEEEI",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798301270,
+        1798301691
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/17b9ec602037cb4d8871a90ae69f0fe066fba879dad92e212e3dfd905a05fb26.wav",
+          "label": "Audio",
+          "size_bytes": 3824044
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-26/page-001-340cae5eef014671f68cf41ae4026bdb6fdfcdcd36f801aaa66236c6455f67b1.json"
+    },
     {
       "id": "msg-21813",
       "received_at": "2026-12-26T15:21:20.646553+00:00",
@@ -2319,82 +2398,81 @@
         ]
       },
       "archive_page": "2026-12-26/page-001-137ff769be27a6c51eed03deebd428a2974613085b32b002975bcb52883b1506.json"
-    },
-    {
-      "id": "msg-21409",
-      "received_at": "2026-12-26T06:53:26.366000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "AB8CBA66B8E88E32721AA9CBA414AA0C50FE480CB4C999561128C067688BB4206703FB8972997F246F6504F28D0A6D7D62C0E113FB46828D6D8B5AF0882EDF0A2BD2FA4CD5C96140A110C98E170A66D903",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798267951,
-        1798268399
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-26/page-001-137ff769be27a6c51eed03deebd428a2974613085b32b002975bcb52883b1506.json"
-    },
-    {
-      "id": "msg-21408",
-      "received_at": "2026-12-26T06:53:26.362000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "E33A574B95695B0823010CBDC33C044629EAC8B6BC88FC821408950CEB2DA8502EB14715E5C9C343587331D58F98B4FE3EA79E9F9C89C163EE577921F18AE253D3AAAB98C5226757A4F272EAD7FE075062",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798267951,
-        1798268399
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-26/page-001-137ff769be27a6c51eed03deebd428a2974613085b32b002975bcb52883b1506.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:42794",
+      "start": 1798302421,
+      "end": 1798302845,
+      "name": "DSAT",
+      "items": [
+        {
+          "id": "msg-21831",
+          "received_at": "2026-12-26T16:31:10.556000+00:00",
+          "archive_page": "2026-12-26/page-001-5d732d401e513c5801c5796178f8e509fb68c158e52c0668a5c65efddfb02cd4.json",
+          "frequency_hz": 437505000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 95 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:68792",
+      "start": 1798301270,
+      "end": 1798301691,
+      "name": "FSI-SAT2",
+      "items": [
+        {
+          "id": "msg-21856",
+          "received_at": "2026-12-26T16:10:36.214961+00:00",
+          "archive_page": "2026-12-26/page-001-340cae5eef014671f68cf41ae4026bdb6fdfcdcd36f801aaa66236c6455f67b1.json",
+          "frequency_hz": 437175000.0,
+          "protocol": "CW",
+          "decoded_message": "0 JS1YQU FSISAT 0 3.73V 0.35A 10.21D TTTEEEEEEEEE T 0JS1YQFFSISAT 0 3.72V 0.29A 8.85D TTTEEEESES TEET WS1YQU FSISAT 0 3.70V 0.20A 8.85D TTTEEEEEEEEE 0 JS1YQU FSISAT 0 3.70V 0.22A 8.29D TTTEEEEEEEI",
+          "media": [
+            {
+              "path": "media/17b9ec602037cb4d8871a90ae69f0fe066fba879dad92e212e3dfd905a05fb26.wav",
+              "label": "Audio",
+              "size_bytes": 3824044
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:59051",
       "start": 1798298478,
@@ -5548,275 +5626,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:68798",
-      "start": 1798255297,
-      "end": 1798255645,
-      "name": "MAGNARO-II",
-      "items": [
-        {
-          "id": "msg-21814",
-          "received_at": "2026-12-26T03:22:36.985861+00:00",
-          "archive_page": "2026-12-26/page-001-3153890740086ed2b19e56950911572848c70f121a265c8a77c501dd68f69de5.json",
-          "frequency_hz": 145850000.0,
-          "protocol": "CW",
-          "decoded_message": "JJ2YXF MAGXROAT 03 JJ2YXF MAGNAROAT 02",
-          "media": [
-            {
-              "path": "media/355a78b537e9f5de8682f42e14435fbb7e1c3a37f0317d45bbf57a42097ece22.wav",
-              "label": "Audio",
-              "size_bytes": 1216044
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "identity": "rf:0X2E",
-      "start": 1798253966,
-      "end": 1798254527,
-      "name": "ORBCOMM (RF ID 0x2E)",
-      "items": [
-        {
-          "id": "msg-21150",
-          "received_at": "2026-12-26T03:06:34.513189+00:00",
-          "archive_page": "2026-12-26/page-001-d8616e3cbd2efe5e0b80e5a853bc129673da52f220f6a48df296241309cc4792.json",
-          "frequency_hz": 137800000.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 38.30230°, -11.25104°. Altitude: 700.5 km. Earth-fixed speed: 7.161 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 38.3023,
-            "longitude_deg": -11.25104,
-            "altitude_km": 700.5,
-            "speed_km_s": 7.161
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        },
-        {
-          "id": "msg-21131",
-          "received_at": "2026-12-26T03:06:33.513189+00:00",
-          "archive_page": "2026-12-26/page-001-c9d2af06ed5fb4370e7748b5b45507f5b4f3167e9c4e4ec618f1f76efc676f50.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 38.27190°, -11.31374°. Altitude: 700.5 km. Earth-fixed speed: 7.161 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 38.2719,
-            "longitude_deg": -11.31374,
-            "altitude_km": 700.501,
-            "speed_km_s": 7.161
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        },
-        {
-          "id": "msg-21130",
-          "received_at": "2026-12-26T03:06:29.513189+00:00",
-          "archive_page": "2026-12-26/page-001-c9d2af06ed5fb4370e7748b5b45507f5b4f3167e9c4e4ec618f1f76efc676f50.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 38.15004°, -11.56486°. Altitude: 700.5 km. Earth-fixed speed: 7.161 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 38.15004,
-            "longitude_deg": -11.56486,
-            "altitude_km": 700.484,
-            "speed_km_s": 7.1611
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        },
-        {
-          "id": "msg-21149",
-          "received_at": "2026-12-26T03:06:26.513189+00:00",
-          "archive_page": "2026-12-26/page-001-d8616e3cbd2efe5e0b80e5a853bc129673da52f220f6a48df296241309cc4792.json",
-          "frequency_hz": 137800000.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 38.05821°, -11.75244°. Altitude: 700.5 km. Earth-fixed speed: 7.161 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 38.05821,
-            "longitude_deg": -11.75244,
-            "altitude_km": 700.463,
-            "speed_km_s": 7.1611
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        },
-        {
-          "id": "msg-21145",
-          "received_at": "2026-12-26T03:05:18.490625+00:00",
-          "archive_page": "2026-12-26/page-001-d8616e3cbd2efe5e0b80e5a853bc129673da52f220f6a48df296241309cc4792.json",
-          "frequency_hz": 137800000.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 35.88969°, -15.87417°. Altitude: 700.0 km. Earth-fixed speed: 7.162 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 35.88969,
-            "longitude_deg": -15.87417,
-            "altitude_km": 700.026,
-            "speed_km_s": 7.1618
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        },
-        {
-          "id": "msg-21129",
-          "received_at": "2026-12-26T03:05:17.490625+00:00",
-          "archive_page": "2026-12-26/page-001-0a1460942c4340bad9de7db8d80cdc66160fb061c5086cf1ebf09c99a8966e18.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 35.85663°, -15.93291°. Altitude: 700.0 km. Earth-fixed speed: 7.162 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 35.85663,
-            "longitude_deg": -15.93291,
-            "altitude_km": 700.012,
-            "speed_km_s": 7.1618
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        },
-        {
-          "id": "msg-21144",
-          "received_at": "2026-12-26T03:05:14.490625+00:00",
-          "archive_page": "2026-12-26/page-001-d8616e3cbd2efe5e0b80e5a853bc129673da52f220f6a48df296241309cc4792.json",
-          "frequency_hz": 137800000.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 35.75715°, -16.10901°. Altitude: 700.0 km. Earth-fixed speed: 7.162 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 35.75715,
-            "longitude_deg": -16.10901,
-            "altitude_km": 700.009,
-            "speed_km_s": 7.1618
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        },
-        {
-          "id": "msg-21128",
-          "received_at": "2026-12-26T03:05:13.490625+00:00",
-          "archive_page": "2026-12-26/page-001-0a1460942c4340bad9de7db8d80cdc66160fb061c5086cf1ebf09c99a8966e18.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 35.72396°, -16.16745°. Altitude: 700.0 km. Earth-fixed speed: 7.162 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 35.72396,
-            "longitude_deg": -16.16745,
-            "altitude_km": 699.998,
-            "speed_km_s": 7.1618
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        },
-        {
-          "id": "msg-21127",
-          "received_at": "2026-12-26T03:05:09.490625+00:00",
-          "archive_page": "2026-12-26/page-001-0a1460942c4340bad9de7db8d80cdc66160fb061c5086cf1ebf09c99a8966e18.json",
-          "frequency_hz": 137662500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 35.59068°, -16.40116°. Altitude: 700.0 km. Earth-fixed speed: 7.162 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 35.59068,
-            "longitude_deg": -16.40116,
-            "altitude_km": 699.963,
-            "speed_km_s": 7.1618
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        },
-        {
-          "id": "msg-21143",
-          "received_at": "2026-12-26T03:05:06.490625+00:00",
-          "archive_page": "2026-12-26/page-001-d8616e3cbd2efe5e0b80e5a853bc129673da52f220f6a48df296241309cc4792.json",
-          "frequency_hz": 137800000.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 35.49050°, -16.57603°. Altitude: 699.9 km. Earth-fixed speed: 7.162 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 35.4905,
-            "longitude_deg": -16.57603,
-            "altitude_km": 699.945,
-            "speed_km_s": 7.1619
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 189,
-  "total_satellites": 46
+  "total_passes": 191,
+  "total_satellites": 47
 }

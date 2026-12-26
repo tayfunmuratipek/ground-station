@@ -2,6 +2,77 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:42794",
+      "start": 1798302421,
+      "end": 1798302845,
+      "name": "DSAT",
+      "items": [
+        {
+          "id": "msg-21831",
+          "received_at": "2026-12-26T16:31:10.556000+00:00",
+          "archive_page": "2026-12-26/page-001-5d732d401e513c5801c5796178f8e509fb68c158e52c0668a5c65efddfb02cd4.json",
+          "frequency_hz": 437505000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 95 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:68792",
+      "start": 1798301270,
+      "end": 1798301691,
+      "name": "FSI-SAT2",
+      "items": [
+        {
+          "id": "msg-21856",
+          "received_at": "2026-12-26T16:10:36.214961+00:00",
+          "archive_page": "2026-12-26/page-001-340cae5eef014671f68cf41ae4026bdb6fdfcdcd36f801aaa66236c6455f67b1.json",
+          "frequency_hz": 437175000.0,
+          "protocol": "CW",
+          "decoded_message": "0 JS1YQU FSISAT 0 3.73V 0.35A 10.21D TTTEEEEEEEEE T 0JS1YQFFSISAT 0 3.72V 0.29A 8.85D TTTEEEESES TEET WS1YQU FSISAT 0 3.70V 0.20A 8.85D TTTEEEEEEEEE 0 JS1YQU FSISAT 0 3.70V 0.22A 8.29D TTTEEEEEEEI",
+          "media": [
+            {
+              "path": "media/17b9ec602037cb4d8871a90ae69f0fe066fba879dad92e212e3dfd905a05fb26.wav",
+              "label": "Audio",
+              "size_bytes": 3824044
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:59051",
       "start": 1798298478,
       "end": 1798299115,
