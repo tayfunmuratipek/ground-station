@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "messages": [
+    {
+      "id": "msg-21814",
+      "received_at": "2026-12-26T03:22:36.985861+00:00",
+      "satellite": {
+        "name": "MAGNARO-II",
+        "norad_id": 68798
+      },
+      "frequency_hz": 145850000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "JJ2YXF MAGXROAT 03 JJ2YXF MAGNAROAT 02",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798255297,
+        1798255645
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/355a78b537e9f5de8682f42e14435fbb7e1c3a37f0317d45bbf57a42097ece22.wav",
+          "label": "Audio",
+          "size_bytes": 1216044
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
