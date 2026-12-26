@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-26T07:04:07+00:00",
-  "total_messages": 1793,
+  "updated_at": "2026-12-26T07:13:07+00:00",
+  "total_messages": 1794,
   "receptions": [
+    {
+      "id": "msg-21451",
+      "received_at": "2026-12-26T07:11:33.950199+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-21447",
       "received_at": "2026-12-26T06:59:25.579000+00:00",
@@ -599,24 +611,46 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-21364",
-      "received_at": "2026-12-26T05:40:16.525986+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137712500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-21451",
+      "received_at": "2026-12-26T07:11:33.950199+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBFB2810E5EEA617004525E400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798268696,
+        1798269095
+      ],
+      "archive_page": "2026-12-26/page-001-1b1b2cb36fa1bfa3a4894923dd66bae5d4a18be01bab7eaaed7c8b7c04886913.json"
+    },
     {
       "id": "msg-21447",
       "received_at": "2026-12-26T06:59:25.579000+00:00",
@@ -2413,57 +2447,38 @@
         1798263657
       ],
       "archive_page": "2026-12-26/page-001-31093484a5d3bbaa4a88eeebadea294850ea01da5352597dfb7055f7a519c425.json"
-    },
-    {
-      "id": "msg-21364",
-      "received_at": "2026-12-26T05:40:16.525986+00:00",
-      "satellite": {
-        "name": "ORBCOMM (RF ID 0x2F)",
-        "norad_id": null,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137712500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2F",
-        "latitude_deg": 12.5591,
-        "longitude_deg": -19.12595,
-        "altitude_km": 697.321,
-        "speed_km_s": 7.1663
-      },
-      "satellite_position": {
-        "latitude": 12.5591,
-        "longitude": -19.12595,
-        "altitude_km": 697.321,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 12.55910°, -19.12595°. Altitude: 697.3 km. Earth-fixed speed: 7.166 km/s.",
-      "payload_hex": "1F2F383BCE6C5DDF759929AC43410CC928C038089209E5E5",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798263245,
-        1798263657
-      ],
-      "archive_page": "2026-12-26/page-001-31093484a5d3bbaa4a88eeebadea294850ea01da5352597dfb7055f7a519c425.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:57794",
+      "start": 1798268696,
+      "end": 1798269095,
+      "name": "TIANQI-23",
+      "items": [
+        {
+          "id": "msg-21451",
+          "received_at": "2026-12-26T07:11:33.950199+00:00",
+          "archive_page": "2026-12-26/page-001-1b1b2cb36fa1bfa3a4894923dd66bae5d4a18be01bab7eaaed7c8b7c04886913.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:44530",
       "start": 1798267935,
@@ -6440,47 +6455,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:24278",
-      "start": 1798228080,
-      "end": 1798228949,
-      "name": "JAS-2 (FO-29)",
-      "items": [
-        {
-          "id": "msg-20501",
-          "received_at": "2026-12-25T19:48:47.370103+00:00",
-          "archive_page": "2026-12-25/page-001-59ef19bfd8a29b5c63d4b277e8eb5deac18ebcf16f21481f34d269a6056cbb9d.json",
-          "frequency_hz": 435795000.0,
-          "protocol": "CW",
-          "decoded_message": "E I S E E E E E E",
-          "media": [
-            {
-              "path": "media/618ae1867b573be4faba9891932efbeea22073bf12575885455e0cb1f62ce1f7.wav",
-              "label": "Audio",
-              "size_bytes": 158312
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 184,
+  "total_passes": 185,
   "total_satellites": 45
 }
