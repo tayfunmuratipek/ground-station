@@ -8,6 +8,50 @@
       "name": "ORBCOMM (RF ID 0x2E)",
       "items": [
         {
+          "id": "msg-21131",
+          "received_at": "2026-12-26T03:06:33.513189+00:00",
+          "archive_page": "2026-12-26/page-001-c9d2af06ed5fb4370e7748b5b45507f5b4f3167e9c4e4ec618f1f76efc676f50.json",
+          "frequency_hz": 137662500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 38.27190°, -11.31374°. Altitude: 700.5 km. Earth-fixed speed: 7.161 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2E",
+            "latitude_deg": 38.2719,
+            "longitude_deg": -11.31374,
+            "altitude_km": 700.501,
+            "speed_km_s": 7.161
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-21130",
+          "received_at": "2026-12-26T03:06:29.513189+00:00",
+          "archive_page": "2026-12-26/page-001-c9d2af06ed5fb4370e7748b5b45507f5b4f3167e9c4e4ec618f1f76efc676f50.json",
+          "frequency_hz": 137662500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 38.15004°, -11.56486°. Altitude: 700.5 km. Earth-fixed speed: 7.161 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2E",
+            "latitude_deg": 38.15004,
+            "longitude_deg": -11.56486,
+            "altitude_km": 700.484,
+            "speed_km_s": 7.1611
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
           "id": "msg-21129",
           "received_at": "2026-12-26T03:05:17.490625+00:00",
           "archive_page": "2026-12-26/page-001-0a1460942c4340bad9de7db8d80cdc66160fb061c5086cf1ebf09c99a8966e18.json",
