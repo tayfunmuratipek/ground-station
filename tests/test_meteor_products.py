@@ -302,12 +302,9 @@ class MeteorProductsTests(unittest.TestCase):
         for name in products:
             with Image.open(normal / name) as original:
                 with Image.open(rotated / name) as result:
-                    if name == "msu_mr_rgb_MCIR_corrected.png":
-                        restored = result.copy()
-                    else:
-                        restored = result.transpose(
-                            Image.Transpose.ROTATE_180
-                        )
+                    restored = result.transpose(
+                        Image.Transpose.ROTATE_180
+                    )
 
                     self.assertIsNone(
                         ImageChops.difference(

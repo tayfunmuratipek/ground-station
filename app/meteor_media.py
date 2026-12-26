@@ -291,11 +291,6 @@ def collect_meteor(directory, start, *, vcid5_blocks):
                     "image_product": product_metadata(name),
                     "meteor_processing": {
                         **stats,
-                        **(
-                            {"rotation_degrees": 0}
-                            if name == "msu_mr_rgb_MCIR_corrected.png"
-                            else {}
-                        ),
                     },
                 }
 

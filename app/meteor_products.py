@@ -274,9 +274,8 @@ def generate(directory, output, *, rotate_180=None):
     output.mkdir(parents=True, exist_ok=True)
 
     def save(image, filename):
-        # SatDump's corrected MCIR is already geographically oriented.
-        # Avoid applying the orbital rotation a second time.
-        if rotate_180 and filename != "msu_mr_rgb_MCIR_corrected.png":
+        # Apply the same pass orientation to every published product.
+        if rotate_180:
             image = image.transpose(
                 Image.Transpose.ROTATE_180
             )
