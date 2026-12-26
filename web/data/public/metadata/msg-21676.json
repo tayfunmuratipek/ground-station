@@ -1,0 +1,121 @@
+{
+  "id": "msg-21676",
+  "received_at": "2026-12-26T12:18:37.299000+00:00",
+  "satellite": {
+    "cospar_id": "2023-001D",
+    "orbit_type": "LEO",
+    "type": "IoT communications / Technology demonstration",
+    "operator": "Plan-S",
+    "metadata_sources": [
+      "https://plan.space/track-record/connecta-t1-2/",
+      "https://space.skyrocket.de/doc_sdat/connecta-t1-2.htm"
+    ]
+  },
+  "satellite_position": {
+    "latitude": 24.9846,
+    "longitude": -19.3129,
+    "altitude_km": 350.89,
+    "azimuth_deg": 229.34,
+    "elevation_deg": 31.23,
+    "distance_km": 633.919,
+    "timestamp": "2026-12-26T12:18:37.299000+00:00",
+    "orbital_elements_epoch": "2026-12-26T04:01:20.182080+00:00",
+    "source": "SGP4 estimate / active.csv"
+  },
+  "rf": {
+    "doppler_hz": -6796.01,
+    "doppler_source": "SGP4 prediction",
+    "sample_rate_hz": 2000000.0,
+    "center_frequency_hz": 401524855.0,
+    "capture_bandwidth_hz": 2000000.0,
+    "symbol_rate_baud": 1200.0
+  },
+  "packet_length_bytes": 42,
+  "receiver": "RTL-SDR Blog V4L",
+  "iq_verified": true,
+  "station_name": "Canary Islands Ground Station",
+  "protocol_analysis": {
+    "protocol": "AX25",
+    "structure_valid": true,
+    "source": {
+      "callsign": "CONT12",
+      "ssid": 0
+    },
+    "destination": {
+      "callsign": "PLANS1",
+      "ssid": 0
+    },
+    "digipeaters": [],
+    "control": "0x03",
+    "pid": "0xF0",
+    "frame_type": "UI",
+    "address_bytes": 14,
+    "header_bytes": 16,
+    "frame_bytes": 42,
+    "information_bytes": 26,
+    "content_type": "binary"
+  },
+  "application_telemetry": {
+    "decoder": "connecta_t1_2",
+    "decoder_version": "0.3.0",
+    "interpretation_status": "experimental",
+    "application_bytes": 26,
+    "packet_type": "CONNECTA-26",
+    "numeric_fields": [
+      {
+        "name": "Additional header byte",
+        "offset": 2,
+        "raw_hex": "13",
+        "value": 19
+      },
+      {
+        "name": "Signed value candidate 1",
+        "offset": 9,
+        "raw_hex": "F9",
+        "value": -7
+      },
+      {
+        "name": "Signed value candidate 2",
+        "offset": 10,
+        "raw_hex": "00",
+        "value": 0
+      },
+      {
+        "name": "Signed value candidate 3",
+        "offset": 11,
+        "raw_hex": "F6",
+        "value": -10
+      },
+      {
+        "name": "Signed value candidate 4",
+        "offset": 12,
+        "raw_hex": "FF",
+        "value": -1
+      },
+      {
+        "name": "Signed value candidate 5",
+        "offset": 13,
+        "raw_hex": "14",
+        "value": 20
+      },
+      {
+        "name": "Signed value candidate 6",
+        "offset": 14,
+        "raw_hex": "F1",
+        "value": -15
+      },
+      {
+        "name": "Signed value candidate 7",
+        "offset": 15,
+        "raw_hex": "02",
+        "value": 2
+      },
+      {
+        "name": "Final UInt16 candidate",
+        "offset": 24,
+        "raw_hex": "C4A3",
+        "value": 41924
+      }
+    ]
+  }
+}
