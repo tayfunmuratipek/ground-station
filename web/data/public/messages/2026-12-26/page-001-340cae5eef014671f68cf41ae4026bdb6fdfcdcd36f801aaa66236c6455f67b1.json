@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "messages": [
+    {
+      "id": "msg-21856",
+      "received_at": "2026-12-26T16:10:36.214961+00:00",
+      "satellite": {
+        "name": "FSI-SAT2",
+        "norad_id": 68792
+      },
+      "frequency_hz": 437175000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "0 JS1YQU FSISAT 0 3.73V 0.35A 10.21D TTTEEEEEEEEE T 0JS1YQFFSISAT 0 3.72V 0.29A 8.85D TTTEEEESES TEET WS1YQU FSISAT 0 3.70V 0.20A 8.85D TTTEEEEEEEEE 0 JS1YQU FSISAT 0 3.70V 0.22A 8.29D TTTEEEEEEEI",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798301270,
+        1798301691
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/17b9ec602037cb4d8871a90ae69f0fe066fba879dad92e212e3dfd905a05fb26.wav",
+          "label": "Audio",
+          "size_bytes": 3824044
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}

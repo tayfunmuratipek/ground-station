@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-26T16:41:03+00:00",
-  "total_messages": 1805,
+  "updated_at": "2026-12-26T17:24:19+00:00",
+  "total_messages": 1806,
   "receptions": [
     {
       "id": "msg-21831",
@@ -12,6 +12,18 @@
       },
       "frequency_hz": 437505000.0,
       "modulation": "AFSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-21856",
+      "received_at": "2026-12-26T16:10:36.214961+00:00",
+      "satellite": {
+        "name": "FSI-SAT2",
+        "norad_id": 68792
+      },
+      "frequency_hz": 437175000.0,
+      "modulation": "CW",
       "decoded": true,
       "status": "decoded"
     },
@@ -590,18 +602,6 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-21411",
-      "received_at": "2026-12-26T06:53:26.366000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
@@ -640,6 +640,49 @@
         ]
       },
       "archive_page": "2026-12-26/page-001-5d732d401e513c5801c5796178f8e509fb68c158e52c0668a5c65efddfb02cd4.json"
+    },
+    {
+      "id": "msg-21856",
+      "received_at": "2026-12-26T16:10:36.214961+00:00",
+      "satellite": {
+        "name": "FSI-SAT2",
+        "norad_id": 68792
+      },
+      "frequency_hz": 437175000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "0 JS1YQU FSISAT 0 3.73V 0.35A 10.21D TTTEEEEEEEEE T 0JS1YQFFSISAT 0 3.72V 0.29A 8.85D TTTEEEESES TEET WS1YQU FSISAT 0 3.70V 0.20A 8.85D TTTEEEEEEEEE 0 JS1YQU FSISAT 0 3.70V 0.22A 8.29D TTTEEEEEEEI",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798301270,
+        1798301691
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/17b9ec602037cb4d8871a90ae69f0fe066fba879dad92e212e3dfd905a05fb26.wav",
+          "label": "Audio",
+          "size_bytes": 3824044
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-26/page-001-340cae5eef014671f68cf41ae4026bdb6fdfcdcd36f801aaa66236c6455f67b1.json"
     },
     {
       "id": "msg-21813",
@@ -2355,42 +2398,6 @@
         ]
       },
       "archive_page": "2026-12-26/page-001-137ff769be27a6c51eed03deebd428a2974613085b32b002975bcb52883b1506.json"
-    },
-    {
-      "id": "msg-21409",
-      "received_at": "2026-12-26T06:53:26.366000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "AB8CBA66B8E88E32721AA9CBA414AA0C50FE480CB4C999561128C067688BB4206703FB8972997F246F6504F28D0A6D7D62C0E113FB46828D6D8B5AF0882EDF0A2BD2FA4CD5C96140A110C98E170A66D903",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798267951,
-        1798268399
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-26/page-001-137ff769be27a6c51eed03deebd428a2974613085b32b002975bcb52883b1506.json"
     }
   ],
   "demo": false,
@@ -2422,6 +2429,45 @@
             "review_status": "unverified",
             "review_reasons": [
               "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:68792",
+      "start": 1798301270,
+      "end": 1798301691,
+      "name": "FSI-SAT2",
+      "items": [
+        {
+          "id": "msg-21856",
+          "received_at": "2026-12-26T16:10:36.214961+00:00",
+          "archive_page": "2026-12-26/page-001-340cae5eef014671f68cf41ae4026bdb6fdfcdcd36f801aaa66236c6455f67b1.json",
+          "frequency_hz": 437175000.0,
+          "protocol": "CW",
+          "decoded_message": "0 JS1YQU FSISAT 0 3.73V 0.35A 10.21D TTTEEEEEEEEE T 0JS1YQFFSISAT 0 3.72V 0.29A 8.85D TTTEEEESES TEET WS1YQU FSISAT 0 3.70V 0.20A 8.85D TTTEEEEEEEEE 0 JS1YQU FSISAT 0 3.70V 0.22A 8.29D TTTEEEEEEEI",
+          "media": [
+            {
+              "path": "media/17b9ec602037cb4d8871a90ae69f0fe066fba879dad92e212e3dfd905a05fb26.wav",
+              "label": "Audio",
+              "size_bytes": 3824044
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
             ]
           }
         }
@@ -5580,47 +5626,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:68798",
-      "start": 1798255297,
-      "end": 1798255645,
-      "name": "MAGNARO-II",
-      "items": [
-        {
-          "id": "msg-21814",
-          "received_at": "2026-12-26T03:22:36.985861+00:00",
-          "archive_page": "2026-12-26/page-001-3153890740086ed2b19e56950911572848c70f121a265c8a77c501dd68f69de5.json",
-          "frequency_hz": 145850000.0,
-          "protocol": "CW",
-          "decoded_message": "JJ2YXF MAGXROAT 03 JJ2YXF MAGNAROAT 02",
-          "media": [
-            {
-              "path": "media/355a78b537e9f5de8682f42e14435fbb7e1c3a37f0317d45bbf57a42097ece22.wav",
-              "label": "Audio",
-              "size_bytes": 1216044
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 190,
-  "total_satellites": 46
+  "total_passes": 191,
+  "total_satellites": 47
 }
