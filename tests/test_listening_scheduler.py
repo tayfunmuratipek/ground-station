@@ -132,7 +132,7 @@ class ListeningSchedulerTransmitterTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
-    def test_eqsl_unknown_exact_frequency(self):
+    def test_eqsl_unknown_frequency_has_no_special_eligibility(self):
         with sqlite3.connect(self.database_path) as db:
             db.execute("DELETE FROM radio_frequencies")
             db.execute("DELETE FROM satellite_passes")
@@ -168,11 +168,7 @@ class ListeningSchedulerTransmitterTests(unittest.TestCase):
             datetime(2030, 1, 1, 9, tzinfo=timezone.utc)
         )
 
-        self.assertEqual(len(tasks), 1)
-        self.assertEqual(tasks[0]["norad_id"], 68797)
-        self.assertEqual(
-            tasks[0]["center_frequency_hz"], 437200000
-        )
+        self.assertEqual(tasks, [])
 
     def test_transmitter_metadata_is_preserved(self):
         now = datetime(

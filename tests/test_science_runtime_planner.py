@@ -216,7 +216,7 @@ class ScienceRuntimePlannerTests(unittest.TestCase):
             meteor["set_at"],
         )
 
-    def test_future_eqsl_reserves_receiver_before_connecta_ends(self):
+    def test_future_funcube_uses_science_score_without_eqsl_bonus(self):
         connecta = self.connecta()
         funcube = self.task(
             39444, 145935000, ["DBPSK"],
@@ -226,10 +226,7 @@ class ScienceRuntimePlannerTests(unittest.TestCase):
         session = self.session([connecta, funcube])
 
         self.assertIn(55012, self.ids(session))
-        self.assertEqual(
-            session["end_at"],
-            (self.now + timedelta(seconds=100)).isoformat(),
-        )
+        self.assertEqual(session["end_at"], connecta["set_at"])
 
     def test_orbcomm_still_available_without_science(self):
         session = self.session([self.orbcomm()])

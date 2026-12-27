@@ -5,7 +5,6 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from app.mode_normalizer import normalize_modes
-from app.science_priority import EQSL_IDS
 from app.satellite_identity import has_identity_conflict
 from app.database import (
     save_listening_tasks,
@@ -62,7 +61,7 @@ class ListeningScheduler:
 
         connection.row_factory = sqlite3.Row
 
-        query = f"""
+        query = """
         SELECT
             p.norad_id,
             p.satellite_name,
@@ -84,15 +83,7 @@ class ListeningScheduler:
         JOIN radio_frequencies r
             ON p.norad_id = r.norad_id
         WHERE p.set_at >= ?
-          AND (
-              r.status IN ('active', 'definition')
-              OR (
-                  r.status = 'unknown'
-                  AND p.norad_id IN ({",".join(map(str, sorted(EQSL_IDS)))})
-                  AND LOWER(TRIM(r.frequency_type)) = 'exact'
-                  AND r.low_hz = r.high_hz
-              )
-          )
+          AND r.status IN ('active', 'definition')
           AND LOWER(TRIM(r.frequency_type)) != 'incomplete'
           AND r.high_hz >= ?
           AND r.low_hz <= ?
