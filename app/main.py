@@ -25,7 +25,7 @@ from app.listening_scheduler import ListeningScheduler
 from app.capture_executor import CaptureExecutor
 from app.capture_pipeline import CapturePipeline
 from app.retention import run_retention_report
-from app.live_iq import outstanding, reclaim
+from app.live_iq import outstanding, reclaim, reclaim_low_space
 from app.orbcomm_decoder import register_orbcomm_decoder
 from app.iq_storage import IQStorage
 from app.storage_volume import StorageVolume
@@ -50,6 +50,7 @@ SCHEDULE_INTERVAL = 5 * 60
 CAPTURE_INTERVAL = 10
 WORKER_SHUTDOWN_GRACE_SECONDS = 5
 RETENTION_INTERVAL = 5 * 60
+SPACE_CHECK_INTERVAL = 60
 
 running = True
 capture_stop = threading.Event()
@@ -350,7 +351,8 @@ def start_ground_station():
     logging.info("Operating mode: %s", "DRY RUN" if source_factory is None else "LIVE RTL-SDR Blog V4L")
 
     try:
-        run_service_loops(tracker, scheduler, executor, decode_retry_worker)
+        run_service_loops(tracker, scheduler, executor, decode_retry_worker,
+                          raw_dir=iq_storage.base_dir)
     finally:
         if isinstance(decode_retry_executor, ParallelDecodeExecutor):
             decode_retry_executor.close()
@@ -358,9 +360,10 @@ def start_ground_station():
     logging.info("Ground Station stopped cleanly")
 
 
-def run_maintenance_loop(tracker, scheduler, stop_event):
+def run_maintenance_loop(tracker, scheduler, stop_event, raw_dir=None):
     now = time.monotonic()
     next_catalog = next_pass = next_schedule = next_retention = now
+    next_space = now if raw_dir is not None else float('inf')
     tracker_ready = False
 
     while not stop_event.is_set():
@@ -397,20 +400,29 @@ def run_maintenance_loop(tracker, scheduler, stop_event):
             )
             next_retention = time.monotonic() + (RETENTION_INTERVAL if success else 300)
 
+        if not stop_event.is_set() and raw_dir is not None and time.monotonic() >= next_space:
+            try:
+                if shutil.disk_usage(raw_dir).free < 30*1024**3:
+                    run_task('Low-space IQ cleanup', lambda: reclaim_low_space(raw_dir))
+            except OSError:
+                logging.exception('Unable to check IQ free space')
+            next_space = time.monotonic() + SPACE_CHECK_INTERVAL
+
         next_due = min(
             next_catalog,
             next_pass if tracker_ready else next_catalog,
             next_schedule,
             next_retention,
+            next_space,
         )
         stop_event.wait(max(0, next_due - time.monotonic()))
 
 
-def run_service_loops(tracker, scheduler, executor, decode_retry_worker):
+def run_service_loops(tracker, scheduler, executor, decode_retry_worker, raw_dir=None):
     maintenance_stop = threading.Event()
     maintenance_thread = threading.Thread(
         target=run_maintenance_loop,
-        args=(tracker, scheduler, maintenance_stop),
+        args=(tracker, scheduler, maintenance_stop, raw_dir),
         name="station-maintenance",
         daemon=False,
     )

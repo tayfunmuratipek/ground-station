@@ -144,17 +144,25 @@ def review_samples(db, budget=20 * 1024**3):
 
 
 
-def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
+def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3,
+            target_bytes=None, oldest_first=False, with_stats=False):
     root = Path(root).resolve(strict=True)
+    if target_bytes is not None and target_bytes <= 0:
+        raise ValueError('target_bytes must be positive')
     with database.get_connection() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS iq_unlink_queue(
             segment_id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL)""")
         keep = set()
         if review and shutil.disk_usage(root).free > min_free_bytes + 3*1024**3:
             keep = review_samples(db)
-        candidates = [row for row in db.execute(READY + ' ORDER BY s.id LIMIT ?',
+        order = ('julianday(coalesce(s.started_at,s.ended_at)),s.id'
+                 if oldest_first else 's.id')
+        candidates = [row for row in db.execute(READY + ' ORDER BY ' + order + ' LIMIT ?',
                       (limit + len(keep),)) if row[0] not in keep][:limit]
+    scheduled_bytes = 0
     for sid, path, size, metadata in candidates:
+        if target_bytes is not None and scheduled_bytes >= target_bytes:
+            break
         try:
             iq, sidecar = owned_pair(root, path)
 
@@ -226,6 +234,8 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
                 WHERE id=?""", (sid,))
             db.execute("UPDATE capture_sessions SET iq_file_path=NULL,file_size_bytes=NULL WHERE iq_file_path=?", (path,))
             db.execute("UPDATE messages SET raw_file_path=NULL WHERE capture_segment_id=? AND raw_file_path=?", (sid,path))
+            if not iq_missing:
+                scheduled_bytes += size or 0
     # Crash safe: paths are durable before unlink and never reused by the writer.
     with database.get_connection() as db:
         pending = db.execute("""
@@ -254,8 +264,11 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
                               AND m.decode_status='decoded'))
         """).fetchall()
     removed = 0
+    removed_bytes = 0
     for sid,path in pending:
         try:
+            iq, _ = owned_pair(root,path)
+            size = iq.stat().st_size if iq.is_file() else 0
             for file in owned_pair(root,path):
                 file.unlink(missing_ok=True)
         except (OSError,ValueError):
@@ -264,6 +277,26 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3):
         with database.get_connection() as db:
             db.execute('DELETE FROM iq_unlink_queue WHERE segment_id=? AND path=?',(sid,path))
         removed += 1
+        removed_bytes += size
     if removed:
         log.info("Reclaimed %s finished live IQ segments", removed)
-    return removed
+    return (removed, removed_bytes) if with_stats else removed
+
+
+def reclaim_low_space(root, *, trigger_free_bytes=30*1024**3,
+                      target_bytes=5*1024**3):
+    """Free one oldest-first 5 GiB batch when the raw volume crosses 30 GiB."""
+    root = Path(root).resolve(strict=True)
+    if shutil.disk_usage(root).free >= trigger_free_bytes:
+        return 0
+    freed = 0
+    for _ in range(3):
+        removed, batch_bytes = reclaim(root, limit=10000, review=False,
+                                       target_bytes=target_bytes-freed,
+                                       oldest_first=True, with_stats=True)
+        freed += batch_bytes
+        if freed >= target_bytes or removed == 0:
+            break
+    log.warning('Low-space IQ cleanup freed %.2f GiB of %.2f GiB requested',
+                freed/1024**3, target_bytes/1024**3)
+    return freed

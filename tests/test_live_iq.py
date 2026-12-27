@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from app import database
-from app.live_iq import reclaim
+from app.live_iq import reclaim, reclaim_low_space
 from app.decoder_context import build_decoder_contexts
 from app.ax25_telemetry import information, numeric_telemetry
 from app.public_publish import PublicationQueue
@@ -51,6 +51,30 @@ class LiveIQTest(unittest.TestCase):
                     ended_at=NULL,
                     started_at=datetime('now','-23 hours')
             """)
+
+    def test_low_space_reclaims_oldest_finished_iq_only(self):
+        from types import SimpleNamespace
+        older_id = database.create_capture_segment('session', segment_index=2)
+        older = self.root/'capture_older.iq'
+        older.write_bytes(b'old')
+        older.with_suffix('.json').write_text(json.dumps({
+            'capture_segment_id':older_id,'file_path':str(older),'sha256':'older'}))
+        for sid in (self.sid, older_id):
+            jid = database.create_decode_job(sid, 'session', 123, 'gr-satellites')
+            database.claim_decode_job(jid)
+            database.finish_decode_job(jid, 'partial')
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_segments SET started_at=datetime('now','-1 hour') WHERE id=?",
+                       (self.sid,))
+            db.execute("""UPDATE capture_segments SET status='completed',started_at=datetime('now','-2 hours'),
+                       iq_file_path=?,file_size_bytes=3,metadata=? WHERE id=?""",
+                       (str(older),json.dumps({'iq_sha256':'older'}),older_id))
+        with patch('app.live_iq.shutil.disk_usage', return_value=SimpleNamespace(free=30*1024**3)):
+            self.assertEqual(reclaim_low_space(self.root, target_bytes=3), 0)
+        with patch('app.live_iq.shutil.disk_usage', return_value=SimpleNamespace(free=29*1024**3)):
+            self.assertEqual(reclaim_low_space(self.root, target_bytes=3), 3)
+        self.assertFalse(older.exists())
+        self.assertTrue(self.iq.exists())
 
     def test_recovery_copy_survives_completed_job(self):
         self.prepare_finalized_recovery()
