@@ -199,6 +199,11 @@ class IQStorage:
         with self.volume.lock(self.base_dir) as device:
             return self._write_recording(iq_data, metadata, started_at, recording_id, device)
 
+    def check_recording_capacity(self, expected_bytes):
+        """Check room for the planned capture before starting its source."""
+        with self.volume.lock(self.base_dir):
+            self._check_storage_capacity(expected_bytes, self._completed_storage_bytes())
+
     def _write_recording(self, iq_data, metadata, started_at, recording_id, device):
         metadata = self._validate_metadata(metadata)
         started_at = self._utc_datetime(started_at)

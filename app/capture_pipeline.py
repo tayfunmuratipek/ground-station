@@ -11,6 +11,7 @@ from app.decoder_registry import DecoderRegistry
 from app.capture_segment_manager import CaptureSegmentManager
 from app.capture_segment_planner import CaptureSegmentPlanner
 from app.iq_storage import IQStorage, IQStorageError
+from app.signal_profiles import channel_profile
 from app.simulated_iq_source import SimulatedIQSource
 
 
@@ -125,6 +126,20 @@ class CapturePipeline:
                 and ctx.get("frequency_hz") == 137912500
             )
         ]
+
+        if raw.get("source_type") == "rtl_sdr" and center > 0 and rate > 0:
+            in_band = []
+            for context in contexts:
+                profile = channel_profile(context)
+                half_bandwidth = profile[0] / 2 if profile else 0
+                offset = abs(context["frequency_hz"] - center)
+                if offset + half_bandwidth < rate / 2:
+                    in_band.append(context)
+            if contexts and not in_band:
+                reason = "No decoder channel fits the recorded IQ band"
+                database.record_decode_dispatch_result(segment_id, skipped_reason=reason)
+                return [{"status": "unsupported", "error": reason, "messages_saved": 0}]
+            contexts = in_band
 
         registry = getattr(self.decoder_pipeline, "registry", None)
         if enqueue_only and contexts and isinstance(registry, DecoderRegistry):
@@ -350,6 +365,10 @@ class CapturePipeline:
         return self.segment_planner.plan_segments(session)
 
     def _write_source_recording(self, source, duration_seconds, **recording_options):
+        metadata = recording_options.get("metadata", {})
+        if metadata.get("source_type") == "rtl_sdr" and isinstance(self.iq_storage, IQStorage):
+            expected_bytes = 2 * int(duration_seconds * metadata["sample_rate_hz"])
+            self.iq_storage.check_recording_capacity(expected_bytes)
         chunks = source.read_chunks(duration_seconds=duration_seconds)
         try:
             if getattr(source, "usb_power_recovery", False) is True:
