@@ -51,7 +51,7 @@ def is_priority(task):
 class RuntimePlanner:
     def __init__(
         self,
-        bandwidth_hz=2_000_000,
+        bandwidth_hz=1_024_000,
         lookahead_seconds=600,
         task_limit=500,
         frequency_tracker=None,
@@ -383,13 +383,13 @@ class RuntimePlanner:
         weather = all(priority_rank(t) == 2 for t in selection["tasks"])
 
         # Keep all candidate METEOR LRPT carriers inside one raw IQ window.
-        if weather and self.live_backlog is not None and self.bandwidth_hz == 2_000_000:
+        if weather and self.live_backlog is not None and self.bandwidth_hz in (1_024_000, 2_000_000):
             selection = dict(
                 selection,
                 center_frequency_hz=137_506_250,
-                low_hz=136_506_250,
-                high_hz=138_506_250,
-                bandwidth_hz=2_000_000,
+                low_hz=137_506_250 - self.bandwidth_hz / 2,
+                high_hz=137_506_250 + self.bandwidth_hz / 2,
+                bandwidth_hz=self.bandwidth_hz,
             )
         selected_rank = max(
             self.reception_priority(t)

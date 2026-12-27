@@ -34,7 +34,7 @@ class RtlSdrIQSource:
         self,
         *,
         center_frequency_hz,
-        sample_rate_hz=2_000_000,
+        sample_rate_hz=1_024_000,
         device_index=0,
         gain_db=None,
         meteor_gain_db=None,

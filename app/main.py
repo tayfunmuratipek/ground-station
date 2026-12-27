@@ -123,7 +123,7 @@ def live_capture_source(sdr):
     executable = sdr.get("executable", "rtl_sdr")
     if not shutil.which(executable):
         raise RuntimeError(f"RTL-SDR Blog V4L capture program not found: {executable}")
-    sample_rate = int(sdr.get("sample_rate_hz", 2_000_000))
+    sample_rate = int(sdr.get("sample_rate_hz", 1_024_000))
     if not 0 < sample_rate < 2**32:
         raise ValueError("Invalid live SDR sample rate")
     startup_grace = float(sdr.get("startup_grace_seconds", 5))
@@ -161,7 +161,7 @@ def start_ground_station():
     sdr = dict(config["sdr"])
     # Narrow live windows keep capture, RF planning and recorded metadata in sync.
     if sdr.get("capture_mode") == "live":
-        sdr["sample_rate_hz"] = int(sdr.get("sample_rate_hz", 2_000_000))
+        sdr["sample_rate_hz"] = int(sdr.get("sample_rate_hz", 1_024_000))
     source_factory = live_capture_source(sdr)
     setup_logging(config)
 

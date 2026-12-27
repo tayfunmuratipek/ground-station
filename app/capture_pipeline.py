@@ -67,7 +67,7 @@ class CapturePipeline:
         rate = float(raw.get("sample_rate_hz") or 0)
         center = float(raw.get("center_frequency_hz") or 0)
 
-        if rate >= 2_000_000 and center > 0:
+        if rate >= 1_024_000 and center > 0:
             candidates = (137_100_000, 137_900_000, 137_912_500)
             low = center - rate / 2
             high = center + rate / 2
@@ -146,7 +146,7 @@ class CapturePipeline:
 
         # Prioritize the carrier with confirmed local image reception.
         # Keep the other two hypotheses on the same wideband recording.
-        if rate >= 2_000_000:
+        if rate >= 1_024_000:
             contexts = sorted(contexts, key=lambda ctx: not (
                 ctx.get("protocol") == "LRPT" and ctx.get("frequency_hz") == 137900000
                 and ctx.get("norad_id") in (57166, 59051)))

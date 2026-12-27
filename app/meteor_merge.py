@@ -16,10 +16,29 @@ LOG = logging.getLogger(__name__)
 TRIALS = ((0, 0.7), (-750, 0.9), (-750, 0.7), (-1500, 0.7), (-375, 0.7))
 
 
-def extract(src, path, offset):
+def extract(src, path, offset, sample_rate=2_000_000):
     import numpy as np
     from scipy import signal
-    fs = 2_000_000
+    fs = int(sample_rate)
+    if fs == 1_024_000:
+        # Keep the downstream trial format at 250 kS/s. Align overlapping
+        # chunks to the 125/512 rational resampling grid.
+        raw = np.memmap(src, dtype='i1', mode='r').reshape(-1, 2)
+        with path.open('xb') as f:
+            for i in range(0, len(raw), fs):
+                j = max(0, i-2048)
+                stop = min(len(raw), i+fs+2048)
+                x = raw[j:stop].astype('f').view('F').ravel()
+                phase = (offset/fs * (j+np.arange(len(x), dtype='d'))) % 1
+                x *= np.exp(-2j*np.pi*phase).astype('F')
+                y = signal.resample_poly(x, 125, 512)
+                first = (i-j)*125//512
+                count = (min(fs, len(raw)-i)*125+511)//512
+                y = y[first:first+count]
+                np.clip(np.rint(y.view('f')*2), -128, 127).astype('i1').tofile(f)
+        return
+    if fs != 2_000_000:
+        raise ValueError("Unsupported LRPT capture rate")
     raw = np.memmap(src, dtype='i1', mode='r').reshape(-1, 2)
     taps = signal.firwin(129, 60000, fs=fs, window=('kaiser', 8)).astype('f')
     osc = np.exp(-2j*np.pi*offset*np.arange(320)/fs).astype('F')
@@ -113,7 +132,7 @@ def invoke(source, out, timeout, alpha=None):
 DIRECT_PLL_VALUES = (0.002, 0.0015, 0.001, 0.003)
 
 
-def supplement_raw(src, work, offset, pool, seconds, deadline, counts):
+def supplement_raw(src, work, offset, pool, seconds, deadline, counts, sample_rate=2_000_000):
     """Merge protected direct IQ trials with different PLL bandwidths."""
 
     for index, pll in enumerate(DIRECT_PLL_VALUES):
@@ -135,7 +154,7 @@ def supplement_raw(src, work, offset, pool, seconds, deadline, counts):
         cmd = [
             SATDUMP, "meteor_m2-x_lrpt", "baseband",
             str(src.resolve()), str(out.resolve()),
-            "--samplerate", "2000000",
+            "--samplerate", str(int(sample_rate)),
             "--baseband_format", "cs8",
             "--freq_shift", str(-int(offset)),
             "--dc_block", "true",
@@ -251,12 +270,12 @@ def full_rows(path):
 
 def attempt(recording, raw, context, counts, provider=None):
     if (context.get('protocol') != 'LRPT' or float(context['frequency_hz']) not in (137900000,137100000)
-            or raw['sample_rate_hz'] != 2000000 or raw.get('sample_format') != 'ci8_interleaved'
+            or raw['sample_rate_hz'] not in (1_024_000, 2_000_000) or raw.get('sample_format') != 'ci8_interleaved'
             or not recording.get('iq_file_path')):
         return []
     offset = float(context["frequency_hz"]) - float(raw['center_frequency_hz'])
     size = recording['file_size_bytes']
-    if (abs(offset)>900000 or offset%6250 or size%2 or not 4000000 <= size <= 3200000000
+    if (abs(offset)+100000 >= raw['sample_rate_hz']/2 or offset%6250 or size%2 or not 4000000 <= size <= 3200000000
             or shutil.disk_usage(SCRATCH).free < size*0.625+2**30):
         return []
     src = Path(recording['iq_file_path'])
@@ -279,7 +298,7 @@ def attempt(recording, raw, context, counts, provider=None):
     with tempfile.TemporaryDirectory(dir=SCRATCH, prefix='gs-lrpt-') as name:
         work = Path(name)
         ch, cf = work/'channel.s8', work/'input.cf32'
-        seconds = size / 4000000
+        seconds = size / (2 * raw['sample_rate_hz'])
 
         # Reserve part of the existing budget for legacy recovery.
         direct_deadline = min(
@@ -291,7 +310,7 @@ def attempt(recording, raw, context, counts, provider=None):
         try:
             supplement_raw(
                 src, work, offset, pool, seconds,
-                direct_deadline, counts,
+                direct_deadline, counts, raw['sample_rate_hz'],
             )
         except (OSError, ValueError) as exc:
             LOG.warning("Direct LRPT trials unavailable: %s", exc)
@@ -299,7 +318,7 @@ def attempt(recording, raw, context, counts, provider=None):
         # Preserve the existing recovery path within the remaining budget.
         if deadline - time.monotonic() > 60:
             try:
-                extract(src, ch, offset)
+                extract(src, ch, offset, raw['sample_rate_hz'])
 
                 def tracked():
                     if ch.is_file():
@@ -322,7 +341,7 @@ def attempt(recording, raw, context, counts, provider=None):
         else:
             counts["lrpt_budget_reached"] = 1
 
-        frames = ordered(pool, size/4000000)
+        frames = ordered(pool, size/(2*raw['sample_rate_hz']))
         if not frames:
             return []
         span = (int.from_bytes(frames[-1][6:9],'big')-int.from_bytes(frames[0][6:9],'big')) % 2**24 + 1
