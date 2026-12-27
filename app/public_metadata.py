@@ -11,6 +11,7 @@ from pathlib import Path
 
 from skyfield.api import EarthSatellite, load, wgs84
 from app.doppler import calculate_doppler_from_state
+from app.public_export import matched_orbcomm_identity, public_orbcomm_telemetry
 
 
 def parse_json(value):
@@ -307,14 +308,18 @@ class PublicMetadata:
             "received_at": received.isoformat(),
         }
 
-        # Do not assign predicted ORBCOMM identity
-        # to an unmatched satellite RF identifier.
-        if row["protocol"] != "ORBCOMM":
+        orbcomm = public_orbcomm_telemetry(row)
+        identity = orbcomm and matched_orbcomm_identity(
+            orbcomm["satellite_id"], row["norad_id"], row["frequency_hz"]
+        )
+        if row["protocol"] != "ORBCOMM" or identity:
             result.update(self.orbital(
                 row["norad_id"],
                 received,
                 number(row["frequency_hz"]),
             ))
+        if identity:
+            result.setdefault("satellite", {}).update(identity)
 
         if row["protocol"] != "ORBCOMM":
             result["measurement_position"] = self.measurement_position(

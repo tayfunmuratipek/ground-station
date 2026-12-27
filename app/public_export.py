@@ -89,6 +89,25 @@ def public_orbcomm_telemetry(row):
         return None
 
 
+ORBCOMM_RF_IDENTITIES = {
+    "0x1C": (41183, "ORBCOMM FM118", (137287500, 137737500)),
+    "0x26": (41187, "ORBCOMM FM108", (137460000, 137712500)),
+    "0x28": (41182, "ORBCOMM FM110", (137287500, 137737500)),
+    "0x2A": (41184, "ORBCOMM FM112", (137662500, 137800000)),
+    "0x2B": (41185, "ORBCOMM FM113", (137662500, 137800000)),
+    "0x2E": (41189, "ORBCOMM FM116", (137662500, 137800000)),
+    "0x2F": (41188, "ORBCOMM FM117", (137460000, 137712500)),
+}
+
+
+def matched_orbcomm_identity(satellite_id, norad_id, frequency_hz):
+    """Identify a spacecraft only when packet ID, target, and channel agree."""
+    identity = ORBCOMM_RF_IDENTITIES.get(satellite_id)
+    if identity and norad_id == identity[0] and frequency_hz in identity[2]:
+        return {"name": identity[1], "norad_id": identity[0]}
+    return None
+
+
 def public_telemetry(row):
     decoder, protocol = row["decoder"], row["protocol"]
     try:
@@ -302,6 +321,11 @@ def public_message(row, include_payload):
         )
     elif telemetry:
         message["satellite"] = {"name": f"ORBCOMM (RF ID {telemetry['satellite_id']})", "norad_id": None}
+        identity = matched_orbcomm_identity(
+            telemetry["satellite_id"], row["norad_id"], row["frequency_hz"]
+        )
+        if identity:
+            message["satellite"].update(identity)
         message["satellite"].update({
             "type": "Communications satellite", "operator": "ORBCOMM", "orbit_type": "LEO",
         })

@@ -63,7 +63,7 @@ class TestPublicPublish(unittest.TestCase):
         self.assertEqual([message["id"] for message in messages], [f"msg-{new}"])
         self.assertEqual(messages[0]["telemetry"]["altitude_km"], 694.74)
         self.assertIn("694.7 km", messages[0]["decoded_message"])
-        self.assertIsNone(messages[0]["satellite"]["norad_id"])
+        self.assertEqual(messages[0]["satellite"]["norad_id"], 41189)
         self.assertEqual(messages[0]["payload_hex"], "ABCD")
         self.assertNotIn("raw_file_path", messages[0])
         self.assertNotIn("private text", str(messages[0]))

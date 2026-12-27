@@ -313,7 +313,10 @@ async function addReceptionMetadata(message) {
 
       for (const [field, value] of
            Object.entries(extra[key])) {
-        if (missing(message[key][field])) {
+        if (missing(message[key][field]) ||
+            (key === 'satellite' && field === 'name' &&
+             /^ORBCOMM \(RF ID 0x[0-9A-F]{2}\)$/.test(message[key][field]) &&
+             /^ORBCOMM FM\d+$/.test(value))) {
           message[key][field] = value;
         }
       }
