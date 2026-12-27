@@ -4,6 +4,7 @@ from app.science_priority import (
     science_priority,
     load_catalog,
     load_vhf_trials,
+    is_vhf_trial_channel,
 )
 
 
@@ -27,6 +28,8 @@ class SciencePriorityTests(unittest.TestCase):
         self.assertEqual(science_priority(self.task(5485, 136694000, ["CW"])), 65)
         self.assertEqual(science_priority(self.task(41182, 137288000, ["ORBCOMM"], "ORBCOMM FM110")), 0)
         self.assertEqual(science_priority(self.task(98222, 137500000, ["UNKNOWN"])), 30)
+        self.assertTrue(is_vhf_trial_channel(self.task(58023, 137740000)))
+        self.assertFalse(is_vhf_trial_channel(self.task(98222, 137500000)))
 
     def test_meteor_m2_3(self):
         self.assertEqual(

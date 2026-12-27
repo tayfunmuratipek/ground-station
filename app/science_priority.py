@@ -104,6 +104,22 @@ def task_modes(task):
     return normalized
 
 
+def is_vhf_trial_channel(task):
+    try:
+        norad = str(int(task.get("norad_id") or 0))
+        frequency = int(task.get("center_frequency_hz") or task.get("frequency_hz") or 0)
+    except (TypeError, ValueError):
+        return False
+    trial = load_vhf_trials().get(norad, {})
+    if norad in {"57166", "59051"} or "ORBCOMM" in str(trial.get("name") or "").upper():
+        return False
+    for channel in trial.get("channels", []):
+        low, high = channel["low_hz"], channel["high_hz"]
+        if high - low <= 25_000 and low - 15_000 <= frequency <= high + 15_000:
+            return True
+    return False
+
+
 def science_priority(task, *, event_active=False):
     """Return reception priority without modifying the task."""
 
@@ -173,12 +189,8 @@ def science_priority(task, *, event_active=False):
 
     # A catalog's "active" flag is not proof of a signal or science data.
     # Try exact narrowband VHF channels below confirmed science targets.
-    trial = load_vhf_trials().get(str(norad), {})
-    for channel in trial.get("channels", []):
-        low = channel["low_hz"]
-        high = channel["high_hz"]
-        if high - low <= 25_000 and low - 15_000 <= frequency <= high + 15_000:
-            return VHF_TRIAL_SCORE
+    if is_vhf_trial_channel(task):
+        return VHF_TRIAL_SCORE
 
     if modes and modes <= {"LORA"}:
         return UNKNOWN_LORA_SCORE
