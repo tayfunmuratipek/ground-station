@@ -117,6 +117,14 @@ class MeteorWidebandTests(unittest.TestCase):
             self.dispatch(duplicate=True), 59051
         )
 
+    def test_1024_khz_at_137650_only_dispatches_upper_lrpt_channel(self):
+        calls = self.dispatch(
+            rate=1_024_000, center=137_650_000, frequency=137_900_000,
+        )
+        self.assertEqual(
+            [call["context"]["frequency_hz"] for call in calls], [137_900_000],
+        )
+
     def test_legacy_narrowband_recording(self):
         calls = self.dispatch(
             rate=240_000,

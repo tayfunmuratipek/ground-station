@@ -17,6 +17,9 @@ from app.satellite_identity import has_identity_conflict
 logger = logging.getLogger(__name__)
 
 METEOR_IDS = (57166, 59051)
+METEOR_CAPTURE_CENTER_HZ = 137_650_000
+METEOR_DUAL_CHANNEL_CENTER_HZ = 137_506_250
+METEOR_LRPT_MARGIN_HZ = 100_000
 VHF_PRIORITY_LOW_HZ = 130_000_000
 VHF_PRIORITY_HIGH_HZ = 150_000_000
 
@@ -76,7 +79,7 @@ class RuntimePlanner:
 
         # Override when the spacecraft operator changes its active downlink.
         self.lrpt = {entry.strip() for entry in os.environ.get(
-            "GS_LRPT_CHANNELS", "59051:137100000,59051:137900000,57166:137100000,57166:137900000").split(",")}
+            "GS_LRPT_CHANNELS", "59051:137900000,57166:137900000").split(",")}
         self.lrpt.discard("59051:137912500")
         self.lrpt.discard("57166:137912500")
         self.selector = RFWindowSelector(
@@ -382,15 +385,22 @@ class RuntimePlanner:
 
         weather = all(priority_rank(t) == 2 for t in selection["tasks"])
 
-        # Keep all candidate METEOR LRPT carriers inside one raw IQ window.
+        # Prefer the offset center, keeping the full selected LRPT channel in band.
         if weather and self.live_backlog is not None and self.bandwidth_hz in (1_024_000, 2_000_000):
-            selection = dict(
-                selection,
-                center_frequency_hz=137_506_250,
-                low_hz=137_506_250 - self.bandwidth_hz / 2,
-                high_hz=137_506_250 + self.bandwidth_hz / 2,
-                bandwidth_hz=self.bandwidth_hz,
-            )
+            half_bandwidth = self.bandwidth_hz / 2
+            margin = max(METEOR_LRPT_MARGIN_HZ, self.selector.guard_hz)
+            for center in (METEOR_CAPTURE_CENTER_HZ, METEOR_DUAL_CHANNEL_CENTER_HZ):
+                low = center - half_bandwidth
+                high = center + half_bandwidth
+                if all(
+                    low + margin <= task["low_hz"]
+                    and task["high_hz"] <= high - margin
+                    and low + self.selector.guard_hz <= task.get("rf_low_hz", task["low_hz"])
+                    and task.get("rf_high_hz", task["high_hz"]) <= high - self.selector.guard_hz
+                    for task in selection["tasks"]
+                ):
+                    selection.update(center_frequency_hz=center, low_hz=low, high_hz=high)
+                    break
         selected_rank = max(
             self.reception_priority(t)
             for t in selection["tasks"]

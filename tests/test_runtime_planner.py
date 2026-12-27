@@ -606,6 +606,48 @@ class TestRuntimePlanner(unittest.TestCase):
         self.assertTrue(session["continuous_lrpt"])
 
     @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_meteor_capture_center_keeps_selected_lrpt_channel_in_band(self, get_tasks):
+        for rate, frequency, expected_center in (
+            (1_024_000, 137_900_000, 137_650_000),
+            (1_024_000, 137_100_000, 137_506_250),
+            (2_000_000, 137_100_000, 137_650_000),
+        ):
+            with self.subTest(rate=rate, frequency=frequency):
+                task = self.make_task(59051, frequency, -10, 300)
+                get_tasks.return_value = [task]
+                planner = RuntimePlanner(
+                    bandwidth_hz=rate, decoder_registry=Mock(), live_backlog=lambda: 0,
+                )
+                with patch.object(planner, "_has_compatible_decoder", return_value=True):
+                    session = planner.build_plan(self.now)["session"]
+                self.assertEqual(session["center_frequency_hz"], expected_center)
+                self.assertEqual(session["low_hz"], expected_center - rate / 2)
+                self.assertEqual(session["high_hz"], expected_center + rate / 2)
+                self.assertTrue(session["continuous_lrpt"])
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
+    def test_default_live_meteor_plan_uses_only_137900(self, get_tasks):
+        planner = RuntimePlanner(decoder_registry=Mock(), live_backlog=lambda: 0)
+        for norad in (57166, 59051):
+            with self.subTest(norad=norad):
+                primary = self.make_task(norad, 137_900_000, -10, 300)
+                backup = self.make_task(norad, 137_100_000, -20, 300)
+                primary["transmitters"] = [{
+                    "frequency_type": "exact",
+                    "low_hz": 137_900_000,
+                    "high_hz": 137_900_000,
+                    "mode": "LRPT",
+                }]
+                backup["transmitters"] = [
+                    dict(primary["transmitters"][0], low_hz=137_100_000, high_hz=137_100_000),
+                ]
+                get_tasks.return_value = [backup, primary]
+                session = planner.build_plan(self.now)["session"]
+                self.assertEqual(session["center_frequency_hz"], 137_650_000)
+                self.assertEqual([task["task_key"] for task in session["tasks"]], [primary["task_key"]])
+
+    @patch("app.runtime_planner.get_listening_tasks_in_window")
     def test_vhf_beats_active_connecta(self, get_tasks):
         vhf = self.make_task(41189, 145800000, -10, 300)
         connecta = self.make_task(55012, 401525000, -10, 300)
