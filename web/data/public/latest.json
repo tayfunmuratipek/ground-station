@@ -1,8 +1,44 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-27T15:00:20+00:00",
-  "total_messages": 1845,
+  "updated_at": "2026-12-27T15:35:01+00:00",
+  "total_messages": 1848,
   "receptions": [
+    {
+      "id": "msg-22507",
+      "received_at": "2026-12-27T15:00:07.687405+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-22508",
+      "received_at": "2026-12-27T15:00:07.687405+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-22509",
+      "received_at": "2026-12-27T15:00:07.687405+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-22496",
       "received_at": "2026-12-27T14:57:42.227126+00:00",
@@ -599,45 +635,129 @@
       "modulation": "AFSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-21676",
-      "received_at": "2026-12-26T12:18:37.299000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-21675",
-      "received_at": "2026-12-26T12:18:37.177000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-21668",
-      "received_at": "2026-12-26T12:16:46.099000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-22509",
+      "received_at": "2026-12-27T15:00:07.687405+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/a4b20c69f5fcbeb1c5672e32d915c6a644d77e88792d65470d61980b823dff69.png",
+          "label": "Image",
+          "size_bytes": 168983
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+      "image_product": {
+        "kind": "infrared",
+        "variant": "ch4_enhanced",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798383601,
+        1798384204
+      ],
+      "archive_page": "2026-12-27/page-001-20619f3f85cbafb6617140f63489ed1f418c7e9fac985a254bec7626c78873d0.json"
+    },
+    {
+      "id": "msg-22508",
+      "received_at": "2026-12-27T15:00:07.687405+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/fb12631ae8c07da9089c43de856960f41eb59793f307c18a6bc32db56513894e.png",
+          "label": "Image",
+          "size_bytes": 567151
+        }
+      ],
+      "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+      "image_product": {
+        "kind": "false_color",
+        "variant": "221_corrected",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798383601,
+        1798384204
+      ],
+      "archive_page": "2026-12-27/page-001-20619f3f85cbafb6617140f63489ed1f418c7e9fac985a254bec7626c78873d0.json"
+    },
+    {
+      "id": "msg-22507",
+      "received_at": "2026-12-27T15:00:07.687405+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/f47e758e5f20e22e63bd7ad3eaf7c0a856dc0bc6a71f8409886c36f9b36c63ed.png",
+          "label": "Image",
+          "size_bytes": 167517
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
+      "image_product": {
+        "kind": "msu_mr_merged",
+        "variant": "123",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798383601,
+        1798384204
+      ],
+      "archive_page": "2026-12-27/page-001-20619f3f85cbafb6617140f63489ed1f418c7e9fac985a254bec7626c78873d0.json"
+    },
     {
       "id": "msg-22496",
       "received_at": "2026-12-27T14:57:42.227126+00:00",
@@ -2484,88 +2604,90 @@
         ]
       },
       "archive_page": "2026-12-26/page-001-70d4346f359c93229ef2d793407927318dc5d71ae62d00535490eddf150e324f.json"
-    },
-    {
-      "id": "msg-21676",
-      "received_at": "2026-12-26T12:18:37.299000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f0010113000000000078f900f6ff14f102ff0955010f000101c4a3",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F0010113000000000078F900F6FF14F102FF0955010F000101C4A3",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798287299,
-        1798287621
-      ],
-      "archive_page": "2026-12-26/page-001-cc517337af59c4ccaee6d614397fa6d1f1e974b2ad4834e905c985d0643afa82.json"
-    },
-    {
-      "id": "msg-21675",
-      "received_at": "2026-12-26T12:18:37.177000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046800010300000000000000005000ff86033001e15100e7965c610000000000710100001c00043c0f6acc00cbb02f6b3b9e2f6b010000007b110000000046040000000000000000edb3",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087046800010300000000000000005000FF86033001E15100E7965C610000000000710100001C00043C0F6ACC00CBB02F6B3B9E2F6B010000007B110000000046040000000000000000EDB3",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798287299,
-        1798287621
-      ],
-      "archive_page": "2026-12-26/page-001-cc517337af59c4ccaee6d614397fa6d1f1e974b2ad4834e905c985d0643afa82.json"
-    },
-    {
-      "id": "msg-21668",
-      "received_at": "2026-12-26T12:16:46.099000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f00101000000000000000000000000000000dd81",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F00101000000000000000000000000000000DD81",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798287299,
-        1798287621
-      ],
-      "archive_page": "2026-12-26/page-001-0114d49c639c09f048167a7968deae84dff85dfca8659fa170e934aca7546473.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:59051",
+      "start": 1798383601,
+      "end": 1798384204,
+      "name": "METEOR-M2 4",
+      "items": [
+        {
+          "id": "msg-22509",
+          "received_at": "2026-12-27T15:00:07.687405+00:00",
+          "archive_page": "2026-12-27/page-001-20619f3f85cbafb6617140f63489ed1f418c7e9fac985a254bec7626c78873d0.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+          "media": [
+            {
+              "path": "media/a4b20c69f5fcbeb1c5672e32d915c6a644d77e88792d65470d61980b823dff69.png",
+              "label": "Image",
+              "size_bytes": 168983
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-22508",
+          "received_at": "2026-12-27T15:00:07.687405+00:00",
+          "archive_page": "2026-12-27/page-001-20619f3f85cbafb6617140f63489ed1f418c7e9fac985a254bec7626c78873d0.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+          "media": [
+            {
+              "path": "media/fb12631ae8c07da9089c43de856960f41eb59793f307c18a6bc32db56513894e.png",
+              "label": "Image",
+              "size_bytes": 567151
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-22507",
+          "received_at": "2026-12-27T15:00:07.687405+00:00",
+          "archive_page": "2026-12-27/page-001-20619f3f85cbafb6617140f63489ed1f418c7e9fac985a254bec7626c78873d0.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
+          "media": [
+            {
+              "path": "media/f47e758e5f20e22e63bd7ad3eaf7c0a856dc0bc6a71f8409886c36f9b36c63ed.png",
+              "label": "Image",
+              "size_bytes": 167517
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X1C",
       "start": 1798382939,
@@ -3562,112 +3684,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:59051",
-      "start": 1798298478,
-      "end": 1798299115,
-      "name": "METEOR-M2 4",
-      "items": [
-        {
-          "id": "msg-21813",
-          "received_at": "2026-12-26T15:21:20.646553+00:00",
-          "archive_page": "2026-12-26/page-001-560076224e57a7d3ef59dda189bac3ad4d697c29906c52fbdff1b057e45d7380.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
-          "media": [
-            {
-              "path": "media/1e4547f6c45ad944dc927aaaff3bbbeff3151744c40c8e248c587e328acbe8d8.png",
-              "label": "Image",
-              "size_bytes": 756927
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-21812",
-          "received_at": "2026-12-26T15:21:20.646553+00:00",
-          "archive_page": "2026-12-26/page-001-560076224e57a7d3ef59dda189bac3ad4d697c29906c52fbdff1b057e45d7380.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
-          "media": [
-            {
-              "path": "media/86675509797a94fcbc2217387e76a760568b489151f0a40aaaad0bffbbef39c0.png",
-              "label": "Image",
-              "size_bytes": 2712515
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-21811",
-          "received_at": "2026-12-26T15:21:20.646553+00:00",
-          "archive_page": "2026-12-26/page-001-560076224e57a7d3ef59dda189bac3ad4d697c29906c52fbdff1b057e45d7380.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
-          "media": [
-            {
-              "path": "media/54ed43ab2145f5c1af8cb7fb0c2f921eeab894e38bccf60d0443cbb35bf27548.png",
-              "label": "Image",
-              "size_bytes": 682925
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-21810",
-          "received_at": "2026-12-26T15:21:20.646553+00:00",
-          "archive_page": "2026-12-26/page-001-560076224e57a7d3ef59dda189bac3ad4d697c29906c52fbdff1b057e45d7380.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
-          "media": [
-            {
-              "path": "media/e7d2b16072ade8c517634ac173ba94d2e857b5557bfeeb78c9fe373dcccbfb91.png",
-              "label": "Image",
-              "size_bytes": 2007236
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 198,
+  "total_passes": 199,
   "total_satellites": 47
 }
