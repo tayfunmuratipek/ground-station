@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-27T18:03:14+00:00",
-  "total_messages": 1849,
+  "updated_at": "2026-12-27T18:35:14+00:00",
+  "total_messages": 1850,
   "receptions": [
+    {
+      "id": "msg-22650",
+      "received_at": "2026-12-27T18:32:11.258000+00:00",
+      "satellite": {
+        "name": "GOMX-1",
+        "norad_id": 39430
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-22635",
       "received_at": "2026-12-27T18:01:26.501000+00:00",
@@ -623,21 +635,45 @@
       "modulation": "OQPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-21771",
-      "received_at": "2026-12-26T14:30:41.667000+00:00",
-      "satellite": {
-        "name": "AISAT",
-        "norad_id": 40054
-      },
-      "frequency_hz": 437250000.0,
-      "modulation": "AFSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-22650",
+      "received_at": "2026-12-27T18:32:11.258000+00:00",
+      "satellite": {
+        "name": "GOMX-1",
+        "norad_id": 39430
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 195 bytes",
+      "payload_hex": "B79FEFF1629A44FC85FC6A41744765AFAABF0002EF254889C96B5384AD3053CD1F6254F1C901BF27501B660F4E9D7FCD557EFAEFDBB0631B11D3EF0CC2C838A3E03DE47DA99FB51DD85C510E016FE72E1456A7AE8560AB7554C3F518AC3AE8E410928B1E2B875FB59F23F1E887CDAA32D8C2200097AA72C8A90A779543906250B2BFED00A353C0306E91DD4D018BEB75B63A7EFA3A55CFBE8577FC4D3AEE670E177E70C8B872D155B922C3E0E34B708CB50CAD3EC9977A57CD996D4A984077F62F935C",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798396140,
+        1798396375
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      },
+      "archive_page": "2026-12-27/page-001-0790a332929cf5933262d50a8f742e110a9a16faca8dfda02b9c85132bf3a7c7.json"
+    },
     {
       "id": "msg-22635",
       "received_at": "2026-12-27T18:01:26.501000+00:00",
@@ -2558,46 +2594,42 @@
         1798299115
       ],
       "archive_page": "2026-12-26/page-001-560076224e57a7d3ef59dda189bac3ad4d697c29906c52fbdff1b057e45d7380.json"
-    },
-    {
-      "id": "msg-21771",
-      "received_at": "2026-12-26T14:30:41.667000+00:00",
-      "satellite": {
-        "name": "AISAT",
-        "norad_id": 40054
-      },
-      "frequency_hz": 437250000.0,
-      "modulation": "AFSK",
-      "protocol": "SATYAML.U482C",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Unverified packet candidate · 58 bytes",
-      "payload_hex": "3DFF234DF7BCEFAF63FFFD7D9DF3AEDFFFC12982EE7E760FD01FB7E3C7A393A2A7BF52BB00232BFBFEBC6B444DFF6690DE3EB9C07E3F764086F9",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798295198,
-        1798295767
-      ],
-      "verification": {
-        "publication_status": "unverified_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "u482c_integrity_identity_unverified"
-        ]
-      },
-      "archive_page": "2026-12-26/page-001-70d4346f359c93229ef2d793407927318dc5d71ae62d00535490eddf150e324f.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:39430",
+      "start": 1798396140,
+      "end": 1798396375,
+      "name": "GOMX-1",
+      "items": [
+        {
+          "id": "msg-22650",
+          "received_at": "2026-12-27T18:32:11.258000+00:00",
+          "archive_page": "2026-12-27/page-001-0790a332929cf5933262d50a8f742e110a9a16faca8dfda02b9c85132bf3a7c7.json",
+          "frequency_hz": 437250000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 195 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:53807",
       "start": 1798394161,
@@ -3625,40 +3657,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:42794",
-      "start": 1798302421,
-      "end": 1798302845,
-      "name": "DSAT",
-      "items": [
-        {
-          "id": "msg-21831",
-          "received_at": "2026-12-26T16:31:10.556000+00:00",
-          "archive_page": "2026-12-26/page-001-5d732d401e513c5801c5796178f8e509fb68c158e52c0668a5c65efddfb02cd4.json",
-          "frequency_hz": 437505000.0,
-          "protocol": "SATYAML.U482C",
-          "decoded_message": "Unverified packet candidate · 95 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "unverified_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "u482c_integrity_identity_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 200,
+  "total_passes": 201,
   "total_satellites": 48
 }
