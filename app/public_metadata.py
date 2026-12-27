@@ -6,7 +6,7 @@ import math
 import re
 import sqlite3
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from skyfield.api import EarthSatellite, load, wgs84
@@ -246,6 +246,25 @@ class PublicMetadata:
                 satellite["orbit_type"] = "LEO"
 
             result["satellite_position"] = position
+
+            samples = []
+            for offset in range(-900, 901, 15):
+                instant = received + timedelta(seconds=offset)
+                direction = (sat - self.observer).at(
+                    self.ts.from_datetime(instant)
+                )
+                height, bearing, _ = direction.altaz()
+                if direction.message or not all(math.isfinite(v) for v in
+                    (height.degrees, bearing.degrees)):
+                    continue
+                if height.degrees >= 0:
+                    samples.append([
+                        instant.isoformat(),
+                        round(bearing.degrees, 2),
+                        round(height.degrees, 2),
+                    ])
+            if samples:
+                result["pass_track"] = samples
 
             if frequency and frequency > 0:
                 doppler = calculate_doppler_from_state(
@@ -544,6 +563,10 @@ def merge_reception_metadata(existing, fresh):
 
     for key, value in fresh.items():
         if key in ("id", "received_at"):
+            continue
+
+        if key == "pass_track":
+            result[key] = value
             continue
 
         if key in (

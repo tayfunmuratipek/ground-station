@@ -323,7 +323,8 @@ async function addReceptionMetadata(message) {
       'station_name', 'receiver', 'antenna',
       'decoder_version', 'packet_length_bytes',
       'crc_valid', 'iq_verified',
-      'protocol_analysis', 'application_telemetry'
+      'protocol_analysis', 'application_telemetry',
+      'pass_track'
     ]) {
       if (missing(message[key]) &&
           extra[key] != null) {
@@ -871,6 +872,42 @@ function moveDecodedDataPanel() {
   }
 }
 
+function renderPassTrack(track) {
+  if (!Array.isArray(track) || track.length < 2) return '';
+  const points = track.filter(p => Array.isArray(p) && p.length === 3 &&
+    Number.isFinite(Date.parse(p[0])) && Number.isFinite(Number(p[1])) &&
+    Number.isFinite(Number(p[2])) && Number(p[2]) >= 0);
+  if (points.length < 2) return '';
+  const peak = points.reduce((best, point) => point[2] > best[2] ? point : best);
+  const xy = point => {
+    const radius = 130 * (1 - Math.min(90, point[2]) / 90);
+    const angle = point[1] * Math.PI / 180;
+    return [150 + radius * Math.sin(angle), 150 - radius * Math.cos(angle)];
+  };
+  const path = points.map((point, index) => {
+    const [x, y] = xy(point);
+    return `${index ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join(' ');
+  const marker = (point, label) => {
+    const [x, y] = xy(point);
+    return `<circle cx="${x}" cy="${y}" r="5" fill="currentColor"/>` +
+      `<text x="${x}" y="${y - 10}" text-anchor="middle" fill="currentColor">${label}</text>`;
+  };
+  return `<article class="panel pass-track-panel">
+    <div class="eyebrow">SATELLITE PASS</div><h2>Direction and elevation</h2>
+    <svg viewBox="0 0 300 300" role="img" aria-label="Satellite sky path from arrival through peak elevation to departure">
+      <circle cx="150" cy="150" r="130" fill="none" stroke="currentColor" opacity=".35"/>
+      <circle cx="150" cy="150" r="87" fill="none" stroke="currentColor" opacity=".2"/>
+      <circle cx="150" cy="150" r="43" fill="none" stroke="currentColor" opacity=".2"/>
+      <text x="150" y="14" text-anchor="middle">N</text><text x="286" y="154" text-anchor="middle">E</text>
+      <text x="150" y="294" text-anchor="middle">S</text><text x="14" y="154" text-anchor="middle">W</text>
+      <path d="${path}" fill="none" stroke="currentColor" stroke-width="3"/>
+      ${marker(points[0], '1')}${marker(peak, '2')}${marker(points.at(-1), '3')}
+    </svg><p class="panel-note">1 Arrival ${esc(date(points[0][0]))} · 2 Peak ${esc(Number(peak[2]).toFixed(1))}° · 3 Departure ${esc(date(points.at(-1)[0]))}</p>
+    <p class="panel-note">Predicted from orbital elements · outer circle is the horizon, center is overhead.</p>
+  </article>`;
+}
+
 function renderMessage(message, previewIndex) {
   queueMicrotask(() => {
         moveDecodedDataPanel();
@@ -1011,6 +1048,8 @@ function renderMessage(message, previewIndex) {
           ${esc(position.source || (ephemeris ? 'Satellite-reported ephemeris' : 'Position supplied by the station'))}
         </p>
       </article>
+
+      ${renderPassTrack(message.pass_track)}
 
       <article class="panel">
         <div class="eyebrow">RF RECEPTION</div>
