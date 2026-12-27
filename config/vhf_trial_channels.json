@@ -1,0 +1,761 @@
+{
+  "schema_version": 1,
+  "source": "https://db.satnogs.org/api/transmitters/?status=active",
+  "snapshot_utc": "2026-12-27T23:06:29.724957+00:00",
+  "status_note": "SatNOGS active is a catalog label, not a verified recent transmission or scientific payload. Trial only.",
+  "satellites": {
+    "965": {
+      "name": "TRANSIT 5B-5",
+      "channels": [
+        {
+          "low_hz": 136650000,
+          "high_hz": 136650000,
+          "mode": "FMN",
+          "description": "TLM"
+        },
+        {
+          "low_hz": 136658500,
+          "high_hz": 136658500,
+          "mode": "USB",
+          "description": "Upper side band (drifting)"
+        }
+      ]
+    },
+    "1291": {
+      "name": "SOLRAD-7B",
+      "channels": [
+        {
+          "low_hz": 136801000,
+          "high_hz": 136801000,
+          "mode": "USB",
+          "description": "carrier wave"
+        }
+      ]
+    },
+    "1315": {
+      "name": "SECOR 4",
+      "channels": [
+        {
+          "low_hz": 136845000,
+          "high_hz": 136845000,
+          "mode": "FM",
+          "description": "Mode V - Telemetry"
+        }
+      ]
+    },
+    "1430": {
+      "name": "TIROS-10",
+      "channels": [
+        {
+          "low_hz": 136232000,
+          "high_hz": 136232000,
+          "mode": "FM",
+          "description": "Mode V"
+        },
+        {
+          "low_hz": 136920000,
+          "high_hz": 136920000,
+          "mode": "FM",
+          "description": "50mW BCN"
+        }
+      ]
+    },
+    "1804": {
+      "name": "ALOUETTE-2",
+      "channels": [
+        {
+          "low_hz": 136080000,
+          "high_hz": 136080000,
+          "mode": "FM",
+          "description": "Mode V TLM"
+        },
+        {
+          "low_hz": 136981000,
+          "high_hz": 136981000,
+          "mode": "USB",
+          "description": "carrier wave"
+        }
+      ]
+    },
+    "2411": {
+      "name": "SECOR 7",
+      "channels": [
+        {
+          "low_hz": 136440000,
+          "high_hz": 136440000,
+          "mode": "FM",
+          "description": "136.44 PM"
+        }
+      ]
+    },
+    "2412": {
+      "name": "ERS-15",
+      "channels": [
+        {
+          "low_hz": 136439000,
+          "high_hz": 136439000,
+          "mode": "CW",
+          "description": "carrier wave"
+        }
+      ]
+    },
+    "2768": {
+      "name": "ERS 20 (OV5-3)",
+      "channels": [
+        {
+          "low_hz": 136260000,
+          "high_hz": 136260000,
+          "mode": "USB",
+          "description": "Mode V Telemetry"
+        }
+      ]
+    },
+    "3669": {
+      "name": "ISIS-1",
+      "channels": [
+        {
+          "low_hz": 136410000,
+          "high_hz": 136410000,
+          "mode": "USB",
+          "description": "carrier wave"
+        }
+      ]
+    },
+    "3891": {
+      "name": "SECOR 13",
+      "channels": [
+        {
+          "low_hz": 136800000,
+          "high_hz": 136800000,
+          "mode": "CW",
+          "description": "Carrier"
+        }
+      ]
+    },
+    "4237": {
+      "name": "OPS 7613 (P/L 4)",
+      "channels": [
+        {
+          "low_hz": 137407000,
+          "high_hz": 137407000,
+          "mode": "CW",
+          "description": "carrier wave"
+        }
+      ]
+    },
+    "4256": {
+      "name": "TIMATION-II",
+      "channels": [
+        {
+          "low_hz": 137383000,
+          "high_hz": 137383000,
+          "mode": "CW",
+          "description": "carrier wave"
+        }
+      ]
+    },
+    "5485": {
+      "name": "SHINSEI (MS-F2)",
+      "channels": [
+        {
+          "low_hz": 136694000,
+          "high_hz": 136694000,
+          "mode": "CW",
+          "description": "carrier wave"
+        }
+      ]
+    },
+    "5580": {
+      "name": "PROSPERO",
+      "channels": [
+        {
+          "low_hz": 137560000,
+          "high_hz": 137560000,
+          "mode": "FSK",
+          "description": "Mode V PCM 2048 bit/s"
+        }
+      ]
+    },
+    "5680": {
+      "name": "OPS 7898 (NRL P/L 172)",
+      "channels": [
+        {
+          "low_hz": 137079000,
+          "high_hz": 137079000,
+          "mode": "CW",
+          "description": "carrier wave"
+        }
+      ]
+    },
+    "6235": {
+      "name": "NOAA-2",
+      "channels": [
+        {
+          "low_hz": 136770000,
+          "high_hz": 136770000,
+          "mode": "FM",
+          "description": "Mode V - Telemetry Beacon"
+        },
+        {
+          "low_hz": 137620000,
+          "high_hz": 137620000,
+          "mode": "UNKNOWN",
+          "description": "Carrier transmitted when in sunlight"
+        }
+      ]
+    },
+    "11060": {
+      "name": "TIROS-N",
+      "channels": [
+        {
+          "low_hz": 137770000,
+          "high_hz": 137770000,
+          "mode": "CW",
+          "description": "Mode V"
+        }
+      ]
+    },
+    "11416": {
+      "name": "NOAA 6",
+      "channels": [
+        {
+          "low_hz": 137500000,
+          "high_hz": 137500000,
+          "mode": "CW",
+          "description": "Carrier Wave"
+        }
+      ]
+    },
+    "14154": {
+      "name": "HILAT",
+      "channels": [
+        {
+          "low_hz": 137676000,
+          "high_hz": 137676000,
+          "mode": "FM",
+          "description": "Mode V"
+        }
+      ]
+    },
+    "15427": {
+      "name": "NOAA 9",
+      "channels": [
+        {
+          "low_hz": 136770000,
+          "high_hz": 136770000,
+          "mode": "BPSK",
+          "description": "Beacon"
+        }
+      ]
+    },
+    "18351": {
+      "name": "Eutelsat I F-4",
+      "channels": [
+        {
+          "low_hz": 137141000,
+          "high_hz": 137141000,
+          "mode": "BPSK",
+          "description": "BPSK"
+        },
+        {
+          "low_hz": 137141000,
+          "high_hz": 137141000,
+          "mode": "CW",
+          "description": "carrier wave"
+        }
+      ]
+    },
+    "22491": {
+      "name": "OXP-1",
+      "channels": [
+        {
+          "low_hz": 137050000,
+          "high_hz": 137050000,
+          "mode": "PSK",
+          "description": "137.05 PCM/PSK 1200 bps HDLC"
+        }
+      ]
+    },
+    "25338": {
+      "name": "NOAA 15",
+      "channels": [
+        {
+          "low_hz": 137350000,
+          "high_hz": 137350000,
+          "mode": "DSB",
+          "description": "Direct Sounder Broadcast"
+        }
+      ]
+    },
+    "25544": {
+      "name": "ISS",
+      "channels": [
+        {
+          "low_hz": 130167000,
+          "high_hz": 130167000,
+          "mode": "FMN",
+          "description": "VHF-2 Soyuz Communication - FMN"
+        },
+        {
+          "low_hz": 137625700,
+          "high_hz": 137625700,
+          "mode": "CW",
+          "description": "Mystery transmitter 137.6257MHz"
+        },
+        {
+          "low_hz": 139208000,
+          "high_hz": 139208000,
+          "mode": "FMN",
+          "description": "Suit 3"
+        }
+      ]
+    },
+    "25984": {
+      "name": "ORBCOMM FM 36",
+      "channels": [
+        {
+          "low_hz": 137440000,
+          "high_hz": 137440000,
+          "mode": "DPSK",
+          "description": "Orbcomm Mode V"
+        },
+        {
+          "low_hz": 137560000,
+          "high_hz": 137560000,
+          "mode": "OQPSK",
+          "description": "Ground station link"
+        }
+      ]
+    },
+    "26546": {
+      "name": "MegSat-1",
+      "channels": [
+        {
+          "low_hz": 137905000,
+          "high_hz": 137905000,
+          "mode": "FM",
+          "description": "Mode V - FM"
+        }
+      ]
+    },
+    "28371": {
+      "name": "SaudiSat 2",
+      "channels": [
+        {
+          "low_hz": 137513000,
+          "high_hz": 137513000,
+          "mode": "FM",
+          "description": "Mode V TLM"
+        }
+      ]
+    },
+    "28650": {
+      "name": "HAMSAT",
+      "channels": [
+        {
+          "low_hz": 137200000,
+          "high_hz": 137200000,
+          "mode": "PSK",
+          "description": "Mode V - PSK Telemetry"
+        }
+      ]
+    },
+    "28654": {
+      "name": "NOAA 18",
+      "channels": [
+        {
+          "low_hz": 137350000,
+          "high_hz": 137350000,
+          "mode": "DSB",
+          "description": "Direct Sounder Broadcast"
+        },
+        {
+          "low_hz": 137912500,
+          "high_hz": 137912500,
+          "mode": "FSK",
+          "description": "APT IQ Recording"
+        }
+      ]
+    },
+    "29499": {
+      "name": "METOP-A",
+      "channels": [
+        {
+          "low_hz": 137100000,
+          "high_hz": 137100000,
+          "mode": "LRPT",
+          "description": "LRPT 1"
+        },
+        {
+          "low_hz": 137912500,
+          "high_hz": 137912500,
+          "mode": "LRPT",
+          "description": "LRPT 9"
+        }
+      ]
+    },
+    "33591": {
+      "name": "NOAA 19",
+      "channels": [
+        {
+          "low_hz": 137770000,
+          "high_hz": 137770000,
+          "mode": "DSB",
+          "description": "Direct Sounder Broadcast"
+        },
+        {
+          "low_hz": 137932000,
+          "high_hz": 137932000,
+          "mode": "FM",
+          "description": "137.932"
+        }
+      ]
+    },
+    "35865": {
+      "name": "METEOR M-1",
+      "channels": [
+        {
+          "low_hz": 137097000,
+          "high_hz": 137097000,
+          "mode": "LRPT",
+          "description": "Mode V - LRPT Transmitter (QPSK Modulation)"
+        }
+      ]
+    },
+    "40069": {
+      "name": "METEOR M-2",
+      "channels": [
+        {
+          "low_hz": 137100000,
+          "high_hz": 137100000,
+          "mode": "LRPT",
+          "description": "LRPT 1"
+        }
+      ]
+    },
+    "40086": {
+      "name": "ORBCOMM FM109",
+      "channels": [
+        {
+          "low_hz": 137250000,
+          "high_hz": 137250000,
+          "mode": "FM",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "40087": {
+      "name": "ORBCOMM FM107",
+      "channels": [
+        {
+          "low_hz": 137250000,
+          "high_hz": 137250000,
+          "mode": "UNKNOWN",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "41179": {
+      "name": "Orbcomm FM114",
+      "channels": [
+        {
+          "low_hz": 137288000,
+          "high_hz": 137288000,
+          "mode": "FM",
+          "description": "Telemetry"
+        },
+        {
+          "low_hz": 137740000,
+          "high_hz": 137740000,
+          "mode": "FM",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "41182": {
+      "name": "Orbcomm FM110",
+      "channels": [
+        {
+          "low_hz": 137288000,
+          "high_hz": 137288000,
+          "mode": "FM",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "41183": {
+      "name": "ORBCOMM FM118",
+      "channels": [
+        {
+          "low_hz": 137288000,
+          "high_hz": 137288000,
+          "mode": "FM",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "41184": {
+      "name": "Orbcomm FM112",
+      "channels": [
+        {
+          "low_hz": 137663000,
+          "high_hz": 137663000,
+          "mode": "FM",
+          "description": "Telemetry"
+        },
+        {
+          "low_hz": 137800000,
+          "high_hz": 137800000,
+          "mode": "FM",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "41185": {
+      "name": "Orbcomm FM113",
+      "channels": [
+        {
+          "low_hz": 137663000,
+          "high_hz": 137663000,
+          "mode": "FM",
+          "description": "Telemetry"
+        },
+        {
+          "low_hz": 137800000,
+          "high_hz": 137800000,
+          "mode": "FM",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "41187": {
+      "name": "Orbcomm FM108",
+      "channels": [
+        {
+          "low_hz": 137460000,
+          "high_hz": 137460000,
+          "mode": "FM",
+          "description": "Telemetry"
+        },
+        {
+          "low_hz": 137713000,
+          "high_hz": 137713000,
+          "mode": "FM",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "41188": {
+      "name": "Orbcomm FM117",
+      "channels": [
+        {
+          "low_hz": 137460000,
+          "high_hz": 137460000,
+          "mode": "FM",
+          "description": "Telemetry"
+        },
+        {
+          "low_hz": 137713000,
+          "high_hz": 137713000,
+          "mode": "FM",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "41189": {
+      "name": "Orbcomm FM116",
+      "channels": [
+        {
+          "low_hz": 137663000,
+          "high_hz": 137663000,
+          "mode": "FM",
+          "description": "Telemetry"
+        },
+        {
+          "low_hz": 137800000,
+          "high_hz": 137800000,
+          "mode": "FM",
+          "description": "Telemetry"
+        }
+      ]
+    },
+    "57166": {
+      "name": "METEOR M2-3",
+      "channels": [
+        {
+          "low_hz": 137100000,
+          "high_hz": 137100000,
+          "mode": "FSK",
+          "description": "LRPT IQ recording usage"
+        },
+        {
+          "low_hz": 137100000,
+          "high_hz": 137100000,
+          "mode": "LRPT",
+          "description": "LRPT S-E RHCP D 80 kbps"
+        },
+        {
+          "low_hz": 137900000,
+          "high_hz": 137900000,
+          "mode": "FSK",
+          "description": "LRPT IQ recording usage"
+        },
+        {
+          "low_hz": 137900000,
+          "high_hz": 137900000,
+          "mode": "LRPT",
+          "description": "LRPT S-E RHCP D 80 kbps"
+        },
+        {
+          "low_hz": 137912500,
+          "high_hz": 137912500,
+          "mode": "LRPT",
+          "description": "LRPT S-E RHCP D 80 kbps"
+        }
+      ]
+    },
+    "58023": {
+      "name": "PRETTY",
+      "channels": [
+        {
+          "low_hz": 137740000,
+          "high_hz": 137740000,
+          "mode": "GFSK",
+          "description": "Mode V - TLM"
+        }
+      ]
+    },
+    "59051": {
+      "name": "METEOR M2-4",
+      "channels": [
+        {
+          "low_hz": 137100000,
+          "high_hz": 137100000,
+          "mode": "FSK",
+          "description": "LRPT IQ recording usage"
+        },
+        {
+          "low_hz": 137100000,
+          "high_hz": 137100000,
+          "mode": "LRPT",
+          "description": "LRPT S-E RHCP D 72 kbps"
+        },
+        {
+          "low_hz": 137900000,
+          "high_hz": 137900000,
+          "mode": "FSK",
+          "description": "LRPT IQ recording usage"
+        },
+        {
+          "low_hz": 137900000,
+          "high_hz": 137900000,
+          "mode": "LRPT",
+          "description": "LRPT S-E RHCP D 72 kbps"
+        },
+        {
+          "low_hz": 137912500,
+          "high_hz": 137912500,
+          "mode": "LRPT",
+          "description": "LRPT S-E RHCP D 80 kbps"
+        }
+      ]
+    },
+    "60089": {
+      "name": "SVOM",
+      "channels": [
+        {
+          "low_hz": 137710000,
+          "high_hz": 137710000,
+          "mode": "FM",
+          "description": "Mode V - Transmitter 1"
+        },
+        {
+          "low_hz": 137720000,
+          "high_hz": 137720000,
+          "mode": "FM",
+          "description": "Mode V - Transmitter 2"
+        },
+        {
+          "low_hz": 137730000,
+          "high_hz": 137730000,
+          "mode": "FM",
+          "description": "Mode V - Transmitter 3"
+        },
+        {
+          "low_hz": 137740000,
+          "high_hz": 137740000,
+          "mode": "FM",
+          "description": "Mode V - Transmitter 4"
+        },
+        {
+          "low_hz": 137750000,
+          "high_hz": 137750000,
+          "mode": "FM",
+          "description": "Mode V - Transmitter 5"
+        },
+        {
+          "low_hz": 137760000,
+          "high_hz": 137760000,
+          "mode": "FM",
+          "description": "Mode V - Transmitter 6"
+        },
+        {
+          "low_hz": 137770000,
+          "high_hz": 137770000,
+          "mode": "FM",
+          "description": "Mode V - Transmitter 7"
+        },
+        {
+          "low_hz": 137780000,
+          "high_hz": 137780000,
+          "mode": "FM",
+          "description": "Mode V - Transmitter 8"
+        }
+      ]
+    },
+    "60478": {
+      "name": "WREN-1",
+      "channels": [
+        {
+          "low_hz": 137925000,
+          "high_hz": 137925000,
+          "mode": "LoRa",
+          "description": "On-board Whereabouts Locator (OWL)"
+        }
+      ]
+    },
+    "66756": {
+      "name": "Mauve",
+      "channels": [
+        {
+          "low_hz": 137925000,
+          "high_hz": 137925000,
+          "mode": "LoRa",
+          "description": "LoRa Beacon"
+        }
+      ]
+    },
+    "98222": {
+      "name": "ATHENE-1",
+      "channels": [
+        {
+          "low_hz": 137000000,
+          "high_hz": 138000000,
+          "mode": "UNKNOWN",
+          "description": "Mode V - Transmitter"
+        }
+      ]
+    },
+    "98528": {
+      "name": "CyBEEsat",
+      "channels": [
+        {
+          "low_hz": 137500000,
+          "high_hz": 137500000,
+          "mode": "GMSK",
+          "description": "Mode V - GMSK1k2"
+        }
+      ]
+    }
+  }
+}

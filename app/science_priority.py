@@ -10,6 +10,8 @@ CATALOG_PATH = (
     / "config"
     / "science_catalog.json"
 )
+VHF_TRIAL_PATH = CATALOG_PATH.with_name("vhf_trial_channels.json")
+VHF_TRIAL_SCORE = 65
 
 METEOR_IDS = {57166, 59051}
 
@@ -38,6 +40,15 @@ def load_catalog():
         raise ValueError("Unsupported science catalog version")
 
     return catalog["satellites"]
+
+
+@lru_cache(maxsize=1)
+def load_vhf_trials():
+    with VHF_TRIAL_PATH.open() as handle:
+        trials = json.load(handle)
+    if trials.get("schema_version") != 1:
+        raise ValueError("Unsupported VHF trial catalog version")
+    return trials["satellites"]
 
 
 def normalize_mode(value):
@@ -159,6 +170,15 @@ def science_priority(task, *, event_active=False):
 
     if "ORBCOMM" in name or "ORBCOMM" in modes:
         return ORBCOMM_SCORE
+
+    # A catalog's "active" flag is not proof of a signal or science data.
+    # Try exact narrowband VHF channels below confirmed science targets.
+    trial = load_vhf_trials().get(str(norad), {})
+    for channel in trial.get("channels", []):
+        low = channel["low_hz"]
+        high = channel["high_hz"]
+        if high - low <= 25_000 and low - 15_000 <= frequency <= high + 15_000:
+            return VHF_TRIAL_SCORE
 
     if modes and modes <= {"LORA"}:
         return UNKNOWN_LORA_SCORE

@@ -3,6 +3,7 @@ import unittest
 from app.science_priority import (
     science_priority,
     load_catalog,
+    load_vhf_trials,
 )
 
 
@@ -18,6 +19,14 @@ class SciencePriorityTests(unittest.TestCase):
 
     def test_catalog_loads(self):
         self.assertEqual(len(load_catalog()), 17)
+
+    def test_vhf_trial_catalog_does_not_claim_verified_science(self):
+        trials = load_vhf_trials()
+        self.assertGreaterEqual(len(trials), 50)
+        self.assertEqual(science_priority(self.task(58023, 137740000, ["GFSK"])), 65)
+        self.assertEqual(science_priority(self.task(5485, 136694000, ["CW"])), 65)
+        self.assertEqual(science_priority(self.task(41182, 137288000, ["ORBCOMM"], "ORBCOMM FM110")), 0)
+        self.assertEqual(science_priority(self.task(98222, 137500000, ["UNKNOWN"])), 30)
 
     def test_meteor_m2_3(self):
         self.assertEqual(
