@@ -147,6 +147,35 @@ class PublicMetadata:
             for row in json.loads(path.read_text()):
                 add(row, "SatNOGS")
 
+    def pass_bearings(self, norad, arrival, departure):
+        """Return predicted bearings at the recorded pass boundaries."""
+        records = self.catalog.get(norad, ())
+        if not records:
+            return None
+        midpoint = arrival + (departure - arrival) / 2
+        epoch, row, source = min(
+            records, key=lambda item: abs((midpoint - item[0]).total_seconds())
+        )
+        if abs((midpoint - epoch).total_seconds()) > 86400:
+            return None
+        try:
+            key = (norad, epoch, source)
+            if key not in self.models:
+                omm = dict(row)
+                omm["EPOCH"] = epoch.strftime("%Y-%m-%dT%H:%M:%S.%f")
+                self.models[key] = EarthSatellite.from_omm(self.ts, omm)
+            relative = self.models[key] - self.observer
+            bearings = []
+            for instant in (arrival, departure):
+                position = relative.at(self.ts.from_datetime(instant))
+                _, azimuth, _ = position.altaz()
+                if position.message or not math.isfinite(azimuth.degrees):
+                    return None
+                bearings.append(round(azimuth.degrees, 2))
+            return bearings
+        except (ValueError, KeyError, TypeError, ArithmeticError):
+            return None
+
     def orbital(self, norad, received, frequency):
         records = self.catalog.get(norad, [])
 

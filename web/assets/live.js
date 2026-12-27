@@ -58,6 +58,16 @@ function setTime(){
 }
 const clock = t => t ? formatter.format(t*1000) : '—';
 const stamp = t => t ? dayFormat.format(t*1000)+' · '+clock(t) : '—';
+const utcPassTime = value => {
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? new Date(time).toISOString().replace('T',' ').replace('Z',' UTC') : '—';
+};
+const resultPassLine = pass => pass
+  ? (pass.from && pass.to ? 'From '+pass.from+' to '+pass.to : 'Direction unavailable')+
+    ' - Arrival '+utcPassTime(pass.arrival)+
+    ' - Peak '+(Number.isFinite(pass.peak)?pass.peak.toFixed(1)+'°':'—')+
+    ' - Departure '+utcPassTime(pass.departure)
+  : 'Direction unavailable - Arrival — - Peak — - Departure —';
 function sync(){
   if(!data) return;
   const age=Math.floor(Date.now()/1000)-data.generated;
@@ -150,7 +160,7 @@ function build(){
     results:data.results.map(r=>({...r,key:'r'+r.id,start:r.decoded,end:null,status:r.publication,
       sub:'Message #'+r.id+' · Target NORAD '+r.norad,detail:r.summary||'No approved summary',extra:'IQ #'+r.segment,
       lines:[outputLine(r),'Received '+stamp(r.time)+' · Decoded '+stamp(r.decoded)+' · Pages confirmed '+stamp(r.confirmed),
-      'Session #'+r.session+' · IQ #'+r.segment]})),
+      'Session #'+r.session+' · IQ #'+r.segment,resultPassLine(r.pass)]})),
     errors:[...history.filter(s=>s.error||Object.keys(s.issues).length||['failed','expired','cancelled'].includes(s.status)),
       ...jobs.filter(j=>!j.retry && j.error!=='Audio review disabled' && ['failed','unsupported'].includes(j.status))].sort((a,b)=>b.start-a.start)};
   timeline();

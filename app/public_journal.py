@@ -93,6 +93,27 @@ def number(value):
         return None
 
 
+@lru_cache(maxsize=2)
+def pass_metadata(config_path, refresh_hour):
+    from app.public_metadata import PublicMetadata
+    return PublicMetadata(config_path)
+
+
+@lru_cache(maxsize=2048)
+def pass_bearings(config_path, refresh_hour, norad, rise, setting):
+    from app.public_metadata import timestamp
+    return pass_metadata(config_path, refresh_hour).pass_bearings(
+        norad, timestamp(rise), timestamp(setting)
+    )
+
+
+def cardinal(azimuth):
+    if azimuth is None:
+        return None
+    return ("North", "North East", "East", "South East", "South",
+            "South West", "West", "North West")[int((azimuth % 360 + 22.5) // 45) % 8]
+
+
 from app.pass_window import live_window
 
 
@@ -159,7 +180,7 @@ def decoder_metrics(work, generated):
     return stats
 
 
-def snapshot(path, now, receiver, planner=None):
+def snapshot(path, now, receiver, planner=None, config_path=None):
     """Take a consistent short SQLite snapshot, then classify outside the lock."""
     now = now.astimezone(timezone.utc)
     lo, hi = [(now + timedelta(days=d)).isoformat() for d in (-1, 1)]
@@ -210,6 +231,12 @@ def snapshot(path, now, receiver, planner=None):
                AND json_extract(c.metadata,'$.capture_mode')='live'
              ORDER BY m.created_at DESC
         """, (lo,)).fetchall()
+        passes = db.execute("""
+            SELECT norad_id,rise_at,set_at,max_elevation_deg
+              FROM satellite_passes
+             WHERE rise_at<? AND set_at>=?
+             ORDER BY rise_at
+        """, (hi, lo)).fetchall()
         tasks = db.execute("""
             SELECT norad_id,satellite_name,center_frequency_hz AS frequency_hz,rise_at,
                    set_at,max_elevation_deg,transmitters
@@ -301,6 +328,9 @@ def snapshot(path, now, receiver, planner=None):
                       and (not t["set"] or t["set"] > start)]
             event["issues"].update(gaps(active, by_segment[part["id"]],
                                         event["hz"], part["sample_rate_hz"]))
+    passes_by_norad = defaultdict(list)
+    for passage in passes:
+        passes_by_norad[passage["norad_id"]].append(passage)
     results = []
     for row in messages:
         approved = public_telemetry(row)
@@ -310,6 +340,23 @@ def snapshot(path, now, receiver, planner=None):
                       name=row["satellite_name"], norad=row["norad_id"], hz=number(row["frequency_hz"]),
                       time=stamp(row["captured_at"]), decoded=stamp(row["created_at"]),
                       publication=state, confirmed=stamp(row["confirmed_at"]))
+        received = stamp(row["captured_at"])
+        passage = next((p for p in passes_by_norad[row["norad_id"]]
+                        if stamp(p["rise_at"]) <= received <= stamp(p["set_at"])), None)
+        if passage:
+            details = {"arrival": passage["rise_at"],
+                       "departure": passage["set_at"],
+                       "peak": number(passage["max_elevation_deg"])}
+            if config_path:
+                try:
+                    bearings = pass_bearings(str(config_path), int(now.timestamp()) // 3600,
+                                             row["norad_id"], passage["rise_at"], passage["set_at"])
+                    if bearings:
+                        details["from"] = cardinal(bearings[0])
+                        details["to"] = cardinal(bearings[1])
+                except (OSError, ValueError, TypeError, KeyError, ArithmeticError):
+                    pass
+            result["pass"] = details
         if approved and row["message_id"]:
             result["summary"] = public_message(row, False)["decoded_message"]
         results.append(result)

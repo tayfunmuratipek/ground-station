@@ -1107,7 +1107,8 @@ def publish_cycle(queue, cache, read, args):
             if not isinstance(sdr, dict):
                 sdr = {}
             planner = live_planner(audio_review_enabled=sdr.get("audio_review_enabled") is True)
-            publish_journal(cache, snapshot(queue.path, now, status, planner=planner))
+            publish_journal(cache, snapshot(queue.path, now, status, planner=planner,
+                                            config_path=args.station_config))
         except (sqlite3.Error, OSError, ValueError, subprocess.SubprocessError) as error:
             if not args.watch:
                 raise

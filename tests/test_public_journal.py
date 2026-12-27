@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import tempfile
@@ -40,6 +40,35 @@ class JournalTests(unittest.TestCase):
         self.assertNotIn("secret",json.dumps(d))
         self.assertNotIn("secret",reason("secret"))
         self.assertIn("Mobitex",reason("No module named 'tnc_nx'"))
+
+    @patch("app.public_journal.pass_bearings", return_value=[2, 134])
+    def test_result_includes_recorded_pass_and_predicted_direction(self, bearings):
+        now = datetime.now(timezone.utc)
+        rise = (now - timedelta(minutes=2)).isoformat()
+        setting = (now + timedelta(minutes=3)).isoformat()
+        database.create_capture_session({
+            "start_at": rise, "end_at": setting,
+            "center_frequency_hz": 137800000, "low_hz": 137780000,
+            "high_hz": 137820000, "bandwidth_hz": 40000,
+            "capture_mode": "live",
+        }, "pass-session")
+        database.save_satellite_passes([{
+            "norad_id": 41189, "satellite": "ORBCOMM FM116",
+            "rise": rise, "set": setting, "max_elevation_deg": 29.6,
+        }])
+        message_id = database.save_message({
+            "norad_id": 41189, "satellite_name": "ORBCOMM FM116",
+            "captured_at": now.isoformat(), "capture_session_key": "pass-session",
+            "frequency_hz": 137800000, "decoder": "orbcomm", "protocol": "ORBCOMM",
+            "decode_status": "decoded", "metadata": {},
+        })
+        data = snapshot(self.db, now, "online", Mock(), config_path="/test/config.json")
+        result = next(r for r in data["results"] if r["id"] == message_id)
+        self.assertEqual(result["pass"], {
+            "arrival": rise, "departure": setting, "peak": 29.6,
+            "from": "North", "to": "South East",
+        })
+        bearings.assert_called_once()
 
     def test_fallback_is_counted_once_and_context_is_preserved(self):
         now = datetime.now(timezone.utc)
