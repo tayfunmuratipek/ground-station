@@ -899,11 +899,15 @@ function renderPassTrack(track) {
       <circle cx="150" cy="150" r="130" fill="none" stroke="currentColor" opacity=".35"/>
       <circle cx="150" cy="150" r="87" fill="none" stroke="currentColor" opacity=".2"/>
       <circle cx="150" cy="150" r="43" fill="none" stroke="currentColor" opacity=".2"/>
-      <text x="150" y="14" text-anchor="middle">N</text><text x="286" y="154" text-anchor="middle">E</text>
-      <text x="150" y="294" text-anchor="middle">S</text><text x="14" y="154" text-anchor="middle">W</text>
+      <text class="pass-cardinal" x="150" y="14" text-anchor="middle">N</text><text class="pass-cardinal" x="286" y="154" text-anchor="middle">E</text>
+      <text class="pass-cardinal" x="150" y="294" text-anchor="middle">S</text><text class="pass-cardinal" x="14" y="154" text-anchor="middle">W</text>
       <path d="${path}" fill="none" stroke="currentColor" stroke-width="3"/>
       ${marker(points[0], '1')}${marker(peak, '2')}${marker(points.at(-1), '3')}
-    </svg><p class="panel-note">1 Arrival ${esc(date(points[0][0]))} · 2 Peak ${esc(Number(peak[2]).toFixed(1))}° · 3 Departure ${esc(date(points.at(-1)[0]))}</p>
+    </svg><div class="pass-track-times">
+      <div>1 Arrival ${esc(date(points[0][0]))}</div>
+      <div>2 Peak ${esc(Number(peak[2]).toFixed(1))}°</div>
+      <div>3 Departure ${esc(date(points.at(-1)[0]))}</div>
+    </div>
     <p class="panel-note">Predicted from orbital elements · outer circle is the horizon, center is overhead.</p>
   </article>`;
 }

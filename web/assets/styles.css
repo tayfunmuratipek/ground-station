@@ -88,6 +88,8 @@ footer{display:flex;justify-content:space-between;padding:24px 2px 30px;color:#6
 .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
 .detail-grid .panel{min-width:0}
 .pass-track-panel svg{display:block;width:min(100%,360px);margin:auto;color:#67d4e4;font-size:12px}
+.pass-track-panel .pass-cardinal{fill:#fff}
+.pass-track-times{display:grid;gap:6px;color:#c5d5e8;line-height:1.5}
 .detail-grid h2{margin:4px 0 12px}
 .span-two{grid-column:1/-1}
 .payload-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
