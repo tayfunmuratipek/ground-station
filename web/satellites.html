@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>Satellites Heard · Ground Station</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css?v=20261228-satellites">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">GS</span><span><strong>GROUND STATION</strong><small>SDR · TELEMETRY · ARCHIVE</small></span></a>
+      <div class="top-right"><a class="back-link" style="margin:0" href="archive.html">Message archive</a><span>SATELLITES HEARD</span></div>
+    </header>
+    <main>
+      <section class="page-heading">
+        <div class="eyebrow">RECEPTION DIRECTORY</div>
+        <h1>Satellites <span>heard</span></h1>
+        <p>Every distinct satellite identifier in the public message archive, listed alphabetically.</p>
+        <a class="back-link" href="./">← Back to dashboard</a>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><div class="eyebrow">SATELLITE DIRECTORY</div><h2 id="satellites-count">Loading satellites…</h2></div></div>
+        <div id="satellites-list" class="satellite-directory"><div class="empty">Loading satellite list…</div></div>
+        <p id="satellites-status" role="status"></p>
+      </section>
+      <footer><span>GROUND STATION / OPEN TELEMETRY PROJECT</span><span>Public data · UTC timestamps</span></footer>
+    </main>
+  </div>
+  <script src="assets/app.js?v=20261228-satellites" defer></script>
+  <script src="assets/satellites.js?v=20261228-satellites" defer></script>
+</body>
+</html>

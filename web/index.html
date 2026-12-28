@@ -7,7 +7,7 @@
   <meta name="description" content="Multi-satellite SDR ground station telemetry and reception dashboard.">
   <title>Ground Station · Telemetry</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/styles.css?v=20261224-audio1">
+  <link rel="stylesheet" href="assets/styles.css?v=20261228-satellites">
   <link rel="stylesheet" href="assets/observations.css?v=20261224-audio1">
 </head>
 <body>
@@ -39,7 +39,7 @@
       <section class="metrics" aria-label="Station metrics">
         <article class="metric-card"><div class="metric-label">RECEIVER STATUS</div><div class="metric-value" id="receiver-status">—</div><div class="metric-foot" id="receiver-detail">Waiting for station data</div></article>
         <article class="metric-card"><div class="metric-label">ARCHIVED MESSAGES</div><div class="metric-value" id="message-count">—</div><div class="metric-foot">One message per satellite pass</div></article>
-        <article class="metric-card"><div class="metric-label">SATELLITES HEARD</div><div class="metric-value" id="satellite-count">—</div><div class="metric-foot">Distinct satellite identifiers</div></article>
+        <a class="metric-card metric-link" href="satellites.html"><div class="metric-label">SATELLITES HEARD</div><div class="metric-value" id="satellite-count">—</div><div class="metric-foot">Browse all satellites →</div></a>
         <article class="metric-card"><div class="metric-label">LAST CONTACT</div><div class="metric-value compact" id="last-contact">—</div><div class="metric-foot" id="last-contact-relative">No reception recorded</div></article>
       </section>
 

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>Satellite Receptions · Ground Station</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css?v=20261228-satellites">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">GS</span><span><strong>GROUND STATION</strong><small>SDR · TELEMETRY · ARCHIVE</small></span></a>
+      <div class="top-right"><a class="back-link" style="margin:0" href="archive.html">Message archive</a><span>SATELLITE RECEPTIONS</span></div>
+    </header>
+    <main>
+      <section class="page-heading">
+        <div class="eyebrow">SATELLITE HISTORY</div>
+        <h1 id="satellite-title">Loading <span>receptions…</span></h1>
+        <p id="satellite-summary">Passes and messages received by this station.</p>
+        <a class="back-link" href="satellites.html">← All satellites</a>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><div class="eyebrow">RECEIVED PASSES</div><h2 id="satellite-pass-count">Loading archive…</h2></div></div>
+        <div id="satellite-pass-list" class="message-list"><div class="empty">Loading messages…</div></div>
+        <button id="satellite-more" class="filter-input" type="button" hidden>Load more</button>
+        <p id="satellite-status" role="status"></p>
+      </section>
+      <footer><span>GROUND STATION / OPEN TELEMETRY PROJECT</span><span>Public data · UTC timestamps</span></footer>
+    </main>
+  </div>
+  <script src="assets/app.js?v=20261228-satellites" defer></script>
+  <script src="assets/satellites.js?v=20261228-satellites" defer></script>
+</body>
+</html>

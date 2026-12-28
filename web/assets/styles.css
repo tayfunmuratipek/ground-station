@@ -25,6 +25,10 @@ body{margin:0;background:radial-gradient(ellipse at 18% 0%,#14243a 0,transparent
 .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
 .metric-card,.panel{background:linear-gradient(145deg,rgba(18,30,48,.96),rgba(12,21,35,.96));border:1px solid var(--line);border-radius:14px}
 .metric-card{padding:18px 19px;min-height:119px}
+.metric-link{display:block;color:inherit;text-decoration:none;transition:border-color .15s,background .15s,transform .15s}
+.metric-link:hover{border-color:#43869b;background:#11243a;transform:translateY(-2px)}
+.metric-link:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.metric-link .metric-foot{color:var(--cyan)}
 .metric-label{font-size:9px;letter-spacing:1.5px;color:var(--muted);font-weight:700}
 .metric-value{font-size:29px;font-weight:700;letter-spacing:-.8px;margin:7px 0 0}
 .metric-value.compact{font-size:20px;padding-top:5px}
@@ -306,8 +310,15 @@ footer{display:flex;justify-content:space-between;padding:24px 2px 30px;color:#6
 .operations-link span{font-size:12px;color:#b7cde0}
 .operations-link b{margin-left:auto;font-size:13px}
 
-:is(#message-list,#archive-list){grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
-:is(#message-list,#archive-list) .pass-card{display:flex;flex-direction:column;gap:6px;padding:18px}
+:is(#message-list,#archive-list,#satellite-pass-list){grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+:is(#message-list,#archive-list,#satellite-pass-list) .pass-card{display:flex;flex-direction:column;gap:6px;padding:18px}
+.satellite-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px}
+.satellite-directory-link{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0;padding:16px 38px 16px 17px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--text);text-decoration:none}
+.satellite-directory-link:hover{border-color:#43869b;background:#11243a}
+.satellite-directory-link:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.satellite-directory-link strong{font-size:13px;overflow-wrap:anywhere}
+.satellite-directory-link span,.satellite-directory-link small{color:var(--muted);font-size:11px}
+.satellite-directory-link b{position:absolute;right:17px;top:15px;color:var(--cyan)}
 .pass-card .card-open{margin-top:auto}
 .pass-date,.pass-reading summary span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .pass-reading{border:1px solid var(--line);border-radius:12px;background:var(--panel2);margin-bottom:10px}
