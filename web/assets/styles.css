@@ -87,9 +87,30 @@ footer{display:flex;justify-content:space-between;padding:24px 2px 30px;color:#6
 .filter-input{width:min(330px,48%);background:#0b1524;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:10px 12px;font:inherit;font-size:11px}
 .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
 .detail-grid .panel{min-width:0}
-.pass-track-panel svg{display:block;width:min(100%,360px);margin:auto;color:#67d4e4;font-size:12px}
-.pass-track-panel .pass-cardinal{fill:#fff}
-.pass-track-times{display:grid;gap:6px;color:#c5d5e8;line-height:1.5}
+.pass-track-chart{max-width:660px;margin:12px auto 22px;padding:12px 12px 18px;border:1px solid #444;border-radius:20px;background:#303030}
+.pass-track-chart svg{display:block;width:min(100%,550px);margin:auto;overflow:visible}
+.pass-track-south{fill:#385143;opacity:.5}
+.pass-track-ring{fill:none;stroke:#626262;stroke-width:1.5}
+.pass-track-axis{fill:none;stroke:#777;stroke-width:1.5;stroke-dasharray:6 7;opacity:.8}
+.pass-track-cardinal{fill:#fff;font-size:17px;font-weight:700}
+.pass-track-altitude{fill:#bbb;font-size:15px}
+.pass-track-zenith{fill:#fff}
+.pass-track-route{fill:none;stroke:#4189ff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.pass-track-label{font-size:15px;font-weight:700}
+.pass-track-label-start{fill:#10a956}
+.pass-track-label-peak{fill:#4189ff}
+.pass-track-label-end{fill:#f04444}
+.pass-track-start{fill:#10a956;background:#10a956}
+.pass-track-peak{fill:#4189ff;background:#4189ff}
+.pass-track-end{fill:#f04444;background:#f04444}
+.pass-track-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 18px;color:#d4d4d4;font-size:12px}
+.pass-track-legend span{display:inline-flex;align-items:center;gap:6px}
+.pass-track-legend i{display:inline-block;width:10px;height:10px;border-radius:50%}
+.pass-track-table-wrap{overflow-x:auto}
+.pass-track-table{width:100%;border-collapse:collapse;text-align:left;font-size:12px;white-space:nowrap}
+.pass-track-table th,.pass-track-table td{padding:9px 10px;border-bottom:1px solid var(--line)}
+.pass-track-table thead th{color:#fff;font-weight:700}
+.pass-track-table tbody th{color:var(--text);font-weight:500}
 .detail-grid h2{margin:4px 0 12px}
 .span-two{grid-column:1/-1}
 .payload-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
