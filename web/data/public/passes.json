@@ -2,6 +2,54 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:66756",
+      "start": 1798499306,
+      "end": 1798499743,
+      "name": "MAUVE",
+      "items": [
+        {
+          "id": "msg-23710",
+          "received_at": "2026-12-28T23:11:30.758208+00:00",
+          "archive_page": "2026-12-28/page-001-6f89b5c9d4b5bbf613c194b12d635d4d188af185f9331b17c761d6349f7af75d.json",
+          "frequency_hz": 137925000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 88,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-23711",
+          "received_at": "2026-12-28T23:11:17.439296+00:00",
+          "archive_page": "2026-12-28/page-001-6f89b5c9d4b5bbf613c194b12d635d4d188af185f9331b17c761d6349f7af75d.json",
+          "frequency_hz": 137925000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 88,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:44530",
       "start": 1798487002,
       "end": 1798487383,

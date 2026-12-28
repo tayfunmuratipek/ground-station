@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "messages": [
+    {
+      "id": "msg-23710",
+      "received_at": "2026-12-28T23:11:30.758208+00:00",
+      "satellite": {
+        "name": "MAUVE",
+        "norad_id": 66756
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 88,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 88,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+      "payload_hex": "040000016DF108010C0D0C74000002000000707000049309C41FFE00A40276027201FD01F5003D5913B4BACD08E4AA15BB1EA4630100F80705008432F1FF02D1000000000000000000D5010000040200006D00FB0C009942",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798499306,
+        1798499743
+      ]
+    },
+    {
+      "id": "msg-23711",
+      "received_at": "2026-12-28T23:11:17.439296+00:00",
+      "satellite": {
+        "name": "MAUVE",
+        "norad_id": 66756
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 88,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 88,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+      "payload_hex": "040000015FF108010C0D0C7400000300FAFF707000049309C41FFE00A40276027201FD01F5003D5913B4BACD08E4AA15BB1EA4630100F80705008432F1FF02D1000000000000000000D5010000040200006D00FB0C004B5F",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798499306,
+        1798499743
+      ]
+    }
+  ]
+}
