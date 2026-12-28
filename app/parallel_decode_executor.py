@@ -146,6 +146,9 @@ class ParallelDecodeExecutor:
         if stop_event is not None and stop_event.is_set():
             return report
 
+        if not self.ready():
+            return report
+
         now = time.monotonic()
 
         if now - self.last_maintenance >= 10:
@@ -164,9 +167,6 @@ class ParallelDecodeExecutor:
                     logger.exception("IQ cleanup deferred")
 
             self.last_maintenance = now
-
-        if not self.ready():
-            return report
 
         slots = self.max_workers - len(self.active)
 

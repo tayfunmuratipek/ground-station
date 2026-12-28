@@ -49,8 +49,8 @@ class MeteorDispatchPolicyTests(unittest.TestCase):
     def test_parallel_ready_during_meteor_capture(self):
         ready = self.ready_callback("ParallelDecodeExecutor")
 
-        self.assertTrue(ready())
-        self.guard.assert_not_called()
+        self.assertFalse(ready())
+        self.guard.assert_called_once()
 
     def test_parallel_waits_for_catalog(self):
         self.tracker.satellites = {}
@@ -68,7 +68,7 @@ class MeteorDispatchPolicyTests(unittest.TestCase):
 
         self.assertTrue(ready())
 
-    def test_parallel_dispatches_during_meteor_capture(self):
+    def test_parallel_defers_disk_and_decoder_work_during_meteor_capture(self):
         ready = self.ready_callback("ParallelDecodeExecutor")
 
         with patch(
@@ -102,10 +102,37 @@ class MeteorDispatchPolicyTests(unittest.TestCase):
             ):
                 report = executor.execute_once()
 
-            self.assertEqual(report["selected"], 1)
-            self.assertIn(10478, executor.active)
-            pool.return_value.submit.assert_called_once()
-            self.guard.assert_not_called()
+            self.assertEqual(report["selected"], 0)
+            self.assertEqual(executor.active, {})
+            pool.return_value.submit.assert_not_called()
+            db.recover_stale_decode_jobs.assert_not_called()
+            executor.cleanup.assert_not_called()
+            executor.recover_dispatches.assert_not_called()
+            self.guard.assert_called_once()
+
+    def test_schedule_rebuild_waits_for_meteor_recording(self):
+        from app import main
+
+        class TwoWaits:
+            calls = 0
+
+            def is_set(self):
+                return self.calls >= 2
+
+            def wait(self, delay):
+                self.calls += 1
+
+        stop = TwoWaits()
+        with patch.object(main, "run_task", return_value=True) as task, patch.object(
+            main, "meteor_capture_guard", return_value=True
+        ):
+            main.run_maintenance_loop(Mock(), Mock(), stop)
+
+        self.assertEqual(
+            [call.args[0] for call in task.call_args_list],
+            ["Satellite catalog update", "Satellite pass prediction",
+             "Listening schedule generation", "Retention cleanup"],
+        )
 
 
 if __name__ == "__main__":

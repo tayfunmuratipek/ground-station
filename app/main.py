@@ -292,8 +292,8 @@ def start_ground_station():
             config_path=CONFIG_PATH,
             cpu_ids=available_cpus[1:4],
             max_workers=parallel_workers,
-            # Dedicated decoder CPUs remain available during LRPT capture.
-            ready=lambda: bool(tracker.satellites),
+            # Keep decoder disk and SQLite work out of a live LRPT pass.
+            ready=lambda: bool(tracker.satellites) and not meteor_capture_guard(),
             cleanup=partial(
                 reclaim, iq_storage.base_dir, review=True,
                 min_free_bytes=iq_storage.min_free_bytes,
@@ -367,6 +367,11 @@ def run_maintenance_loop(tracker, scheduler, stop_event, raw_dir=None):
     tracker_ready = False
 
     while not stop_event.is_set():
+        # A catalog or schedule rebuild can monopolize the Pi while a
+        # continuous LRPT recording needs uninterrupted USB and disk I/O.
+        if tracker_ready and meteor_capture_guard():
+            stop_event.wait(10)
+            continue
         now = time.monotonic()
         if now >= next_catalog:
             success = run_task(

@@ -3360,13 +3360,7 @@ def start_decode_job(job_id):
 
 def _meteor_frequency_policy(connection, now):
     """Finalize unnecessary M2-3 and M2-4 frequency hypotheses."""
-    connection.execute("""
-        UPDATE decode_jobs
-        SET status='unsupported',
-            last_error='Meteor frequency policy: skipped',
-            next_retry_at=NULL,
-            completed_at=?,
-            updated_at=?
+    eligible = """
         WHERE norad_id IN (57166, 59051)
           AND decoder_name='satdump'
           AND status IN ('pending', 'failed')
@@ -3392,7 +3386,19 @@ def _meteor_frequency_policy(connection, now):
                 )
             )
           )
-    """, (now, now))
+    """
+    # This runs on every decoder poll. An UPDATE that matches no rows still
+    # requests a SQLite writer lock and can stall unrelated capture writes.
+    if connection.execute("SELECT 1 FROM decode_jobs " + eligible + " LIMIT 1").fetchone() is None:
+        return
+    connection.execute("""
+        UPDATE decode_jobs
+        SET status='unsupported',
+            last_error='Meteor frequency policy: skipped',
+            next_retry_at=NULL,
+            completed_at=?,
+            updated_at=?
+    """ + eligible, (now, now))
 
 
 _METEOR_FALLBACK_READY = """

@@ -160,6 +160,15 @@ class MeteorFrequencyPolicyTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual(first, second)
 
+    def test_idle_poll_does_not_request_writer_lock(self):
+        self.insert(1, 137900000, "processing")
+        self.insert(2, 137100000)
+        self.db.commit()
+        statements = []
+        self.db.set_trace_callback(statements.append)
+        self.apply()
+        self.assertFalse(any("UPDATE decode_jobs" in sql for sql in statements))
+
 
 class MeteorM23FrequencyPolicyTests(MeteorFrequencyPolicyTests):
 
