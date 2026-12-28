@@ -87,6 +87,46 @@ class TelegramQueueTests(unittest.TestCase):
         self.assertEqual(self.queue.enroll(self.source, self.chats), 0)
         self.assertEqual(len(self.queue.pending()), 2)
 
+    def test_enrollment_cursor_pages_shared_confirmation_time(self):
+        for message_id in (40, 41, 42):
+            self.publish(message_id)
+        self.assertEqual(self.queue.enroll(self.source, self.chats, limit=2), 4)
+        self.assertEqual(self.queue.enroll(self.source, self.chats, limit=2), 2)
+        self.assertEqual(self.queue.enroll(self.source, self.chats, limit=2), 0)
+        self.assertEqual(len(self.queue.pending()), 6)
+
+    def test_terminal_rows_keep_identity_without_large_message(self):
+        self.publish(43)
+        self.queue.enroll(self.source, self.chats)
+        self.queue.mark_sent(43, self.chats[0], 123)
+        self.queue.mark_skipped(43, self.chats[1])
+        with self.queue.connect() as db:
+            rows = db.execute("""
+                SELECT status, message FROM notification_queue
+                ORDER BY status
+            """).fetchall()
+        self.assertEqual([row["message"] for row in rows], ["{}", "{}"])
+        self.assertEqual(self.queue.enroll(self.source, self.chats), 0)
+        with self.queue.connect() as db:
+            db.execute("""
+                UPDATE notification_queue SET message = ? WHERE status = 'sent'
+            """, ("x" * 10000,))
+        self.assertEqual(self.queue.compact_terminal(), 1)
+        self.assertEqual(self.queue.compact_terminal(), 0)
+
+    def test_existing_queue_recovers_cursor_on_upgrade(self):
+        self.publish(44)
+        self.queue.enroll(self.source, self.chats)
+        with self.queue.connect() as db:
+            db.execute("""
+                DELETE FROM notification_settings
+                WHERE key IN ('last_confirmed_at', 'last_message_id')
+            """)
+        upgraded = TelegramQueue(self.target)
+        self.assertEqual(upgraded.enroll(self.source, self.chats), 0)
+        self.publish(45)
+        self.assertEqual(upgraded.enroll(self.source, self.chats), 2)
+
     def test_recipients_tracked_independently(self):
         self.publish(5)
         self.queue.enroll(self.source, self.chats)

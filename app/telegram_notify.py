@@ -43,6 +43,22 @@ class TelegramQueue:
                 INSERT OR IGNORE INTO notification_settings
                 (key, value) VALUES ('activation_time', ?)
             """, (utc_now(),))
+            last = db.execute("""
+                SELECT confirmed_at, message_id FROM notification_queue
+                ORDER BY confirmed_at DESC, message_id DESC LIMIT 1
+            """).fetchone()
+            activation = db.execute("""
+                SELECT value FROM notification_settings
+                WHERE key = 'activation_time'
+            """).fetchone()[0]
+            db.execute("""
+                INSERT OR IGNORE INTO notification_settings (key, value)
+                VALUES ('last_confirmed_at', ?)
+            """, (last["confirmed_at"] if last else activation,))
+            db.execute("""
+                INSERT OR IGNORE INTO notification_settings (key, value)
+                VALUES ('last_message_id', ?)
+            """, (str(last["message_id"] if last else 0),))
 
     @contextmanager
     def connect(self):
@@ -62,8 +78,27 @@ class TelegramQueue:
                 WHERE key = 'activation_time'
             """).fetchone()[0]
 
-    def enroll(self, source_path, chat_ids):
+    def compact_terminal(self, limit=100):
+        """Discard old attachments after delivery while retaining deduplication keys."""
+        with self.connect() as db:
+            before = db.total_changes
+            db.execute("""
+                UPDATE notification_queue SET message = '{}'
+                WHERE rowid IN (
+                    SELECT rowid FROM notification_queue
+                    WHERE status IN ('sent', 'skipped') AND length(message) > 2
+                    LIMIT ?
+                )
+            """, (limit,))
+            return db.total_changes - before
+
+    def enroll(self, source_path, chat_ids, limit=50):
         from pathlib import Path
+
+        with self.connect() as db:
+            settings = dict(db.execute("SELECT key, value FROM notification_settings"))
+        last_confirmed = settings["last_confirmed_at"]
+        last_id = int(settings["last_message_id"])
 
         uri = Path(source_path).resolve().as_uri() + "?mode=ro"
         source = sqlite3.connect(uri, uri=True, timeout=5)
@@ -77,9 +112,11 @@ class TelegramQueue:
                 JOIN public_publish_batches b
                     ON b.id = q.batch_id
                 WHERE b.confirmed_at IS NOT NULL
-                  AND b.confirmed_at > ?
+                  AND (b.confirmed_at > ? OR
+                       (b.confirmed_at = ? AND q.message_id > ?))
                 ORDER BY b.confirmed_at, q.message_id
-            """, (self.activation_time(),)).fetchall()
+                LIMIT ?
+            """, (last_confirmed, last_confirmed, last_id, limit)).fetchall()
         finally:
             source.close()
 
@@ -102,6 +139,15 @@ class TelegramQueue:
                     ))
 
                     inserted += result.rowcount
+            if rows:
+                db.execute("""
+                    UPDATE notification_settings SET value = ?
+                    WHERE key = 'last_confirmed_at'
+                """, (rows[-1]["confirmed_at"],))
+                db.execute("""
+                    UPDATE notification_settings SET value = ?
+                    WHERE key = 'last_message_id'
+                """, (str(rows[-1]["message_id"]),))
 
         return inserted
 
@@ -136,6 +182,7 @@ class TelegramQueue:
             db.execute("""
                 UPDATE notification_queue
                 SET status = 'sent',
+                    message = '{}',
                     attempts = attempts + 1,
                     sent_at = ?,
                     telegram_message_id = ?,
@@ -155,6 +202,7 @@ class TelegramQueue:
             db.execute("""
                 UPDATE notification_queue
                 SET status = 'skipped',
+                    message = '{}',
                     next_attempt = NULL,
                     last_error = 'Filtered: non-meaningful reception'
                 WHERE message_id = ? AND chat_id = ?
@@ -759,6 +807,7 @@ def main():
 
     while True:
         try:
+            queue.compact_terminal()
             enrolled = queue.enroll(args.db, chat_ids)
 
             sent, failed = deliver_pending(

@@ -111,7 +111,7 @@ class ScienceRuntimePlannerTests(unittest.TestCase):
         self.assertIn(57166, self.ids(session))
         self.assertTrue(session["continuous_lrpt"])
 
-    def test_vhf_trial_can_record_without_a_decoder(self):
+    def test_vhf_trial_does_not_record_without_a_decoder(self):
         planner = RuntimePlanner(
             decoder_registry=Mock(), live_backlog=lambda: 0,
             science_first=True,
@@ -120,8 +120,8 @@ class ScienceRuntimePlannerTests(unittest.TestCase):
         with patch("app.runtime_planner.get_listening_tasks_in_window", return_value=[pretty]), \
              patch.object(planner, "_has_compatible_decoder", return_value=False):
             plan = planner.build_plan(self.now)
-        self.assertEqual(plan["selection_policy"], "vhf_trial")
-        self.assertEqual(plan["session"]["tasks"][0]["norad_id"], 58023)
+        self.assertEqual(plan["selection_policy"], "live_no_eligible_target")
+        self.assertIsNone(plan["session"])
         self.assertEqual(plan["decoder_compatible_selected_count"], 0)
 
     def test_connecta_beats_orbcomm(self):

@@ -6,11 +6,18 @@ import unittest
 from unittest.mock import patch, Mock
 
 from app import database
-from app.public_journal import snapshot, reason
+from app.public_journal import snapshot, reason, journal_name
 from app.public_publish import git, publish_journal, publish_cycle, PublicationQueue
 
 
 class JournalTests(unittest.TestCase):
+    def test_science_names_are_marked_only_in_journal(self):
+        self.assertEqual(journal_name("PRETTY", 58023), "PRETTY · SCIENCE")
+        self.assertEqual(journal_name("METEOR-M2 4", 59051), "METEOR-M2 4 · SCIENCE")
+        self.assertEqual(journal_name("FUNcube-1", 39444), "FUNcube-1 · SCIENCE")
+        self.assertEqual(journal_name("CONNECTA T1.2", 55012), "CONNECTA T1.2")
+        self.assertEqual(journal_name("ORBCOMM FM110", 41182), "ORBCOMM FM110")
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

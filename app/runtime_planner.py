@@ -8,7 +8,7 @@ from app.database import (
 )
 from app.decoder_context import build_decoder_contexts
 from app.rf_window_selector import RFWindowSelector
-from app.science_priority import is_vhf_trial_channel, science_priority
+from app.science_priority import science_priority
 from app.pass_window import live_window
 from app.signal_identity import build_signal_key
 from app.satellite_identity import has_identity_conflict
@@ -214,23 +214,16 @@ class RuntimePlanner:
         if self.decoder_registry is not None:
             compatible = [task for task in tasks if self._has_compatible_decoder(task)]
             compatible_count = len(compatible)
-            compatible_keys = {task["task_key"] for task in compatible}
-            trial = (
-                [task for task in tasks if task["task_key"] not in compatible_keys
-                 and is_vhf_trial_channel(task)]
-                if self.science_first else []
-            )
-            selectable = compatible + trial
             if self.live_backlog is not None:
                 # Prefer passes already visible. Only reserve a future slot
                 # when no current window fits. Never gate either band on IQ count.
                 parse = self.selector._parse_time
-                selectable = [t for t in selectable if
+                compatible = [t for t in compatible if
                     0 < (parse(t["set_at"]) - max(now, parse(t["rise_at"]))).total_seconds() <= 1200]
-                compatible_count = sum(t["task_key"] in compatible_keys for t in selectable)
+                compatible_count = len(compatible)
                 priority_reservations = [
                     (parse(t["rise_at"]) - timedelta(seconds=60 if priority_rank(t) == 2 else 20), self.reception_priority(t))
-                    for t in selectable
+                    for t in compatible
                     if self.reservation_required(t) and parse(t["rise_at"]) > now
                 ]
                 if priority_reservations:
@@ -240,11 +233,11 @@ class RuntimePlanner:
                         default=0,
                     )
                     if imminent_rank:
-                        selectable = [
-                            t for t in selectable
+                        compatible = [
+                            t for t in compatible
                             if self.reception_priority(t) >= imminent_rank
                         ]
-                active = [t for t in selectable if parse(t["rise_at"]) <= now]
+                active = [t for t in compatible if parse(t["rise_at"]) <= now]
                 orbital = [t for t in active if any(
                     ctx["protocol"] == "ORBCOMM" for ctx in build_decoder_contexts({
                         "transmitters": [dict(tx, norad_id=t["norad_id"], satellite_name=t["satellite_name"])
@@ -288,7 +281,7 @@ class RuntimePlanner:
                         if selection is not None:
                             break
                 if selection is None:
-                    future = sorted((t for t in selectable if parse(t["rise_at"]) > now),
+                    future = sorted((t for t in compatible if parse(t["rise_at"]) > now),
                                     key=lambda t: parse(t["rise_at"]))
                     # A waiting reservation must not straddle the weather guard.
                     if reserve:
@@ -326,13 +319,9 @@ class RuntimePlanner:
                                                 for t in combined["tasks"]):
                                 selection = combined
                         break
-            elif selectable:
-                selection = self.selector.select(selectable, now=now)
-            policy = (
-                "decoder_preferred" if selection is not None and any(
-                    t["task_key"] in compatible_keys for t in selection["tasks"]
-                ) else "vhf_trial" if selection is not None else "rf_fallback"
-            )
+            elif compatible:
+                selection = self.selector.select(compatible, now=now)
+            policy = "decoder_preferred" if selection is not None else "rf_fallback"
         if selection is None and self.live_backlog is None:
             selection = self.selector.select(tasks, now=now)
         elif selection is None:
@@ -340,9 +329,7 @@ class RuntimePlanner:
 
         decoder_summary = {}
         if compatible_count is not None:
-            selected_count = sum(
-                t["task_key"] in compatible_keys for t in selection["tasks"]
-            ) if selection is not None and policy == "decoder_preferred" else 0
+            selected_count = selection["task_count"] if policy == "decoder_preferred" else 0
             decoder_summary = {
                 "selection_policy": policy,
                 "decoder_compatible_candidate_count": compatible_count,
@@ -352,7 +339,6 @@ class RuntimePlanner:
                 logger.info(
                     "RF window strategy=%s compatible_candidates=%d compatible_selected=%d center_hz=%.0f",
                     "compatible decoder" if policy == "decoder_preferred" else
-                    "VHF catalog trial without decoder" if policy == "vhf_trial" else
                     "no compatible candidates" if not compatible_count else "compatible candidates outside fit",
                     compatible_count, selected_count, selection["center_frequency_hz"],
                 )

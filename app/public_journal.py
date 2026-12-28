@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 
 from app.public_export import public_message, public_telemetry
+from app.science_priority import load_catalog, load_vhf_trials
 from app.system_health import snapshot as system_health_snapshot
 
 
@@ -117,8 +118,24 @@ def cardinal(azimuth):
 from app.pass_window import live_window
 
 
+def journal_name(name, norad):
+    label = str(name or "Unidentified")[:80]
+    try:
+        satellite_id = str(int(norad))
+        candidate = load_vhf_trials().get(satellite_id, {})
+        science = load_catalog().get(satellite_id, {})
+    except (TypeError, ValueError):
+        candidate = {}
+        science = {}
+    scientific_channel = any(
+        channel.get("category") != "space_messages"
+        for channel in science.get("channels", [])
+    )
+    return label + " · SCIENCE" if candidate.get("science_candidate") or scientific_channel else label
+
+
 def target(row):
-    return {"name": str(row.get("satellite_name") or "Unidentified")[:80],
+    return {"name": journal_name(row.get("satellite_name"), row.get("norad_id")),
             "norad": int(row["norad_id"]), "hz": number(row.get("frequency_hz")),
             "rise": stamp(row.get("rise_at")), "set": stamp(row.get("set_at"))}
 
@@ -303,7 +320,7 @@ def snapshot(path, now, receiver, planner=None, config_path=None):
             if type(counts.get(key)) is int and abs(counts[key]) <= 3000:
                 safe_counts[key] = counts[key]
         work.append(dict(counts=safe_counts,id=row["id"], session=row["sid"], segment=row["capture_segment_id"],
-                         norad=row["norad_id"], name=str(ctx.get("satellite_name") or "Unidentified")[:80],
+                         norad=row["norad_id"], name=journal_name(ctx.get("satellite_name"), row["norad_id"]),
                          hz=number(ctx.get("frequency_hz")), baud=number(ctx.get("symbol_rate")),
                          protocol=str(ctx.get("protocol") or "")[:30],
                          modulation=str(ctx.get("modulation") or "")[:24],
@@ -337,7 +354,7 @@ def snapshot(path, now, receiver, planner=None, config_path=None):
         state = ("confirmed" if row["confirmed_at"] else "retrying" if row["attempts"]
                  else "queued" if row["message_id"] else "awaiting review" if approved else "not publishable")
         result = dict(id=row["id"], session=row["sid"], segment=row["capture_segment_id"],
-                      name=row["satellite_name"], norad=row["norad_id"], hz=number(row["frequency_hz"]),
+                      name=journal_name(row["satellite_name"], row["norad_id"]), norad=row["norad_id"], hz=number(row["frequency_hz"]),
                       time=stamp(row["captured_at"]), decoded=stamp(row["created_at"]),
                       publication=state, confirmed=stamp(row["confirmed_at"]))
         received = stamp(row["captured_at"])
