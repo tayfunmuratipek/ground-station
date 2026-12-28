@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "messages": [
+    {
+      "id": "msg-23247",
+      "received_at": "2026-12-28T10:49:34.029661+00:00",
+      "satellite": {
+        "name": "CAS-2T & KS-1Q",
+        "norad_id": 41847
+      },
+      "frequency_hz": 435710000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "5 NN 6B6N H 3 CY4E CAS2TFTFTXY H N DEL3 4B6TKKTK KFJSWCAMSAT CAS2T FT FNTKS T DEDE D6D 4B6TTK TYTCTTCCY ATCAMSAT CAST3IFTE5 5T B",
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/4e2544c151b2feb265cbb15f317b9cdeb919bd002a860db36f4164ec6fa65ab4.wav",
+          "label": "Audio",
+          "size_bytes": 3702358
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      }
+    },
+    {
+      "id": "msg-23365",
+      "received_at": "2026-12-28T12:32:04.928465+00:00",
+      "satellite": {
+        "name": "LASARSAT",
+        "norad_id": 62391
+      },
+      "frequency_hz": 436925000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "DE OK0LSR BT 73 FROM LASARSAT AR DE OK0LSR BT U1061214R4T24P 2 AR 3 FROM LASI RS E",
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/97f9c6430dd4c2e99f8cc6d3333066c73166998f3da3399055f623e205568f9d.wav",
+          "label": "Audio",
+          "size_bytes": 5252884
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      }
+    }
+  ]
+}

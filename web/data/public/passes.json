@@ -34,6 +34,45 @@
       ]
     },
     {
+      "identity": "norad:62391",
+      "start": 0,
+      "end": 0,
+      "name": "LASARSAT",
+      "items": [
+        {
+          "id": "msg-23365",
+          "received_at": "2026-12-28T12:32:04.928465+00:00",
+          "archive_page": "2026-12-28/page-001-8dfd5ff41a114d735286f679339926de936f43c960bd6189b3bc3f01c90603af.json",
+          "frequency_hz": 436925000.0,
+          "protocol": "CW",
+          "decoded_message": "DE OK0LSR BT 73 FROM LASARSAT AR DE OK0LSR BT U1061214R4T24P 2 AR 3 FROM LASI RS E",
+          "media": [
+            {
+              "path": "media/97f9c6430dd4c2e99f8cc6d3333066c73166998f3da3399055f623e205568f9d.wav",
+              "label": "Audio",
+              "size_bytes": 5252884
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:55012",
       "start": 1798457682,
       "end": 1798457956,
@@ -93,6 +132,45 @@
             "label": "Frame Decoded",
             "quality": 30,
             "science_value": 5
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:41847",
+      "start": 0,
+      "end": 0,
+      "name": "CAS-2T & KS-1Q",
+      "items": [
+        {
+          "id": "msg-23247",
+          "received_at": "2026-12-28T10:49:34.029661+00:00",
+          "archive_page": "2026-12-28/page-001-8dfd5ff41a114d735286f679339926de936f43c960bd6189b3bc3f01c90603af.json",
+          "frequency_hz": 435710000.0,
+          "protocol": "CW",
+          "decoded_message": "5 NN 6B6N H 3 CY4E CAS2TFTFTXY H N DEL3 4B6TKKTK KFJSWCAMSAT CAS2T FT FNTKS T DEDE D6D 4B6TTK TYTCTTCCY ATCAMSAT CAST3IFTE5 5T B",
+          "media": [
+            {
+              "path": "media/4e2544c151b2feb265cbb15f317b9cdeb919bd002a860db36f4164ec6fa65ab4.wav",
+              "label": "Audio",
+              "size_bytes": 3702358
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
           }
         }
       ]
@@ -4267,6 +4345,45 @@
       ]
     },
     {
+      "identity": "norad:68792",
+      "start": 0,
+      "end": 0,
+      "name": "FSI-SAT2",
+      "items": [
+        {
+          "id": "msg-21825",
+          "received_at": "2026-12-26T16:07:56.214961+00:00",
+          "archive_page": "2026-12-26/page-001-44e4d6b52a9f88635b85044c32d8efa4c0369690842c5f0adf2768eaef583be6.json",
+          "frequency_hz": 437175000.0,
+          "protocol": "CW",
+          "decoded_message": "0 JS1YQU FSISAT 0 3.73V 0.35A 10.21D TTTEEEEEEEEE T 0 JS1YQUFSISAT0 3.72V 0.29A 8.85D TTTEEEEEEEE 5WI1YQU FSISAT 0 3.70V 0.20A 8.85D TTTEEEEEEES 0 JS1YQU FSISAT 0 3.70V 0.22A 8.29D TTTEEEEEEEEE 0 JS1YQU FSISAT0 3R.72V0AKW2A 8AD 9 D",
+          "media": [
+            {
+              "path": "media/5e71d58f862bd74aee14e0c8151d3f050579169ba7cdccc09302848b63dc673c.wav",
+              "label": "Audio",
+              "size_bytes": 9657638
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:59051",
       "start": 1798298478,
       "end": 1798299115,
@@ -4421,6 +4538,45 @@
             "review_status": "unverified",
             "review_reasons": [
               "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "identity": "norad:62391",
+      "start": 0,
+      "end": 0,
+      "name": "LASARSAT",
+      "items": [
+        {
+          "id": "msg-21737",
+          "received_at": "2026-12-26T12:57:02.514511+00:00",
+          "archive_page": "2026-12-26/page-001-44e4d6b52a9f88635b85044c32d8efa4c0369690842c5f0adf2768eaef583be6.json",
+          "frequency_hz": 436925000.0,
+          "protocol": "CW",
+          "decoded_message": "K0LSR BT U1058358R4T23P22 AR DE OK0LSR BT 73 FROM LASARSAT AR",
+          "media": [
+            {
+              "path": "media/b0ef1af3f673db19bf0c14061cdd711a9f9353a4bd7b5530b3752609e7f95841.wav",
+              "label": "Audio",
+              "size_bytes": 7834342
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
             ]
           }
         }

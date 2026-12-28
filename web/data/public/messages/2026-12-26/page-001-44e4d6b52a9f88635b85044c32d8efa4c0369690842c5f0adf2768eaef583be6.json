@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "messages": [
+    {
+      "id": "msg-21737",
+      "received_at": "2026-12-26T12:57:02.514511+00:00",
+      "satellite": {
+        "name": "LASARSAT",
+        "norad_id": 62391
+      },
+      "frequency_hz": 436925000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "K0LSR BT U1058358R4T23P22 AR DE OK0LSR BT 73 FROM LASARSAT AR",
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/b0ef1af3f673db19bf0c14061cdd711a9f9353a4bd7b5530b3752609e7f95841.wav",
+          "label": "Audio",
+          "size_bytes": 7834342
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      }
+    },
+    {
+      "id": "msg-21825",
+      "received_at": "2026-12-26T16:07:56.214961+00:00",
+      "satellite": {
+        "name": "FSI-SAT2",
+        "norad_id": 68792
+      },
+      "frequency_hz": 437175000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "0 JS1YQU FSISAT 0 3.73V 0.35A 10.21D TTTEEEEEEEEE T 0 JS1YQUFSISAT0 3.72V 0.29A 8.85D TTTEEEEEEEE 5WI1YQU FSISAT 0 3.70V 0.20A 8.85D TTTEEEEEEES 0 JS1YQU FSISAT 0 3.70V 0.22A 8.29D TTTEEEEEEEEE 0 JS1YQU FSISAT0 3R.72V0AKW2A 8AD 9 D",
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/5e71d58f862bd74aee14e0c8151d3f050579169ba7cdccc09302848b63dc673c.wav",
+          "label": "Audio",
+          "size_bytes": 9657638
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      }
+    }
+  ]
+}
