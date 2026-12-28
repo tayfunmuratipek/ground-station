@@ -903,18 +903,18 @@ function renderPassTrack(track) {
     `<td>${time(point)}</td><td>${Number(point[1]).toFixed(2)}°</td>` +
     `<td>${Number(point[2]).toFixed(2)}°</td></tr>`;
   return `<article class="panel pass-track-panel span-two">
-    <div class="eyebrow">UYDU GEÇİŞİ</div><h2>Yön ve elevasyon</h2>
+    <div class="eyebrow">SATELLITE PASS</div><h2>Direction and elevation</h2>
     <div class="pass-track-chart">
-      <svg viewBox="0 0 440 470" role="img" aria-label="Uydu geçiş yolu: başlangıç ${time(points[0])} UTC, tepe ${Number(peak[2]).toFixed(2)} derece, bitiş ${time(points.at(-1))} UTC">
+      <svg viewBox="0 0 440 470" role="img" aria-label="Satellite pass: arrival ${time(points[0])} UTC, peak elevation ${Number(peak[2]).toFixed(2)} degrees, departure ${time(points.at(-1))} UTC">
         <path class="pass-track-south" d="M40 220 A180 180 0 0 0 400 220 Z"/>
         <circle class="pass-track-ring" cx="220" cy="220" r="180"/>
         <circle class="pass-track-ring" cx="220" cy="220" r="120"/>
         <circle class="pass-track-ring" cx="220" cy="220" r="60"/>
         <path class="pass-track-axis" d="M220 40 V400 M40 220 H400"/>
-        <text class="pass-track-cardinal" x="220" y="25" text-anchor="middle">Kuzey (0°)</text>
-        <text class="pass-track-cardinal" x="220" y="432" text-anchor="middle">Güney (180°)</text>
-        <text class="pass-track-cardinal" x="18" y="227" text-anchor="middle">B</text>
-        <text class="pass-track-cardinal" x="422" y="227" text-anchor="middle">D</text>
+        <text class="pass-track-cardinal" x="220" y="25" text-anchor="middle">North (0°)</text>
+        <text class="pass-track-cardinal" x="220" y="432" text-anchor="middle">South (180°)</text>
+        <text class="pass-track-cardinal" x="18" y="227" text-anchor="middle">W</text>
+        <text class="pass-track-cardinal" x="422" y="227" text-anchor="middle">E</text>
         <text class="pass-track-altitude" x="190" y="103">30°</text>
         <text class="pass-track-altitude" x="190" y="163">60°</text>
         <text class="pass-track-altitude" x="190" y="225">90°</text>
@@ -922,12 +922,12 @@ function renderPassTrack(track) {
         <path class="pass-track-route" d="${path}"/>
         ${marker(points[0], 'start', time(points[0]).slice(0, 5))}${marker(peak, 'peak', Number(peak[2]).toFixed(2) + '°')}${marker(points.at(-1), 'end', time(points.at(-1)).slice(0, 5))}
       </svg>
-      <div class="pass-track-legend"><span><i class="pass-track-start"></i>Başlangıç</span><span><i class="pass-track-peak"></i>Tepe noktası</span><span><i class="pass-track-end"></i>Bitiş</span></div>
+      <div class="pass-track-legend"><span><i class="pass-track-start"></i>Arrival</span><span><i class="pass-track-peak"></i>Peak</span><span><i class="pass-track-end"></i>Departure</span></div>
     </div>
-    <div class="pass-track-table-wrap"><table class="pass-track-table"><thead><tr><th>Aşama</th><th>Saat (UTC)</th><th>Azimut</th><th>Elevasyon</th></tr></thead><tbody>
-      ${tableRow('Başlangıç', points[0])}${tableRow('Tepe noktası', peak)}${tableRow('Bitiş', points.at(-1))}
+    <div class="pass-track-table-wrap"><table class="pass-track-table"><thead><tr><th>Stage</th><th>Time (UTC)</th><th>Azimuth</th><th>Elevation</th></tr></thead><tbody>
+      ${tableRow('Arrival', points[0])}${tableRow('Peak', peak)}${tableRow('Departure', points.at(-1))}
     </tbody></table></div>
-    <p class="panel-note">Yörünge verilerinden hesaplanmıştır. Dış çember ufku, merkez tepe noktasını gösterir.</p>
+    <p class="panel-note">Predicted from orbital elements. The outer circle is the horizon; the center is directly overhead.</p>
   </article>`;
 }
 
