@@ -79,6 +79,42 @@ class DeepCWPublicationTests(unittest.TestCase):
             norad_id=12345,
         )))
 
+    def test_general_lasarsat_identity(self):
+        message = make_message(
+            "DE OK0LSR BT 73 FROM LASARSAT AR DE OK0LSR BT U1061214R4T24P",
+            norad_id=12345,
+        )
+        message["satellite_name"] = "LASARSAT"
+        self.assertIsNotNone(evidence(message))
+        self.assertEqual(
+            classify(message)["review_status"],
+            "unverified",
+        )
+
+    def test_general_cas2t_identity(self):
+        message = make_message(
+            "CAMSAT CAS2T FT FNTKS T DEDE",
+            norad_id=12346,
+        )
+        message["satellite_name"] = "CAS-2T & KS-1Q"
+        self.assertIsNotNone(evidence(message))
+
+    def test_general_wrong_identity(self):
+        message = make_message(
+            "DE OK0LSR BT 73 FROM LASARSAT",
+            norad_id=12345,
+        )
+        message["satellite_name"] = "SWISSCUBE"
+        self.assertIsNone(evidence(message))
+
+    def test_general_noise_rejected(self):
+        message = make_message(
+            "ETET TTT EEE MME",
+            norad_id=12345,
+        )
+        message["satellite_name"] = "LASARSAT"
+        self.assertIsNone(evidence(message))
+
     def test_noise_rejected(self):
         self.assertIsNone(evidence(make_message(
             "ETET TTT EEE MME",

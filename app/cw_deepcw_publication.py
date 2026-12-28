@@ -49,7 +49,11 @@ def eligible(message, metadata, recovery):
 
     if identity is None:
         from app.eqsl import candidate
-        return candidate(message, recovery)
+
+        if message.get("norad_id") in (68792, 68797, 68798):
+            return candidate(message, recovery)
+
+        return generic_identity(message, text)
 
     callsign, satellite = identity
 
@@ -59,3 +63,30 @@ def eligible(message, metadata, recovery):
     )
 
     return re.search(pattern, text) is not None
+
+
+def generic_identity(message, text):
+    """Recognize general CW satellite identities without e-QSL restrictions."""
+    name = message.get("satellite_name")
+
+    if not isinstance(name, str):
+        return False
+
+    name = name.upper().strip()
+
+    for alias in re.split(r"\s*&\s*|\s*/\s*", name):
+        identity = re.sub(r"[^A-Z0-9]", "", alias)
+
+        if len(identity) < 5:
+            continue
+
+        pattern = (
+            r"(?<![A-Z0-9])"
+            + r"[ -]*".join(map(re.escape, identity))
+            + r"(?![A-Z0-9])"
+        )
+
+        if re.search(pattern, text):
+            return True
+
+    return False
