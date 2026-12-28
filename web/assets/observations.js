@@ -173,7 +173,8 @@ function topicRows(rows,topic){
   const seen=new Set();
   return rows.filter(row=>{
     if(!row.topics.includes(topic))return false;
-    const id=topic==='text'?broadcastKey(row):row.item.media[0]?.path||row.item.id;
+    const id=topic==='text'?broadcastKey(row):topic==='morse'?
+      JSON.stringify([row.g.identity,row.g.start,row.g.end]):row.item.media[0]?.path||row.item.id;
     if(seen.has(id))return false;
     seen.add(id);
     return true;
@@ -185,6 +186,19 @@ function renderTopic(){
   $('topic-note').textContent=missions[currentTopic];
   plotSeries(seriesFor(matches));
   $('science-list').innerHTML=matches.slice(0,visibleRows).map(({item,g})=>{
+    if(currentTopic==='morse'){
+      const readings=g.items.filter(m=>m.verification?.publication_status==='morse_eligible')
+        .slice().sort((a,b)=>a.received_at.localeCompare(b.received_at));
+      const href=passEvents([g])[0].url;
+      return `<article><div><small>${fmtDate(readings[0].received_at)}${readings.length>1?' – '+fmtDate(readings.at(-1).received_at):''}</small>
+        <h3><a href="${esc(href)}">${esc(g.name)} · ${readings.length} ${readings.length===1?'reading':'readings'} ↗</a></h3>
+        <p>UNVERIFIED · PARTIAL</p>
+        ${readings.map((reading,i)=>`<details class="pass-reading"><summary>${i+1}. ${esc(reading.decoded_message||'Morse candidate')}</summary>
+          ${renderMorseCard(reading)}${reading.media.filter(m=>mediaFile(m.path)?.endsWith('.wav')).map(m=>{
+            const path=mediaFile(m.path);
+            return `<div class="audio-recording"><audio controls preload="none" src="${esc(path)}"></audio><a class="media-download" href="${esc(path)}" download>Download WAV</a></div>`;
+          }).join('')}</details>`).join('')}</div></article>`;
+    }
     const href='message.html?'+new URLSearchParams({id:item.id,page:item.archive_page});
     const media=item.media.map(m=>{
       const path=mediaFile(m.path);

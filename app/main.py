@@ -206,6 +206,10 @@ def start_ground_station():
             Path(config["storage"]["archive_dir"])
             / "listening_schedule.json"
         ),
+        window_bandwidth_hz=(
+            source_factory.keywords["sample_rate_hz"]
+            if source_factory else 2_000_000
+        ),
     )
 
     iq_storage = IQStorage(

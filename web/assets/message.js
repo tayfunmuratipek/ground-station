@@ -1220,12 +1220,14 @@ function noVisibleImages() {
 }
 
 async function renderPass(params) {
-  const match = g => g.identity===params.get('pass') &&
-    g.start===Number(params.get('start')) && g.items.some(m=>m.id===params.get('id'));
+  const match = g => g.items.some(m=>m.id===params.get('id')) &&
+    (!params.has('pass') || (g.identity===params.get('pass') &&
+    g.start===Number(params.get('start'))));
   const feed = await json('data/public/latest.json').catch(()=>null);
   const group = feed?.latest_passes?.find(match) ||
     (await json('data/public/passes.json')).passes.find(match);
   if (!group) return false;
+  if (!params.has('pass') && group.items.length < 2) return false;
   // Match the original ID before filtering so old pass links still resolve.
   const enriched = group.items.map(item => ({...item}));
 
@@ -1298,6 +1300,7 @@ async function renderPass(params) {
       return;
     }
     const original = await findMessage(id, params.get('page'));
+    if (original?.protocol === 'CW' && await renderPass(params)) return;
     if (original) await addReceptionMetadata(original);
 
     const [message] = original ? await visibleReadings([original]) : [];
