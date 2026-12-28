@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "messages": [
+    {
+      "id": "msg-22906",
+      "received_at": "2026-12-28T00:00:29.794523+00:00",
+      "satellite": {
+        "name": "WREN-1",
+        "norad_id": 60478
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 88,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 88,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+      "payload_hex": "030000015E4203813A4D5538E4BA23E8641D33CE064F6C2407DECF939727EE39A6893A416BBDBE776C75E7D76E2F8B713FC7BCFE799421395F3BC8D318465EFADCBF961EE67A1F11C594C951BD524FE8742CFE44A1662525",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798415900,
+        1798416270
+      ]
+    },
+    {
+      "id": "msg-22907",
+      "received_at": "2026-12-28T00:01:00.311771+00:00",
+      "satellite": {
+        "name": "WREN-1",
+        "norad_id": 60478
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 88,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 88,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+      "payload_hex": "030000017D4203815E3D5EFA4E75B0D085EB6A3D9207B55607DECF939727EE39A6893A416BBDBE776C75E7D76E2F8B713FC7BCFE799421395F3BC8D318465EFADCBF961EE67A1F11D81E55648F22EBEF4534CF6D97682E52",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798415900,
+        1798416270
+      ]
+    },
+    {
+      "id": "msg-22908",
+      "received_at": "2026-12-28T00:01:30.318811+00:00",
+      "satellite": {
+        "name": "WREN-1",
+        "norad_id": 60478
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 88,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 88,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+      "payload_hex": "030000019C420381C441537EC3B98922D9960347F37D25FC07DECF939727EE39A6893A416BBDBE776C75E7D76E2F8B713FC7BCFE799421395F3BC8D318465EFADCBF961EE67A1F11DF320E5F0B4CC66EB05C50BEDEE2C2DB",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798415900,
+        1798416270
+      ]
+    }
+  ]
+}
