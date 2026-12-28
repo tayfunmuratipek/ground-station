@@ -37,7 +37,7 @@ PROTECTED_NORAD_SQL = ",".join(
     str(norad) for norad in sorted(PROTECTED_NORAD_IDS)
 )
 
-SAFE_JOBS = f"""
+SCIENCE_AGE_GUARD = f"""
       AND (julianday(CASE
           WHEN json_extract(s.metadata,'$.recovery_state')='finalized'
           THEN coalesce(s.ended_at,s.started_at)
@@ -47,10 +47,16 @@ SAFE_JOBS = f"""
                AND NOT EXISTS (SELECT 1 FROM json_each(s.metadata,'$.tasks') task
                                WHERE cast(json_extract(task.value,'$.norad_id') AS INTEGER) IN ({PROTECTED_NORAD_SQL}))
                AND coalesce(json_extract(s.metadata,'$.continuous_lrpt'),0)=0))
+"""
+
+OPEN_JOBS_GUARD = """
       AND NOT EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
           AND (j.status IN ('pending','processing') OR j.next_retry_at IS NOT NULL
                OR lower(coalesce(j.last_error,'')) LIKE '%locked%'))
 """
+SAFE_JOBS = SCIENCE_AGE_GUARD + OPEN_JOBS_GUARD
+# Emergency cleanup may reclaim young science IQ, but not unfinished work.
+SAFE_JOBS_LOW_SPACE = OPEN_JOBS_GUARD
 
 # A disabled audio job may be retired without an attempt. Never use
 # an empty job list, a pending dispatch or a database lock as evidence.
@@ -99,6 +105,7 @@ READY = """
       AND NOT EXISTS (SELECT 1 FROM capture_segments other
           WHERE other.id<>s.id AND other.iq_file_path=s.iq_file_path)
 """
+READY_LOW_SPACE = READY.replace(SAFE_JOBS, SAFE_JOBS_LOW_SPACE)
 
 
 def owned_pair(root, path):
@@ -145,10 +152,13 @@ def review_samples(db, budget=20 * 1024**3):
 
 
 def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3,
-            target_bytes=None, oldest_first=False, with_stats=False):
+            target_bytes=None, oldest_first=False, with_stats=False,
+            allow_young_science=False):
     root = Path(root).resolve(strict=True)
     if target_bytes is not None and target_bytes <= 0:
         raise ValueError('target_bytes must be positive')
+    ready = READY_LOW_SPACE if allow_young_science else READY
+    safe_jobs = SAFE_JOBS_LOW_SPACE if allow_young_science else SAFE_JOBS
     with database.get_connection() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS iq_unlink_queue(
             segment_id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL)""")
@@ -157,7 +167,7 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3,
             keep = review_samples(db)
         order = ('julianday(coalesce(s.started_at,s.ended_at)),s.id'
                  if oldest_first else 's.id')
-        candidates = [row for row in db.execute(READY + ' ORDER BY ' + order + ' LIMIT ?',
+        candidates = [row for row in db.execute(ready + ' ORDER BY ' + order + ' LIMIT ?',
                       (limit + len(keep),)) if row[0] not in keep][:limit]
     scheduled_bytes = 0
     for sid, path, size, metadata in candidates:
@@ -209,7 +219,7 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3,
             continue
         with database.get_connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            if not db.execute(READY + ' AND s.id=? AND s.iq_file_path=?', (sid,path)).fetchone():
+            if not db.execute(ready + ' AND s.id=? AND s.iq_file_path=?', (sid,path)).fetchone():
                 continue
             if iq_missing:
                 try:
@@ -255,7 +265,7 @@ def reclaim(root, limit=32, *, review=False, min_free_bytes=15*1024**3,
       )
               AND json_extract(s.metadata,'$.decode_dispatch_error') IS NULL
               AND NOT EXISTS (SELECT 1 FROM capture_segments other WHERE other.iq_file_path=q.path)
-        """ + SAFE_JOBS + """
+        """ + safe_jobs + """
               AND (EXISTS (SELECT 1 FROM decode_jobs j WHERE j.capture_segment_id=s.id
                            AND j.status IN ('decoded','partial','failed') AND j.attempt_count>0
                            AND j.completed_at IS NOT NULL AND lower(coalesce(j.last_error,'')) NOT LIKE '%locked%')
@@ -293,7 +303,8 @@ def reclaim_low_space(root, *, trigger_free_bytes=30*1024**3,
     for _ in range(3):
         removed, batch_bytes = reclaim(root, limit=10000, review=False,
                                        target_bytes=target_bytes-freed,
-                                       oldest_first=True, with_stats=True)
+                                       oldest_first=True, with_stats=True,
+                                       allow_young_science=True)
         freed += batch_bytes
         if freed >= target_bytes or removed == 0:
             break

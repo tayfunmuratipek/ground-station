@@ -231,6 +231,19 @@ class ContinuousCWIntegrationTests(unittest.TestCase):
             legacy.assert_not_called()
             envelope.assert_not_called()
 
+    @patch("app.cw_deepcw.recover_deepcw", return_value=None)
+    def test_long_single_setting_noise_is_not_a_decoded_message(self, _deepcw):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "input.s8"
+            np.zeros((self.RATE * 130, 2), dtype=np.int8).tofile(path)
+            with patch("app.cw_continuous.recover_continuous", return_value={
+                "text": "E E E E E E ? E E E",
+                "agreement_sufficient": False,
+            }), patch("app.cw_recovery.recover") as legacy:
+                messages = decode("CW", path, self.RATE, self.START, self.FREQUENCY)
+            self.assertEqual(messages, [])
+            legacy.assert_not_called()
+
     def test_short_recording_retains_legacy_recovery(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "input.s8"

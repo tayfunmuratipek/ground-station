@@ -52,6 +52,34 @@ class LiveIQTest(unittest.TestCase):
                     started_at=datetime('now','-23 hours')
             """)
 
+    def test_vhf_science_trial_iq_survives_first_24_hours(self):
+        jid = database.create_decode_job(self.sid, 'session', 11416, 'cw')
+        database.claim_decode_job(jid)
+        database.finish_decode_job(jid, 'partial')
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_segments SET started_at=datetime('now','-4 hours'), "
+                       "ended_at=datetime('now','-3 hours') WHERE id=?", (self.sid,))
+        self.assertEqual(reclaim(self.root), 0)
+        self.assertTrue(self.iq.exists())
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_segments SET started_at=datetime('now','-26 hours'), "
+                       "ended_at=datetime('now','-25 hours') WHERE id=?", (self.sid,))
+        self.assertEqual(reclaim(self.root), 1)
+
+    def test_low_space_can_reclaim_recent_science_iq(self):
+        from types import SimpleNamespace
+        jid = database.create_decode_job(self.sid, 'session', 11416, 'cw')
+        database.claim_decode_job(jid)
+        database.finish_decode_job(jid, 'partial')
+        with database.get_connection() as db:
+            db.execute("UPDATE capture_segments SET started_at=datetime('now','-4 hours'), "
+                       "ended_at=datetime('now','-3 hours') WHERE id=?", (self.sid,))
+        self.assertEqual(reclaim(self.root), 0)
+        with patch('app.live_iq.shutil.disk_usage',
+                   return_value=SimpleNamespace(free=29*1024**3)):
+            self.assertEqual(reclaim_low_space(self.root, target_bytes=2), 2)
+        self.assertFalse(self.iq.exists())
+
     def test_low_space_reclaims_oldest_finished_iq_only(self):
         from types import SimpleNamespace
         older_id = database.create_capture_segment('session', segment_index=2)

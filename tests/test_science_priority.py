@@ -5,6 +5,7 @@ from app.science_priority import (
     load_catalog,
     load_vhf_trials,
     is_vhf_trial_channel,
+    protected_science_norad_ids,
 )
 
 
@@ -30,6 +31,15 @@ class SciencePriorityTests(unittest.TestCase):
         self.assertEqual(science_priority(self.task(98222, 137500000, ["UNKNOWN"])), 30)
         self.assertTrue(is_vhf_trial_channel(self.task(58023, 137740000)))
         self.assertFalse(is_vhf_trial_channel(self.task(98222, 137500000)))
+
+    def test_vhf_science_trials_keep_iq_for_review(self):
+        protected = protected_science_norad_ids()
+        self.assertIn(11416, protected)  # NOAA 6: unverified trial
+        self.assertIn(5485, protected)   # SHINSEI: unverified trial
+        self.assertIn(58023, protected)  # PRETTY: awaiting VHF decoder
+        self.assertIn(25544, protected)  # ISS: SCIENCE label from curated catalog
+        self.assertIn(57166, protected)  # METEOR
+        self.assertNotIn(98222, protected)
 
     def test_meteor_m2_3(self):
         self.assertEqual(

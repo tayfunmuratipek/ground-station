@@ -166,6 +166,14 @@ def decode(mode, iq, rate, start, frequency, *, norad_id=None):
             approach = "cw_continuous"
             result = recover_continuous(samples, rate)
 
+            # A long recording can yield thousands of plausible Morse
+            # characters from noise when just one filter setting locks onto
+            # a spur. Keep only candidates that agree across independent
+            # settings; otherwise report no decoded text for this channel.
+            if (result is not None and len(raw) > rate * 120
+                    and result.get("agreement_sufficient") is not True):
+                result = None
+
             if result is not None:
                 audio = recovered_continuous_audio(
                     samples, rate, result

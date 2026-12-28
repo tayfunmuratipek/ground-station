@@ -262,22 +262,16 @@ def decode_job_priority(job):
 
 
 def protected_science_norad_ids():
-    """Return satellites eligible for scientific IQ preservation."""
+    """Protect every satellite labelled SCIENCE in the live journal."""
     protected = set()
 
     for norad, satellite in load_catalog().items():
-        if satellite.get("enabled", True) is False:
-            continue
+        if any(channel.get("category") != "space_messages"
+               for channel in satellite.get("channels", [])):
+            protected.add(int(norad))
 
-        for channel in satellite.get("channels", []):
-            if channel.get("enabled", True) is False:
-                continue
-
-            if channel.get("status") == "event_required":
-                continue
-
-            if channel.get("score", 0) >= 60:
-                protected.add(int(norad))
-                break
+    for norad, satellite in load_vhf_trials().items():
+        if satellite.get("science_candidate"):
+            protected.add(int(norad))
 
     return frozenset(protected)
