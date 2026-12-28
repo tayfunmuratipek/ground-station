@@ -78,21 +78,21 @@ class TelegramQueue:
                 WHERE key = 'activation_time'
             """).fetchone()[0]
 
-    def compact_terminal(self, limit=100):
+    def compact_terminal(self, limit=20):
         """Discard old attachments after delivery while retaining deduplication keys."""
         with self.connect() as db:
-            before = db.total_changes
-            db.execute("""
-                UPDATE notification_queue SET message = '{}'
-                WHERE rowid IN (
-                    SELECT rowid FROM notification_queue
-                    WHERE status IN ('sent', 'skipped') AND length(message) > 2
-                    LIMIT ?
-                )
-            """, (limit,))
-            return db.total_changes - before
+            rowids = [row[0] for row in db.execute("""
+                SELECT rowid FROM notification_queue
+                WHERE status IN ('sent', 'skipped') AND length(message) > 2
+                LIMIT ?
+            """, (limit,))]
+            if rowids:
+                db.executemany("""
+                    UPDATE notification_queue SET message = '{}' WHERE rowid = ?
+                """, ((rowid,) for rowid in rowids))
+            return len(rowids)
 
-    def enroll(self, source_path, chat_ids, limit=50):
+    def enroll(self, source_path, chat_ids, limit=10):
         from pathlib import Path
 
         with self.connect() as db:
