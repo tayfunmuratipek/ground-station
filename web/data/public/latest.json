@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T22:54:59+00:00",
-  "total_messages": 2299,
+  "updated_at": "2026-12-29T23:28:17+00:00",
+  "total_messages": 2300,
   "receptions": [
+    {
+      "id": "msg-24860",
+      "received_at": "2026-12-29T23:24:21.344251+00:00",
+      "satellite": {
+        "name": "2025-313AJ",
+        "norad_id": 67280
+      },
+      "frequency_hz": 401440000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-24829",
       "received_at": "2026-12-29T22:51:04.202484+00:00",
@@ -650,21 +662,46 @@
       "modulation": "AFSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-24168",
-      "received_at": "2026-12-29T06:48:14.671000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-24860",
+      "received_at": "2026-12-29T23:24:21.344251+00:00",
+      "satellite": {
+        "name": "2025-313AJ",
+        "norad_id": 67280
+      },
+      "frequency_hz": 401440000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 9,
+        "length": 143,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 143,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF9 · 125 kHz · 143 bytes · CRC verified.",
+      "payload_hex": "8EFFFFFFFF0A0601D300000A40CA00F10F67800010B3669CFDC6320A19013FA0000000D2000000BE0E8FF301000000030000000000060000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011CE40882800000000505535D00000000000000017004D0000000000FF0300000000015648",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798586581,
+        1798587005
+      ],
+      "archive_page": "2026-12-29/page-001-1685ef3d56df7003fcb169a143af80ce60e93962541edf70905f822a405962a0.json"
+    },
     {
       "id": "msg-24829",
       "received_at": "2026-12-29T22:51:04.202484+00:00",
@@ -2569,46 +2606,38 @@
         ]
       },
       "archive_page": "2026-12-29/page-001-50427115450a15f27fd5eb11d2fdeac08ad11b7fded968242c6433cd7f80cd5c.json"
-    },
-    {
-      "id": "msg-24168",
-      "received_at": "2026-12-29T06:48:14.671000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "3611D3F47ACA5B030B6945697B835BAA673D28B6DCCA26173E53B5667D0A0801763A68FD6011757DA3001F386AC44B869D37F7DD515A6445AE052ED4A27F4C8E3F26C6DAA83C565C1C2345068FD024A52A",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798526403,
-        1798526921
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-29/page-001-59a7113abbf259b4360f7cef1e3d6b049d0a4f1d84bbd40f26b999e64dccf8c7.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:67280",
+      "start": 1798586581,
+      "end": 1798587005,
+      "name": "2025-313AJ",
+      "items": [
+        {
+          "id": "msg-24860",
+          "received_at": "2026-12-29T23:24:21.344251+00:00",
+          "archive_page": "2026-12-29/page-001-1685ef3d56df7003fcb169a143af80ce60e93962541edf70905f822a405962a0.json",
+          "frequency_hz": 401440000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF9 · 125 kHz · 143 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 9,
+            "length": 143,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:66756",
       "start": 1798584493,
@@ -3595,38 +3624,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "rf:0X2E",
-      "start": 1798539739,
-      "end": 1798540138,
-      "name": "ORBCOMM FM116",
-      "items": [
-        {
-          "id": "msg-24297",
-          "received_at": "2026-12-29T10:26:38.177886+00:00",
-          "archive_page": "2026-12-29/page-001-57adfe5c773e912c5120f6708c60e7c33714fa6f926fbfc6bcd23832ee769b33.json",
-          "frequency_hz": 137800000.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 16.88595°, -23.61127°. Altitude: 695.2 km. Earth-fixed speed: 7.168 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x2E",
-            "latitude_deg": 16.88595,
-            "longitude_deg": -23.61127,
-            "altitude_km": 695.169,
-            "speed_km_s": 7.1685
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 245,
+  "total_passes": 246,
   "total_satellites": 51
 }
