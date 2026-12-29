@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T22:42:56+00:00",
-  "total_messages": 2298,
+  "updated_at": "2026-12-29T22:54:59+00:00",
+  "total_messages": 2299,
   "receptions": [
+    {
+      "id": "msg-24829",
+      "received_at": "2026-12-29T22:51:04.202484+00:00",
+      "satellite": {
+        "name": "MAUVE",
+        "norad_id": 66756
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-24793",
       "received_at": "2026-12-29T22:22:48.438916+00:00",
@@ -650,21 +662,46 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-24167",
-      "received_at": "2026-12-29T06:48:14.526000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-24829",
+      "received_at": "2026-12-29T22:51:04.202484+00:00",
+      "satellite": {
+        "name": "MAUVE",
+        "norad_id": 66756
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 88,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 88,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+      "payload_hex": "04000001213E0A010B0C0C74FBFF010000007070000493099A397901790263024D010002A70003B338F05B17AAFD934032DAA05C090054930500A3BDFBFF42D1000000000000000000D6010000070200006400FA0C00924A",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798584493,
+        1798584909
+      ],
+      "archive_page": "2026-12-29/page-001-b0fbe784ccfd86e25415ce5bb051980000897666ed0d10771348601db4e58e37.json"
+    },
     {
       "id": "msg-24793",
       "received_at": "2026-12-29T22:22:48.438916+00:00",
@@ -2568,46 +2605,38 @@
         ]
       },
       "archive_page": "2026-12-29/page-001-59a7113abbf259b4360f7cef1e3d6b049d0a4f1d84bbd40f26b999e64dccf8c7.json"
-    },
-    {
-      "id": "msg-24169",
-      "received_at": "2026-12-29T06:48:14.526000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Unverified packet candidate · 44 bytes",
-      "payload_hex": "A81F3E6AF66289324852DF92BB946DEB78BD791E53A4C88B26630F8CC623EAB27892A0D68F77B83DC80BC209",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798526403,
-        1798526921
-      ],
-      "verification": {
-        "publication_status": "unverified_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-29/page-001-59a7113abbf259b4360f7cef1e3d6b049d0a4f1d84bbd40f26b999e64dccf8c7.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:66756",
+      "start": 1798584493,
+      "end": 1798584909,
+      "name": "MAUVE",
+      "items": [
+        {
+          "id": "msg-24829",
+          "received_at": "2026-12-29T22:51:04.202484+00:00",
+          "archive_page": "2026-12-29/page-001-b0fbe784ccfd86e25415ce5bb051980000897666ed0d10771348601db4e58e37.json",
+          "frequency_hz": 137925000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 88,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:57794",
       "start": 1798582553,
@@ -3596,47 +3625,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:49402",
-      "start": 1798535195,
-      "end": 1798535590,
-      "name": "KOSEN-1",
-      "items": [
-        {
-          "id": "msg-24262",
-          "received_at": "2026-12-29T09:10:31.920919+00:00",
-          "archive_page": "2026-12-29/page-001-03cc1b4b5168028a894010ff372ed51c2ff9498a5e3cde82e9865f32425a7d56.json",
-          "frequency_hz": 435525000.0,
-          "protocol": "CW",
-          "decoded_message": "S2 1D 0B 00 87",
-          "media": [
-            {
-              "path": "media/276b77f6898d897da6af7c04a9900259a2d6de24e21e0995683475c5049baefb.wav",
-              "label": "Audio",
-              "size_bytes": 247112
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 244,
+  "total_passes": 245,
   "total_satellites": 51
 }

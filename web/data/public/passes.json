@@ -2,6 +2,34 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:66756",
+      "start": 1798584493,
+      "end": 1798584909,
+      "name": "MAUVE",
+      "items": [
+        {
+          "id": "msg-24829",
+          "received_at": "2026-12-29T22:51:04.202484+00:00",
+          "archive_page": "2026-12-29/page-001-b0fbe784ccfd86e25415ce5bb051980000897666ed0d10771348601db4e58e37.json",
+          "frequency_hz": 137925000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 88,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:57794",
       "start": 1798582553,
       "end": 1798583109,
