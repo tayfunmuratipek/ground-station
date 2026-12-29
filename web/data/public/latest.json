@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T04:22:33+00:00",
-  "total_messages": 2092,
+  "updated_at": "2026-12-29T04:24:59+00:00",
+  "total_messages": 2093,
   "receptions": [
+    {
+      "id": "msg-23946",
+      "received_at": "2026-12-29T04:20:40.771119+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E25",
+        "norad_id": 68478
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-23945",
       "received_at": "2026-12-29T04:19:50.005572+00:00",
@@ -665,21 +677,46 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-23616",
-      "received_at": "2026-12-28T19:47:40.812000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-23946",
+      "received_at": "2026-12-29T04:20:40.771119+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E25",
+        "norad_id": 68478
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 16,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 16,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+      "payload_hex": "464F303235042735336BFFFFC9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798517648,
+        1798518137
+      ],
+      "archive_page": "2026-12-29/page-001-7b82cb1af2fff61ded3a9932daae972fa276c3285845614e2179ae7d8100fb26.json"
+    },
     {
       "id": "msg-23945",
       "received_at": "2026-12-29T04:19:50.005572+00:00",
@@ -2562,42 +2599,6 @@
         ]
       },
       "archive_page": "2026-12-28/page-001-611932d634c87fbddbb628f0602d6b0e6f9c6779117fafa081d27b52000b0ca9.json"
-    },
-    {
-      "id": "msg-23616",
-      "received_at": "2026-12-28T19:47:40.812000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "F8EC475C3CF402E3DFD556DFC32739BCA5F88855B19BCB2F586ABAF157C1E94818DF4A2BF15B074B829B4ABC7681E14A4CC256240532AD12C13774BE9F5101AB6965E99824D0A83899BDD590503EEAF1CB",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798487002,
-        1798487383
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-28/page-001-611932d634c87fbddbb628f0602d6b0e6f9c6779117fafa081d27b52000b0ca9.json"
     }
   ],
   "demo": false,
@@ -2608,6 +2609,26 @@
       "end": 1798518137,
       "name": "FOSSASAT-2E25",
       "items": [
+        {
+          "id": "msg-23946",
+          "received_at": "2026-12-29T04:20:40.771119+00:00",
+          "archive_page": "2026-12-29/page-001-7b82cb1af2fff61ded3a9932daae972fa276c3285845614e2179ae7d8100fb26.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
         {
           "id": "msg-23945",
           "received_at": "2026-12-29T04:19:50.005572+00:00",

@@ -8,6 +8,26 @@
       "name": "FOSSASAT-2E25",
       "items": [
         {
+          "id": "msg-23946",
+          "received_at": "2026-12-29T04:20:40.771119+00:00",
+          "archive_page": "2026-12-29/page-001-7b82cb1af2fff61ded3a9932daae972fa276c3285845614e2179ae7d8100fb26.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
           "id": "msg-23945",
           "received_at": "2026-12-29T04:19:50.005572+00:00",
           "archive_page": "2026-12-29/page-001-160fe804debef89429fd6a351d17bd2291fecf6203ad30355c8d4fb7dd34290a.json",
