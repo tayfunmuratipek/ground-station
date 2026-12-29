@@ -79,7 +79,7 @@ class ScienceIQProtectionTests(unittest.TestCase):
     def test_new_science_satellites_protected(self):
         for norad in (
             39444, 59112, 61781, 61784, 67290,
-            68446, 68796, 101094, 101095, 101098,
+            68446, 68796, 101095, 101098,
         ):
             with self.subTest(norad=norad):
                 self.assertIn(norad, PROTECTED_NORAD_IDS)
@@ -176,7 +176,7 @@ class ScienceIQProtectionTests(unittest.TestCase):
             self.eligible(99999, continuous_lrpt=True)
         )
 
-    def test_science_label_protects_iq_even_when_channel_is_disabled(self):
+    def test_disabled_science_channels_do_not_protect_iq(self):
         catalog = {
             "10001": {
                 "channels": [{"score": 60}]
@@ -209,7 +209,7 @@ class ScienceIQProtectionTests(unittest.TestCase):
         ):
             self.assertEqual(
                 protected_science_norad_ids(),
-                frozenset({10001, 10002, 10003, 10004, 10005}),
+                frozenset({10001, 10003, 10004}),
             )
 
 

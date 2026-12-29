@@ -21,12 +21,6 @@ def visible_span(start, end, elevations, azimuths, sector):
 def visible_tasks(tasks, tracker, now, parse, sector):
     cache = {}
     for task in tasks:
-        # Weather satellites require uninterrupted LRPT recordings.
-        # Exempt METEOR-M2 3 and METEOR-M2 4 from visibility restrictions.
-        if task["norad_id"] in (57166, 59051):
-            yield task
-            continue
-
         start, end = max(now, parse(task["rise_at"])), parse(task["set_at"])
         if end <= start or end-start > timedelta(seconds=1200):
             continue
@@ -42,7 +36,18 @@ def visible_tasks(tasks, tracker, now, parse, sector):
                 cache[key] = visible_span(start, end, el.degrees, az.degrees, sector)
             except Exception:
                 logging.getLogger(__name__).warning("Visibility unavailable NORAD=%s", norad, exc_info=True)
+                # Missing orbital elements must not silently erase any of the
+                # channels sharing this pass.
+                cache[key] = False
+        if cache[key] is False:
+            yield task
+            continue
         if cache[key]:
+            if norad in (57166, 59051):
+                # Require a usable southern arc, then retain the whole LRPT
+                # pass so image lines are not cut at the sector boundary.
+                yield task
+                continue
             a, b = cache[key]
             yield dict(task, original_rise=task.get("original_rise",task["rise_at"]), original_set=task["set_at"],
                        rise_at=a.isoformat(), set_at=b.isoformat())

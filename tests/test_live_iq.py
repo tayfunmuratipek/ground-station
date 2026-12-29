@@ -52,8 +52,8 @@ class LiveIQTest(unittest.TestCase):
                     started_at=datetime('now','-23 hours')
             """)
 
-    def test_vhf_science_trial_iq_survives_first_24_hours(self):
-        jid = database.create_decode_job(self.sid, 'session', 11416, 'cw')
+    def test_locally_received_science_candidate_iq_survives_first_24_hours(self):
+        jid = database.create_decode_job(self.sid, 'session', 66756, 'lora')
         database.claim_decode_job(jid)
         database.finish_decode_job(jid, 'partial')
         with database.get_connection() as db:
@@ -68,7 +68,7 @@ class LiveIQTest(unittest.TestCase):
 
     def test_low_space_can_reclaim_recent_science_iq(self):
         from types import SimpleNamespace
-        jid = database.create_decode_job(self.sid, 'session', 11416, 'cw')
+        jid = database.create_decode_job(self.sid, 'session', 66756, 'lora')
         database.claim_decode_job(jid)
         database.finish_decode_job(jid, 'partial')
         with database.get_connection() as db:

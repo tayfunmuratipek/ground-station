@@ -1,9 +1,38 @@
 import unittest
 from datetime import datetime, timedelta, timezone
-from app.visibility import visible_span
+from app.visibility import visible_span, visible_tasks
 
 
 class Visibility(unittest.TestCase):
+    def test_meteor_requires_southern_arc_but_keeps_full_pass(self):
+        from types import SimpleNamespace
+        start = datetime(2026, 12, 29, tzinfo=timezone.utc)
+        end = start + timedelta(seconds=100)
+        task = {"norad_id": 57166, "rise_at": start.isoformat(),
+                "set_at": end.isoformat()}
+
+        class Satellite:
+            def __init__(self, azimuth):
+                self.azimuth = azimuth
+            def __sub__(self, observer):
+                return self
+            def at(self, times):
+                return self
+            def altaz(self):
+                return (SimpleNamespace(degrees=[30] * 21),
+                        SimpleNamespace(degrees=[self.azimuth] * 21), None)
+
+        tracker = SimpleNamespace(observer=object(),
+                                  timescale=SimpleNamespace(from_datetimes=lambda values: values),
+                                  satellites={57166: Satellite(180)})
+        parse = datetime.fromisoformat
+        self.assertEqual(list(visible_tasks([task], tracker, start, parse, (90, 270, 20))), [task])
+        tracker.satellites[57166] = Satellite(0)
+        self.assertEqual(list(visible_tasks([task], tracker, start, parse, (90, 270, 20))), [])
+        tracker.satellites.clear()
+        self.assertEqual(list(visible_tasks([task, task], tracker, start, parse,
+                                            (90, 270, 20))), [task, task])
+
     def test_sky(self):
         a = datetime.now(timezone.utc)
         d = timedelta(seconds=5)

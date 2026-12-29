@@ -127,8 +127,8 @@ def journal_name(name, norad):
     except (TypeError, ValueError):
         candidate = {}
         science = {}
-    scientific_channel = any(
-        channel.get("category") != "space_messages"
+    scientific_channel = science.get("enabled", True) and any(
+        channel.get("enabled", True) and channel.get("category") != "space_messages"
         for channel in science.get("channels", [])
     )
     return label + " · SCIENCE" if candidate.get("science_candidate") or scientific_channel else label

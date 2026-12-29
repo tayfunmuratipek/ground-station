@@ -31,27 +31,27 @@ class ScienceDecodePriorityTests(unittest.TestCase):
             decode_job_priority(
                 job(55012, 401525000, "gr-satellites", "GFSK")
             ),
-            80,
+            35,
         )
 
     def test_sakhacube_sstv(self):
         self.assertEqual(
             decode_job_priority(job(67290, 437350000, "sstv")),
-            80,
+            45,
         )
 
     def test_erminaz(self):
-        for norad, frequency in (
-            (101098, 435900000),
-            (101095, 145920000),
-            (101094, 145960000),
+        for norad, frequency, expected in (
+            (101098, 435900000, 45),
+            (101095, 145920000, 70),
+            (101094, 145960000, 30),
         ):
             with self.subTest(norad=norad):
                 self.assertEqual(
                     decode_job_priority(
                         job(norad, frequency, "gr-satellites", "FSK")
                     ),
-                    60,
+                    expected,
                 )
 
     def test_funcube(self):
@@ -138,7 +138,7 @@ class ScienceDecodePriorityTests(unittest.TestCase):
                 }
 
                 self.assertEqual(
-                    decode_job_priority(candidate), 80
+                    decode_job_priority(candidate), 35
                 )
 
     def test_real_funcube_context(self):
@@ -174,7 +174,7 @@ class ScienceDecodePriorityTests(unittest.TestCase):
             reverse=True,
         )
 
-        self.assertEqual(scores, [100, 80, 60, 5, 1, 0])
+        self.assertEqual(scores, [100, 60, 45, 5, 1, 0])
 
     def test_science_selection_rotation(self):
         pipeline = Mock()

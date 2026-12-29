@@ -11,7 +11,10 @@ CATALOG_PATH = (
     / "science_catalog.json"
 )
 VHF_TRIAL_PATH = CATALOG_PATH.with_name("vhf_trial_channels.json")
-VHF_TRIAL_SCORE = 65
+# Historical catalog entries are search candidates, not confirmed downlinks.
+# They must not reserve the receiver ahead of instrument telemetry.
+VHF_TRIAL_SCORE = 25
+LOCAL_LORA_TRIAL_SCORE = 45
 
 METEOR_IDS = {57166, 59051}
 
@@ -179,6 +182,14 @@ def science_priority(task, *, event_active=False):
         if satellite.get("identity_status") == "provisional":
             score = min(score, 60)
 
+        # The installed VHF dipole has repeatedly shown noise-level UHF
+        # channels. Keep UHF experiments eligible, but do not let an
+        # unverified one reserve time ahead of VHF science telemetry.
+        if (430_000_000 <= frequency <= 440_000_000
+                and channel.get("status") != "locally_decoded"
+                and not channel.get("science_payload_verified")):
+            score = min(score, 45)
+
         scores.append(score)
 
     if scores:
@@ -190,6 +201,10 @@ def science_priority(task, *, event_active=False):
     # A catalog's "active" flag is not proof of a signal or science data.
     # Try exact narrowband VHF channels below confirmed science targets.
     if is_vhf_trial_channel(task):
+        # Two CRC-valid 137.925 MHz LoRa packets were received locally from
+        # the MAUVE pass; the payload identity and science fields remain unknown.
+        if norad == 66756 and 137_910_000 <= frequency <= 137_940_000:
+            return LOCAL_LORA_TRIAL_SCORE
         return VHF_TRIAL_SCORE
 
     if modes and modes <= {"LORA"}:
@@ -266,7 +281,10 @@ def protected_science_norad_ids():
     protected = set()
 
     for norad, satellite in load_catalog().items():
-        if any(channel.get("category") != "space_messages"
+        if not satellite.get("enabled", True):
+            continue
+        if any(channel.get("enabled", True)
+               and channel.get("category") != "space_messages"
                for channel in satellite.get("channels", [])):
             protected.add(int(norad))
 

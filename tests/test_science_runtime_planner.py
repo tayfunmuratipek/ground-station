@@ -199,7 +199,7 @@ class ScienceRuntimePlannerTests(unittest.TestCase):
             ).isoformat(),
         )
 
-    def test_future_science_reserves_receiver(self):
+    def test_unverified_uhf_science_does_not_reserve_receiver(self):
         session = self.session([
             self.orbcomm(),
             self.sakhacube(rise=120, end=420),
@@ -210,7 +210,7 @@ class ScienceRuntimePlannerTests(unittest.TestCase):
         self.assertEqual(
             session["end_at"],
             (
-                self.now + timedelta(seconds=100)
+                self.now + timedelta(seconds=300)
             ).isoformat(),
         )
 
@@ -239,7 +239,7 @@ class ScienceRuntimePlannerTests(unittest.TestCase):
         session = self.session([connecta, funcube])
 
         self.assertIn(55012, self.ids(session))
-        self.assertEqual(session["end_at"], connecta["set_at"])
+        self.assertLess(session["end_at"], connecta["set_at"])
 
     def test_orbcomm_still_available_without_science(self):
         session = self.session([self.orbcomm()])

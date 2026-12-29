@@ -236,7 +236,7 @@ def start_ground_station():
         estimate_doppler_bounds=True,
         decoder_registry=decoder_registry if source_factory is not None else None,
         live_backlog=outstanding if source_factory else None,
-        visibility=None,  # Antenna visibility filtering disabled for all satellites.
+        visibility=tuple(config["sdr"].get("visible_azimuth_sector", [90, 270, 20])),
         science_first=config["sdr"].get("science_first", False) is True,
     )
 

@@ -105,7 +105,7 @@
           "frequency_hz": 401525000,
           "tolerance_hz": 15000,
           "category": "space_messages",
-          "score": 80,
+          "score": 35,
           "status": "locally_decoded",
           "modes": [
             "FSK",
@@ -175,13 +175,13 @@
     },
     "101095": {
       "name": "ERMINAZ-2V",
-      "identity_status": "provisional",
+      "identity_status": "matched",
       "channels": [
         {
           "frequency_hz": 145920000,
           "tolerance_hz": 15000,
           "category": "magnetic_field",
-          "score": 60,
+          "score": 70,
           "status": "experimental",
           "modes": [
             "FSK",
@@ -215,7 +215,7 @@
           "frequency_hz": 145960000,
           "tolerance_hz": 15000,
           "category": "magnetic_field",
-          "score": 60,
+          "score": 25,
           "status": "experimental",
           "modes": [
             "FSK",
@@ -234,7 +234,8 @@
             "sensor_temperature",
             "acceleration",
             "angular_velocity"
-          ]
+          ],
+          "enabled": false
         }
       ],
       "kaitai_parser": "erminaz2",

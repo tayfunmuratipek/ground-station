@@ -29,11 +29,11 @@ class Cas9IntegrationTests(unittest.TestCase):
         }
 
     def test_science_priority(self):
-        self.assertEqual(science_priority(self.task()), 60)
+        self.assertEqual(science_priority(self.task()), 45)
 
     def test_gmsk_priority(self):
         self.assertEqual(
-            science_priority(self.task(modes=["GMSK"])), 60
+            science_priority(self.task(modes=["GMSK"])), 45
         )
 
     def test_wrong_frequency(self):
@@ -71,7 +71,7 @@ class Cas9IntegrationTests(unittest.TestCase):
                     "modulation": "FSK",
                     "protocol": "AX25",
                 }
-            }), 60
+            }), 45
         )
 
     @patch("app.frame_tools.subprocess.run")

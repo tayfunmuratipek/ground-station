@@ -25,8 +25,9 @@ class SciencePriorityTests(unittest.TestCase):
     def test_vhf_trial_catalog_does_not_claim_verified_science(self):
         trials = load_vhf_trials()
         self.assertGreaterEqual(len(trials), 50)
-        self.assertEqual(science_priority(self.task(58023, 137740000, ["GFSK"])), 65)
-        self.assertEqual(science_priority(self.task(5485, 136694000, ["CW"])), 65)
+        self.assertEqual(science_priority(self.task(58023, 137740000, ["GFSK"])), 25)
+        self.assertEqual(science_priority(self.task(5485, 136694000, ["CW"])), 25)
+        self.assertEqual(science_priority(self.task(66756, 137925000, ["LORA"])), 45)
         self.assertEqual(science_priority(self.task(41182, 137288000, ["ORBCOMM"], "ORBCOMM FM110")), 0)
         self.assertEqual(science_priority(self.task(98222, 137500000, ["UNKNOWN"])), 30)
         self.assertTrue(is_vhf_trial_channel(self.task(58023, 137740000)))
@@ -34,9 +35,10 @@ class SciencePriorityTests(unittest.TestCase):
 
     def test_vhf_science_trials_keep_iq_for_review(self):
         protected = protected_science_norad_ids()
-        self.assertIn(11416, protected)  # NOAA 6: unverified trial
-        self.assertIn(5485, protected)   # SHINSEI: unverified trial
-        self.assertIn(58023, protected)  # PRETTY: awaiting VHF decoder
+        self.assertNotIn(11416, protected)  # NOAA 6: no supported downlink
+        self.assertNotIn(5485, protected)   # SHINSEI: derelict
+        self.assertNotIn(58023, protected)  # PRETTY: no validated local science
+        self.assertIn(66756, protected)     # MAUVE: local CRC-valid LoRa frames
         self.assertIn(25544, protected)  # ISS: SCIENCE label from curated catalog
         self.assertIn(57166, protected)  # METEOR
         self.assertNotIn(98222, protected)
@@ -73,14 +75,14 @@ class SciencePriorityTests(unittest.TestCase):
         self.assertEqual(
             science_priority(
                 self.task(67290, 437350000, ["SSTV"])
-            ), 80
+            ), 45
         )
 
     def test_sakhacube_gamma_experimental(self):
         self.assertEqual(
             science_priority(
                 self.task(67290, 437350000, ["GMSK"])
-            ), 60
+            ), 45
         )
 
     def test_sakhacube_multiple_modes(self):
@@ -89,14 +91,14 @@ class SciencePriorityTests(unittest.TestCase):
                 self.task(
                     67290, 437350000, ["GMSK", "SSTV"]
                 )
-            ), 80
+            ), 45
         )
 
     def test_connecta(self):
         self.assertEqual(
             science_priority(
                 self.task(55012, 401525000, ["GFSK"])
-            ), 80
+            ), 35
         )
 
     def test_funcube(self):
@@ -110,7 +112,7 @@ class SciencePriorityTests(unittest.TestCase):
         self.assertEqual(
             science_priority(
                 self.task(101098, 435900000, ["FSK"])
-            ), 60
+            ), 45
         )
 
     def test_iss_without_event(self):
@@ -186,7 +188,7 @@ class SciencePriorityTests(unittest.TestCase):
                 self.task(
                     67290, 437350000, '["SSTV"]'
                 )
-            ), 80
+            ), 45
         )
 
     def test_invalid_task(self):
@@ -206,7 +208,7 @@ class SciencePriorityTests(unittest.TestCase):
             "modulations": ["FSK"],
             "symbol_rates_baud": [9600],
         }
-        self.assertEqual(science_priority(task), 60)
+        self.assertEqual(science_priority(task), 45)
 
     def test_real_hades_classification(self):
         task = self.task(
@@ -217,7 +219,7 @@ class SciencePriorityTests(unittest.TestCase):
             "modulations": ["FSK"],
             "data_formats": ["SSDV"],
         }
-        self.assertEqual(science_priority(task), 60)
+        self.assertEqual(science_priority(task), 45)
 
     def test_json_mode_classification(self):
         task = self.task(
@@ -227,7 +229,7 @@ class SciencePriorityTests(unittest.TestCase):
         task["mode_classification"] = (
             '{"modulations": ["FSK"]}'
         )
-        self.assertEqual(science_priority(task), 60)
+        self.assertEqual(science_priority(task), 30)
 
     def test_arica_cw_only(self):
         self.assertEqual(
@@ -243,7 +245,7 @@ class SciencePriorityTests(unittest.TestCase):
         task["mode_classification"] = {
             "modulations": ["GMSK", "CW"]
         }
-        self.assertEqual(science_priority(task), 60)
+        self.assertEqual(science_priority(task), 45)
 
     def test_invalid_mode_classification(self):
         task = self.task(
@@ -260,7 +262,7 @@ class SciencePriorityTests(unittest.TestCase):
         task["mode_classification"] = {
             "modulations": ["FSK"]
         }
-        self.assertEqual(science_priority(task), 60)
+        self.assertEqual(science_priority(task), 45)
 
 
 if __name__ == "__main__":

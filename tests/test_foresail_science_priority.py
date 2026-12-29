@@ -24,7 +24,7 @@ class ForesailSciencePriorityTests(unittest.TestCase):
         return task
 
     def test_science_priority(self):
-        self.assertEqual(science_priority(self.task()), 60)
+        self.assertEqual(science_priority(self.task()), 45)
 
     def test_wrong_frequency(self):
         self.assertEqual(
