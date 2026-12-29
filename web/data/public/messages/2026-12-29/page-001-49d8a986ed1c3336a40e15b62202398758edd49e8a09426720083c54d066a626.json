@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-29",
+  "messages": [
+    {
+      "id": "msg-24694",
+      "received_at": "2026-12-29T19:32:11.253000+00:00",
+      "satellite": {
+        "name": "GOMX-1",
+        "norad_id": 39430
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 104 bytes",
+      "payload_hex": "7726FE45670077A7A9F7C72388AE1136E30457D9039E4206EC7B83142E411BFFFF37573ECEAF81277A8021031DE108B40F326AC71E237B298ED5A33C57E12E2D4FE3949D7FF25BF1D098F31FA492776AEEA7602CF224C109ACC0D3E80A248664F5CDF37DF27565D3",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798572417,
+        1798572906
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    },
+    {
+      "id": "msg-24695",
+      "received_at": "2026-12-29T19:32:13.302000+00:00",
+      "satellite": {
+        "name": "GOMX-1",
+        "norad_id": 39430
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 109 bytes",
+      "payload_hex": "7FC59C9FF53C65B7173F2F68B67CD06070568233C6F364D8349439301934520155A091E5750A6BF04F2A490B866AD159221E760839724F88ED7CF357C482F35EDE90477A3F2854D9C1F0EF8836C1D2C084A7F8CE27FDC99F4B3C204BD5C5F370155ACF93B63AF9ADBA558DCBBC",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798572417,
+        1798572906
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    }
+  ]
+}
