@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-29",
+  "messages": [
+    {
+      "id": "msg-24539",
+      "received_at": "2026-12-29T13:54:01.176000+00:00",
+      "satellite": {
+        "name": "AISAT",
+        "norad_id": 40054
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 123 bytes",
+      "payload_hex": "51BFB58D7AE05ABE3841EFBAFEF5ACFEE78EF101C5D6D0E3D7DB8F4811E9E03549E8791A34A072475DD0AA38E6DD0862E8E322B7222F0C659446C380B8F60022D20FEA2A1396B738112176BF35F2479080684DC4AEF45E2D443B6DD202B11108BBD8C9756E6FE9CBC7AB3A09EFF90B24D5ACC4EAA3926666254724",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798552283,
+        1798552723
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      }
+    }
+  ]
+}
