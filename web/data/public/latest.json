@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T23:49:40+00:00",
-  "total_messages": 2301,
+  "updated_at": "2026-12-29T23:52:36+00:00",
+  "total_messages": 2302,
   "receptions": [
+    {
+      "id": "msg-24886",
+      "received_at": "2026-12-29T23:48:19.484241+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E18 (TAT-A)",
+        "norad_id": 62686
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-24885",
       "received_at": "2026-12-29T23:47:34.211737+00:00",
@@ -650,21 +662,46 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-24262",
-      "received_at": "2026-12-29T09:10:31.920919+00:00",
-      "satellite": {
-        "name": "KOSEN-1",
-        "norad_id": 49402
-      },
-      "frequency_hz": 435525000.0,
-      "modulation": "CW",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-24886",
+      "received_at": "2026-12-29T23:48:19.484241+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E18 (TAT-A)",
+        "norad_id": 62686
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 16,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 16,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+      "payload_hex": "464F30313804C446346BFFFFC9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798587927,
+        1798588340
+      ],
+      "archive_page": "2026-12-29/page-001-31e30e1d816efc2a66ec260f85eefd0370749b6a8fdc28742eb4cb0f6bf6d790.json"
+    },
     {
       "id": "msg-24885",
       "received_at": "2026-12-29T23:47:34.211737+00:00",
@@ -2564,49 +2601,6 @@
         1798540138
       ],
       "archive_page": "2026-12-29/page-001-57adfe5c773e912c5120f6708c60e7c33714fa6f926fbfc6bcd23832ee769b33.json"
-    },
-    {
-      "id": "msg-24262",
-      "received_at": "2026-12-29T09:10:31.920919+00:00",
-      "satellite": {
-        "name": "KOSEN-1",
-        "norad_id": 49402
-      },
-      "frequency_hz": 435525000.0,
-      "modulation": "CW",
-      "protocol": "CW",
-      "decoder_name": "cw",
-      "decoder_version": "1",
-      "decoded_message": "S2 1D 0B 00 87",
-      "observation": {
-        "label": "Morse Code Candidate",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798535195,
-        1798535590
-      ],
-      "audio_classification": "morse_candidate",
-      "media": [
-        {
-          "path": "media/276b77f6898d897da6af7c04a9900259a2d6de24e21e0995683475c5049baefb.wav",
-          "label": "Audio",
-          "size_bytes": 247112
-        }
-      ],
-      "verification": {
-        "publication_status": "morse_eligible",
-        "integrity_status": "not_applicable",
-        "identity_status": "unverified",
-        "structure_status": "not_applicable",
-        "review_status": "unverified",
-        "review_reasons": [
-          "received_audio_unverified"
-        ]
-      },
-      "archive_page": "2026-12-29/page-001-03cc1b4b5168028a894010ff372ed51c2ff9498a5e3cde82e9865f32425a7d56.json"
     }
   ],
   "demo": false,
@@ -2617,6 +2611,26 @@
       "end": 1798588340,
       "name": "FOSSASAT-2E18 (TAT-A)",
       "items": [
+        {
+          "id": "msg-24886",
+          "received_at": "2026-12-29T23:48:19.484241+00:00",
+          "archive_page": "2026-12-29/page-001-31e30e1d816efc2a66ec260f85eefd0370749b6a8fdc28742eb4cb0f6bf6d790.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
         {
           "id": "msg-24885",
           "received_at": "2026-12-29T23:47:34.211737+00:00",

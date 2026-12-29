@@ -8,6 +8,26 @@
       "name": "FOSSASAT-2E18 (TAT-A)",
       "items": [
         {
+          "id": "msg-24886",
+          "received_at": "2026-12-29T23:48:19.484241+00:00",
+          "archive_page": "2026-12-29/page-001-31e30e1d816efc2a66ec260f85eefd0370749b6a8fdc28742eb4cb0f6bf6d790.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
           "id": "msg-24885",
           "received_at": "2026-12-29T23:47:34.211737+00:00",
           "archive_page": "2026-12-29/page-001-12a9cfe75f2e190ff1dc879417f4f2b29b34c2b167ea87f4c83c95bad213f47d.json",
