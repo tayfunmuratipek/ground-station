@@ -439,8 +439,8 @@ class RecoverySegmentTests(unittest.TestCase):
         pipeline._next_partial_scan = 0
         pipeline.recover_pending_decode_dispatches()
         jobs = database.get_decode_jobs_for_segment(self.sid)
-        self.assertEqual(len(jobs), 3)
-        self.assertEqual(len({j["signal_key"] for j in jobs}), 3)
+        self.assertEqual(len(jobs), 2)
+        self.assertEqual(len({j["signal_key"] for j in jobs}), 2)
         self.assertTrue(all(j["status"] == "pending" and j["decoder_name"] == "satdump" for j in jobs))
         self.assertFalse(database.get_decode_jobs_for_segment(self.original))
         self.assertFalse(database.get_pending_decode_dispatches())

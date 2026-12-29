@@ -33,9 +33,15 @@ class Reception(unittest.TestCase):
         from unittest.mock import patch
         from app.radio_modes import decode
         from app.public_export import public_telemetry
-        with tempfile.TemporaryDirectory() as root, patch('app.radio_modes.cw_text',return_value='TEST123'):
+        with tempfile.TemporaryDirectory() as root, \
+                patch('app.cw_deepcw.recover_deepcw', return_value=None), \
+                patch('app.cw_continuous.recover_continuous', return_value={
+                    'text': 'TEST123', 'agreement_sufficient': True,
+                }), \
+                patch('app.cw_continuous.recovered_continuous_audio',
+                      return_value=__import__('numpy').zeros(16000, dtype='int16')):
             iq=Path(root)/'raw'
-            iq.write_bytes(bytes(100))
+            iq.write_bytes(bytes(32000))
             result, = decode('CW',iq,8000,'now',437000000)
             self.assertEqual(result['decode_status'],'decoded')
             self.assertFalse(result['metadata']['verified'])

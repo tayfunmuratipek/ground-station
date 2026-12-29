@@ -256,7 +256,8 @@ class PublicationQueue:
             if "decode_status" not in candidate or "metadata" not in candidate:
                 original = connection.execute(
                     """
-                    SELECT decode_status, metadata, message_type, message_content
+                    SELECT decode_status, metadata, message_type, message_content,
+                           payload_hex
                     FROM messages
                     WHERE id = ?
                     """,
@@ -270,6 +271,7 @@ class PublicationQueue:
                 candidate["metadata"] = original["metadata"]
                 candidate["message_content"] = original["message_content"]
                 candidate["message_type"] = original["message_type"]
+                candidate["payload_hex"] = original["payload_hex"]
 
             metadata = candidate.get("metadata") or {}
 
@@ -284,16 +286,16 @@ class PublicationQueue:
 
             candidate["metadata"] = metadata
 
-            verification = metadata.get("verification") or {}
-
-            if (
-                isinstance(verification, dict)
-                and verification.get("publication_status") == "technical_only"
-            ):
-                continue
-
             current_verification = classify(candidate)
-            if current_verification["publication_status"] == "technical_only":
+            current_status = current_verification["publication_status"]
+            previous = metadata.get("verification") or {}
+            if current_status == "technical_only" or (
+                isinstance(previous, dict)
+                and previous.get("publication_status") == "technical_only"
+                and current_status not in (
+                    "unverified_eligible", "raw_transport_eligible"
+                )
+            ):
                 continue
 
             if live and not metadata.get("content_text"):
@@ -492,7 +494,6 @@ class PublicationQueue:
                   AND json_extract(m.metadata, '$.crc_ok') IS NOT 0
                   AND json_extract(m.metadata, '$.protocol_analysis.structure_valid') IS NOT 0
                   AND COALESCE(json_extract(m.metadata, '$.application_telemetry.identity_status'), '') != 'mismatch'
-                  AND COALESCE(json_extract(m.metadata, '$.verification.publication_status'), '') != 'technical_only'
                   AND (
                       json_extract(m.metadata, '$.verified') IS NOT 0
                       OR (
@@ -560,8 +561,15 @@ class PublicationQueue:
 
                     current_verification = classify(candidate)
                     current_status = current_verification["publication_status"]
+                    previous = metadata.get("verification") or {}
 
-                    if current_status == "technical_only":
+                    if current_status == "technical_only" or (
+                        isinstance(previous, dict)
+                        and previous.get("publication_status") == "technical_only"
+                        and current_status not in (
+                            "unverified_eligible", "raw_transport_eligible"
+                        )
+                    ):
                         rejected.append((row["message_id"],))
                         continue
 

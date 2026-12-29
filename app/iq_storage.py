@@ -192,7 +192,9 @@ class IQStorage:
             / f'{metadata["norad_id"]}_{satellite_name}'
         )
 
-        return self.volume.prepare(satellite_dir)
+        # Record a canonical path so the stored identity also survives a
+        # platform alias such as macOS /var -> /private/var.
+        return self.volume.prepare(satellite_dir).resolve()
 
     def write_recording(self, iq_data, metadata, started_at=None, recording_id=None):
         """Write and verify one complete IQ recording under the volume lock."""
@@ -490,7 +492,12 @@ class IQStorage:
                 "Recording metadata must be a dictionary"
             )
 
-        if metadata.get("file_path") != str(iq_path):
+        recorded_path = metadata.get("file_path")
+        if (
+            not isinstance(recorded_path, str)
+            or not Path(recorded_path).is_absolute()
+            or Path(recorded_path).resolve() != iq_path
+        ):
             raise IQStorageError(
                 "Recording metadata file path does not match"
             )

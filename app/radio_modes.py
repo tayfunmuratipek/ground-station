@@ -1,5 +1,6 @@
 """Segment-local satellite modes. Only complete images and CRC-checked LoRa frames."""
 import importlib.util
+import logging
 import time
 
 import numpy as np
@@ -67,19 +68,29 @@ def lora_frames(raw, rate, frequency):
     from app.lora_scan import candidates, ScanLimit
     # Rank candidate bursts across the whole recording, including boundaries.
     deadline = time.monotonic()+45
+    # Leave time to decode the strongest preambles found. Previously a long
+    # recording could consume the entire budget in the scan, then reject all
+    # candidates without attempting a single frame.
+    scan_deadline = deadline - 15
     seen = set()
     windows = {}
     for pos in range(0, len(raw), 4*rate):
+        if time.monotonic() >= scan_deadline:
+            break
         samples = complex_iq(raw[pos:pos+6*rate])
         if len(samples) < rate//50:
             continue
         signal = resample_poly(samples, 250000, rate)
         for sf in range(7, 13):
+            if time.monotonic() >= scan_deadline:
+                break
             for offset, strength in candidates(signal, sf):
                 # Include preamble start and allow long SF12 payloads.
                 start = max(0, int(pos/rate+offset)-1)
                 key = sf, start
                 windows[key] = max(strength, windows.get(key, 0))
+    if not windows and time.monotonic() >= scan_deadline:
+        raise ScanLimit("LoRa scan budget exhausted before a preamble was found")
     scanned = []
     for sf, start in sorted(windows, key=windows.get, reverse=True):
         if any(s == sf and a <= start and start-a <= 1 for s,a in scanned):
@@ -153,10 +164,21 @@ def decode(mode, iq, rate, start, frequency, *, norad_id=None):
         result = None
 
         if importlib.util.find_spec("onnxruntime") is not None:
-            recovered = recover_deepcw(samples, rate)
+            try:
+                recovered = recover_deepcw(samples, rate)
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "DeepCW failed; trying the secondary Morse decoder"
+                )
+                recovered = None
             if recovered is None and norad_id is not None:
                 from app.cw_bursts import recover_bursts
-                recovered = recover_bursts(samples, rate, norad_id, frequency)
+                try:
+                    recovered = recover_bursts(samples, rate, norad_id, frequency)
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "Morse burst recovery failed; trying the secondary decoder"
+                    )
 
             if recovered is not None and (recovered[0].get("text") or "").strip():
                 result, audio = recovered

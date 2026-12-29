@@ -176,7 +176,7 @@ class ScienceIQProtectionTests(unittest.TestCase):
             self.eligible(99999, continuous_lrpt=True)
         )
 
-    def test_catalog_disabled_channels(self):
+    def test_science_label_protects_iq_even_when_channel_is_disabled(self):
         catalog = {
             "10001": {
                 "channels": [{"score": 60}]
@@ -203,10 +203,13 @@ class ScienceIQProtectionTests(unittest.TestCase):
         with patch(
             "app.science_priority.load_catalog",
             return_value=catalog,
+        ), patch(
+            "app.science_priority.load_vhf_trials",
+            return_value={},
         ):
             self.assertEqual(
                 protected_science_norad_ids(),
-                frozenset({10001}),
+                frozenset({10001, 10002, 10003, 10004, 10005}),
             )
 
 

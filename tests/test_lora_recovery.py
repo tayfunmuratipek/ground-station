@@ -2,6 +2,10 @@ import json
 import subprocess
 import tempfile
 import unittest
+import sys
+import types
+
+import numpy as np
 
 from pathlib import Path
 from unittest.mock import patch
@@ -9,6 +13,35 @@ from unittest.mock import patch
 from app.special_decoders import RadioMode
 from app.lora_scan import ScanLimit
 from app.gr_lora_recovery_worker import checked_payloads
+
+
+class LoRaScanBudgetTests(unittest.TestCase):
+    def test_long_recording_decodes_candidates_before_scan_budget_expires(self):
+        from app.radio_modes import lora_frames
+
+        phy = types.ModuleType("lora_phy")
+        errors = types.ModuleType("lora_phy.errors")
+        errors.LoRaPHYError = type("LoRaPHYError", (Exception,), {})
+
+        class Receiver:
+            def __init__(self, *_args):
+                pass
+
+            def demodulate(self, _signal):
+                return ([object()],)
+
+            def decode(self, _symbols):
+                return [1, 2, 3, 4, 5], [4, 5]
+
+        phy.LoRaReceiver = Receiver
+        ticks = iter(range(100))
+        with patch.dict(sys.modules, {"lora_phy": phy, "lora_phy.errors": errors}), \
+             patch("app.radio_modes.time.monotonic", side_effect=lambda: next(ticks)), \
+             patch("scipy.signal.resample_poly", side_effect=lambda x, *_: x), \
+             patch("app.lora_scan.candidates", side_effect=lambda _x, sf: [(0, 20)] if sf == 7 else []):
+            packets = list(lora_frames(np.zeros((100_000, 2), dtype=np.int8), 1000, 436_100_000))
+
+        self.assertIn((b"\x01\x02\x03", 7), packets)
 
 
 class LoRaRecoveryTests(unittest.TestCase):

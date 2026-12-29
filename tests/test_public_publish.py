@@ -72,6 +72,133 @@ class TestPublicPublish(unittest.TestCase):
         next_batch = restarted.next_batch(10)
         self.assertEqual(restarted.messages(next_batch["id"])[0]["id"], f"msg-{old}")
 
+    def test_auto_enrollment_keeps_reviewable_unverified_transport(self):
+        live = {
+            "start_at": "2026-12-28T10:00:00Z",
+            "end_at": "2026-12-28T10:05:00Z",
+            "center_frequency_hz": 437250000,
+            "low_hz": 437230000,
+            "high_hz": 437270000,
+            "bandwidth_hz": 40000,
+            "capture_mode": "live",
+        }
+        database.create_capture_session(live, "review-session")
+        self.queue.enroll_new()
+        ids = []
+        for protocol, extra in (
+            ("SATYAML.U482C", {}),
+            ("SATYAML.LILACSAT-1", {
+                "transport_analysis": {"status": "raw_transport_chunk"},
+            }),
+        ):
+            ids.append(database.save_message({
+                "norad_id": 39430,
+                "satellite_name": "Reviewable satellite",
+                "captured_at": "2026-12-28T10:01:00Z",
+                "frequency_hz": 437250000,
+                "modulation": "FSK",
+                "protocol": protocol,
+                "decoder": "gr-satellites",
+                "decode_status": "decoded",
+                "capture_session_key": "review-session",
+                "payload_hex": "0102030405060708",
+                "metadata": extra,
+            }))
+
+        self.queue.enroll_new()
+        batch = self.queue.next_batch(10)
+        self.assertIsNotNone(batch)
+        published = self.queue.messages(batch["id"])
+        self.assertEqual({m["id"] for m in published}, {f"msg-{i}" for i in ids})
+        self.assertEqual(
+            {m["verification"]["publication_status"] for m in published},
+            {"unverified_eligible", "raw_transport_eligible"},
+        )
+
+    def test_manual_enrollment_keeps_reviewable_unverified_payload(self):
+        message_id = database.save_message({
+            "norad_id": 39430,
+            "satellite_name": "GOMX-1",
+            "captured_at": "2026-12-28T10:01:00Z",
+            "frequency_hz": 437250000,
+            "modulation": "FSK",
+            "protocol": "SATYAML.U482C",
+            "decoder": "gr-satellites",
+            "decode_status": "decoded",
+            "payload_hex": "0102030405060708",
+            "metadata": {},
+        })
+
+        self.queue.enqueue([message_id])
+        batch = self.queue.next_batch(10)
+        self.assertIsNotNone(batch)
+        published, = self.queue.messages(batch["id"])
+        self.assertEqual(published["payload_hex"], "0102030405060708")
+        self.assertEqual(
+            published["verification"]["publication_status"],
+            "unverified_eligible",
+        )
+
+    def test_auto_enrollment_rechecks_recoverable_old_quarantine(self):
+        live = {
+            "start_at": "2026-12-28T10:00:00Z",
+            "end_at": "2026-12-28T10:05:00Z",
+            "center_frequency_hz": 437250000,
+            "low_hz": 437230000,
+            "high_hz": 437270000,
+            "bandwidth_hz": 40000,
+            "capture_mode": "live",
+        }
+        database.create_capture_session(live, "old-quarantine-session")
+        self.queue.enroll_new()
+        message_id = database.save_message({
+            "norad_id": 39430,
+            "satellite_name": "GOMX-1",
+            "captured_at": "2026-12-28T10:01:00Z",
+            "frequency_hz": 437250000,
+            "modulation": "FSK",
+            "protocol": "SATYAML.U482C",
+            "decoder": "gr-satellites",
+            "decode_status": "decoded",
+            "capture_session_key": "old-quarantine-session",
+            "payload_hex": "0102030405060708",
+            "metadata": {"verification": {
+                "publication_status": "technical_only",
+                "review_reasons": ["u482c_integrity_identity_unverified"],
+                "reasons": [],
+            }},
+        })
+
+        self.queue.enroll_new()
+        batch = self.queue.next_batch(10)
+        self.assertIsNotNone(batch)
+        published, = self.queue.messages(batch["id"])
+        self.assertEqual(published["id"], f"msg-{message_id}")
+        self.assertEqual(
+            published["verification"]["publication_status"],
+            "unverified_eligible",
+        )
+
+    def test_manual_quarantine_stays_blocked_for_ordinary_packet(self):
+        message_id = database.save_message({
+            "norad_id": 39430,
+            "satellite_name": "GOMX-1",
+            "captured_at": "2026-12-28T10:01:00Z",
+            "frequency_hz": 437250000,
+            "modulation": "FSK",
+            "protocol": "AX25",
+            "decoder": "gr-satellites",
+            "decode_status": "decoded",
+            "payload_hex": "0102030405060708",
+            "metadata": {"verification": {
+                "publication_status": "technical_only",
+                "review_reason": "Manual quarantine",
+            }},
+        })
+
+        self.queue.enqueue([message_id])
+        self.assertIsNone(self.queue.next_batch(10))
+
     def test_git_failure_retries_same_batch_after_backoff(self):
         message_id = self.save_message("2026-12-07T10:00:00Z")
         self.queue.enqueue([message_id])
