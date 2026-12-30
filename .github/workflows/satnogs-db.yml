@@ -39,8 +39,8 @@ jobs:
       - name: Submit verified public frames
         env:
           SATNOGS_API_KEY: ${{ secrets.SATNOGS_API_KEY }}
-          SATNOGS_LATITUDE: ${{ vars.SATNOGS_LATITUDE }}
-          SATNOGS_LONGITUDE: ${{ vars.SATNOGS_LONGITUDE }}
+          SATNOGS_LATITUDE: ${{ vars.SATNOGS_LATITUDE || secrets.SATNOGS_LATITUDE }}
+          SATNOGS_LONGITUDE: ${{ vars.SATNOGS_LONGITUDE || secrets.SATNOGS_LONGITUDE }}
           SATNOGS_SOURCE: ${{ vars.SATNOGS_SOURCE }}
           STATE_DIR: ${{ runner.temp }}/satnogs-report-state
         run: |
