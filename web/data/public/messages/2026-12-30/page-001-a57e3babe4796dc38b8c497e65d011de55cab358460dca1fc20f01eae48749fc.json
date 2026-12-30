@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-30",
+  "messages": [
+    {
+      "id": "msg-25219",
+      "received_at": "2026-12-30T07:49:40.220324+00:00",
+      "satellite": {
+        "name": "NOAA 6",
+        "norad_id": 11416
+      },
+      "frequency_hz": 137500000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "T I E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798616633,
+        1798617021
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/c7dec9e4a5c3a970e57067c0e6e30fc57021a3d50e82aae9934c4f40982b834c.wav",
+          "label": "Audio",
+          "size_bytes": 124896
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}

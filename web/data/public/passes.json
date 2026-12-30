@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:11416",
+      "start": 1798616633,
+      "end": 1798617021,
+      "name": "NOAA 6",
+      "items": [
+        {
+          "id": "msg-25219",
+          "received_at": "2026-12-30T07:49:40.220324+00:00",
+          "archive_page": "2026-12-30/page-001-a57e3babe4796dc38b8c497e65d011de55cab358460dca1fc20f01eae48749fc.json",
+          "frequency_hz": 137500000.0,
+          "protocol": "CW",
+          "decoded_message": "T I E",
+          "media": [
+            {
+              "path": "media/c7dec9e4a5c3a970e57067c0e6e30fc57021a3d50e82aae9934c4f40982b834c.wav",
+              "label": "Audio",
+              "size_bytes": 124896
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2E",
       "start": 1798616192,
       "end": 1798616736,

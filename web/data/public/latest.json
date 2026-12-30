@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T07:46:20+00:00",
-  "total_messages": 2397,
+  "updated_at": "2026-12-30T07:56:10+00:00",
+  "total_messages": 2398,
   "receptions": [
+    {
+      "id": "msg-25219",
+      "received_at": "2026-12-30T07:49:40.220324+00:00",
+      "satellite": {
+        "name": "NOAA 6",
+        "norad_id": 11416
+      },
+      "frequency_hz": 137500000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-25213",
       "received_at": "2026-12-30T07:45:14.232663+00:00",
@@ -680,24 +692,52 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-25105",
-      "received_at": "2026-12-30T05:43:08.233940+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM110",
-        "norad_id": 41182,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-25219",
+      "received_at": "2026-12-30T07:49:40.220324+00:00",
+      "satellite": {
+        "name": "NOAA 6",
+        "norad_id": 11416
+      },
+      "frequency_hz": 137500000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "T I E",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798616633,
+        1798617021
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/c7dec9e4a5c3a970e57067c0e6e30fc57021a3d50e82aae9934c4f40982b834c.wav",
+          "label": "Audio",
+          "size_bytes": 124896
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-30/page-001-a57e3babe4796dc38b8c497e65d011de55cab358460dca1fc20f01eae48749fc.json"
+    },
     {
       "id": "msg-25213",
       "received_at": "2026-12-30T07:45:14.232663+00:00",
@@ -2800,57 +2840,49 @@
         1798609594
       ],
       "archive_page": "2026-12-30/page-001-4b35de81ad2ddf39c6c2f787e7a01c337c6e70f1ad681158abcc056e51c32b2b.json"
-    },
-    {
-      "id": "msg-25105",
-      "received_at": "2026-12-30T05:43:08.233940+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM110",
-        "norad_id": 41182,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 23.86986,
-        "longitude_deg": -5.95194,
-        "altitude_km": 697.461,
-        "speed_km_s": 7.1654
-      },
-      "satellite_position": {
-        "latitude": 23.86986,
-        "longitude": -5.95194,
-        "altitude_km": 697.461,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 23.86986°, -5.95194°. Altitude: 697.5 km. Earth-fixed speed: 7.165 km/s.",
-      "payload_hex": "1F28E9259EBE7505B8AA6567E0820D34CCEC440493097EEA",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798609082,
-        1798609594
-      ],
-      "archive_page": "2026-12-30/page-001-4b35de81ad2ddf39c6c2f787e7a01c337c6e70f1ad681158abcc056e51c32b2b.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:11416",
+      "start": 1798616633,
+      "end": 1798617021,
+      "name": "NOAA 6",
+      "items": [
+        {
+          "id": "msg-25219",
+          "received_at": "2026-12-30T07:49:40.220324+00:00",
+          "archive_page": "2026-12-30/page-001-a57e3babe4796dc38b8c497e65d011de55cab358460dca1fc20f01eae48749fc.json",
+          "frequency_hz": 137500000.0,
+          "protocol": "CW",
+          "decoded_message": "T I E",
+          "media": [
+            {
+              "path": "media/c7dec9e4a5c3a970e57067c0e6e30fc57021a3d50e82aae9934c4f40982b834c.wav",
+              "label": "Audio",
+              "size_bytes": 124896
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X2E",
       "start": 1798616192,
@@ -5056,36 +5088,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:67280",
-      "start": 1798586581,
-      "end": 1798587005,
-      "name": "2025-313AJ",
-      "items": [
-        {
-          "id": "msg-24860",
-          "received_at": "2026-12-29T23:24:21.344251+00:00",
-          "archive_page": "2026-12-29/page-001-1685ef3d56df7003fcb169a143af80ce60e93962541edf70905f822a405962a0.json",
-          "frequency_hz": 401440000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF9 · 125 kHz · 143 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 9,
-            "length": 143,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 255,
+  "total_passes": 256,
   "total_satellites": 51
 }
