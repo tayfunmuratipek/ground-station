@@ -49,6 +49,20 @@ class SatnogsReportTests(unittest.TestCase):
             (root / "page.json").write_text(json.dumps({"messages": [bad, good]}))
             self.assertEqual(list(public_frames(root)), [good])
 
+    def test_confirmed_backfill_and_public_page_share_a_frame_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "messages"
+            root.mkdir()
+            good = self.message()
+            (root.parent / "satnogs-backfill.json").write_text(json.dumps({
+                "schema_version": 1, "messages": [good],
+            }))
+            (root / "index.json").write_text(json.dumps({
+                "schema_version": 2, "pages": [{"path": "page.json"}],
+            }))
+            (root / "page.json").write_text(json.dumps({"messages": [good]}))
+            self.assertEqual(len({frame_key(message) for message in public_frames(root)}), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

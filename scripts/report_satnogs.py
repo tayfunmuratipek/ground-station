@@ -44,6 +44,14 @@ def eligible(message):
 
 def public_frames(root):
     root = Path(root).resolve()
+    backfill = root.parent / "satnogs-backfill.json"
+    if backfill.is_file():
+        historic = json.loads(backfill.read_text(encoding="utf-8"))
+        if historic.get("schema_version") != 1 or not isinstance(historic.get("messages"), list):
+            raise ValueError("Invalid SatNOGS backfill")
+        for message in historic["messages"]:
+            if eligible(message):
+                yield message
     index = json.loads((root / "index.json").read_text(encoding="utf-8"))
     if index.get("schema_version") != 2 or not isinstance(index.get("pages"), list):
         raise ValueError("Invalid public message index")

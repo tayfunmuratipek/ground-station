@@ -6,7 +6,8 @@ variables `SATNOGS_LATITUDE` and `SATNOGS_LONGITUDE` to the coordinates you
 choose to publish, and optionally `SATNOGS_SOURCE` to your callsign or station
 name. SatNOGS publishes the source and coordinates with submitted frames.
 
-The workflow reads only the sealed public message archive. It sends a frame to
+The workflow reads the sealed public message archive and a small backfill of
+previously published, verified frames. It sends a frame to
 SatNOGS DB's authenticated SiDS endpoint only when the public record contains
 the original hex bytes, a verified CRC, a consistent satellite identity, a
 valid NORAD ID, and a UTC reception timestamp. It does not report unverified
