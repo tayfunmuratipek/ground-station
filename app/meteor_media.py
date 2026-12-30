@@ -281,7 +281,12 @@ def collect_meteor(directory, start, *, vcid5_blocks, norad_id=None):
                     )
                 except (OSError, ValueError, KeyError, TypeError):
                     pass
-            names, stats = generate(directory, output, fallback_direction=fallback_direction)
+            if fallback_direction == "unknown":
+                names, stats = generate(directory, output)
+            else:
+                names, stats = generate(
+                    directory, output, fallback_direction=fallback_direction
+                )
 
             for name in APPROVED_PRODUCTS:
                 if name not in names:
