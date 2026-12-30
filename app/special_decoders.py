@@ -150,6 +150,7 @@ class Meteor(ChannelDecoder):
                         out/"MSU-MR",
                         start,
                         vcid5_blocks=vcid5,
+                        norad_id=context.get("norad_id"),
                     )
                     log.info("SatDump %s trial=%s CADU blocks=%d images=%d",pipeline,trial,frames,len(images))
                     for image in images:

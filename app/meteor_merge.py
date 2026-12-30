@@ -359,6 +359,7 @@ def attempt(recording, raw, context, counts, provider=None):
             directory,
             raw['started_at'],
             vcid5_blocks=len(frames),
+            norad_id=context.get('norad_id'),
         )
         for channel in range(1, 7):
             image = directory / f'MSU-MR-{channel}.png'

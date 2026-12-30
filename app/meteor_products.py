@@ -222,7 +222,7 @@ def orbital_direction(directory):
         if abs(
             (satellite.epoch.utc_datetime() - dates[4])
             .total_seconds()
-        ) > 7 * 86400:
+        ) > 14 * 86400:
             return "unknown"
 
         latitudes = []
@@ -262,7 +262,40 @@ def orbital_direction(directory):
         return "unknown"
 
 
-def generate(directory, output, *, rotate_180=None):
+def catalog_orbital_direction(norad_id, captured_at, orbit_csv):
+    """Use the recorded pass time when SatDump omits a usable orbit."""
+    from datetime import datetime, timedelta, timezone
+    from skyfield.api import load, wgs84
+    from app.iq_doppler_track import load_recording_orbit
+
+    if norad_id not in (57166, 59051):
+        return "unknown"
+    try:
+        start = datetime.fromisoformat(str(captured_at).replace("Z", "+00:00"))
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        ts = load.timescale(builtin=True)
+        satellite, epoch = load_recording_orbit(
+            orbit_csv, norad_id, start + timedelta(minutes=5), ts,
+        )
+        if abs((start - epoch).total_seconds()) > 14 * 86400:
+            return "unknown"
+        latitudes = []
+        for minutes in (1, 3, 5):
+            position = satellite.at(ts.from_datetime(start + timedelta(minutes=minutes)))
+            if position.message is not None:
+                return "unknown"
+            latitudes.append(float(wgs84.subpoint(position).latitude.degrees))
+        if all(a < b for a, b in zip(latitudes, latitudes[1:])):
+            return "ascending"
+        if all(a > b for a, b in zip(latitudes, latitudes[1:])):
+            return "descending"
+    except (OSError, ValueError, KeyError, TypeError, ArithmeticError, RuntimeError):
+        pass
+    return "unknown"
+
+
+def generate(directory, output, *, rotate_180=None, fallback_direction="unknown"):
     """Generate only the approved publication products."""
     from PIL import Image
     from app.live_media import dark_weather_image
@@ -327,6 +360,8 @@ def generate(directory, output, *, rotate_180=None):
     stats["excluded_channels"] = sorted(excluded)
 
     direction = orbital_direction(directory)
+    if direction == "unknown" and fallback_direction in ("ascending", "descending"):
+        direction = fallback_direction
 
     if rotate_180 is None:
         rotate_180 = direction == "ascending"

@@ -312,6 +312,25 @@ class MeteorProductsTests(unittest.TestCase):
                         ).getbbox()
                     )
 
+    def test_orbit_fallback_rotates_every_product_when_embedded_orbit_missing(self):
+        self.fixture()
+        for name in RGB_PRODUCTS:
+            self.rgb(name)
+        normal = self.root / "normal"
+        fallback = self.root / "fallback"
+        names, _ = generate(self.src, normal, rotate_180=False)
+        rotated, stats = generate(
+            self.src, fallback, fallback_direction="ascending"
+        )
+        self.assertEqual(names, rotated)
+        self.assertEqual(stats["orbital_direction"], "ascending")
+        self.assertEqual(stats["rotation_degrees"], 180)
+        for name in names:
+            with Image.open(normal / name) as original, Image.open(fallback / name) as result:
+                self.assertIsNone(ImageChops.difference(
+                    original.transpose(Image.Transpose.ROTATE_180), result
+                ).getbbox())
+
 
 if __name__ == "__main__":
     unittest.main()

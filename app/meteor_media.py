@@ -242,7 +242,7 @@ def optimize_native_image(data):
     }
 
 
-def collect_meteor(directory, start, *, vcid5_blocks):
+def collect_meteor(directory, start, *, vcid5_blocks, norad_id=None):
     """Collect approved lossless products, retaining legacy recovery."""
     import base64
     import hashlib
@@ -251,7 +251,7 @@ def collect_meteor(directory, start, *, vcid5_blocks):
     from pathlib import Path
 
     from app.live_media import collect
-    from app.meteor_products import generate
+    from app.meteor_products import generate, catalog_orbital_direction
 
     log = logging.getLogger(__name__)
     directory = Path(directory)
@@ -270,7 +270,18 @@ def collect_meteor(directory, start, *, vcid5_blocks):
         ) as temp:
 
             output = Path(temp)
-            names, stats = generate(directory, output)
+            fallback_direction = "unknown"
+            if norad_id in (57166, 59051):
+                try:
+                    import json
+                    config = Path(__file__).resolve().parents[1] / "config" / "station.json"
+                    satellites = Path(json.loads(config.read_text())["storage"]["satellites_dir"])
+                    fallback_direction = catalog_orbital_direction(
+                        norad_id, start, satellites / "meteor_search.csv"
+                    )
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+            names, stats = generate(directory, output, fallback_direction=fallback_direction)
 
             for name in APPROVED_PRODUCTS:
                 if name not in names:
