@@ -44,10 +44,12 @@ jobs:
           SATNOGS_SOURCE: ${{ vars.SATNOGS_SOURCE }}
           STATE_DIR: ${{ runner.temp }}/satnogs-report-state
         run: |
-          if [ -z "$SATNOGS_API_KEY" ] || [ -z "$SATNOGS_LATITUDE" ] || [ -z "$SATNOGS_LONGITUDE" ]; then
-            echo 'SatNOGS token or station coordinates are not configured; no frames submitted.'
-            exit 0
-          fi
+          for name in SATNOGS_API_KEY SATNOGS_LATITUDE SATNOGS_LONGITUDE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing $name; no frames submitted."
+              exit 1
+            fi
+          done
           python3 scripts/report_satnogs.py \
             --messages web/data/public/messages \
             --state "$STATE_DIR/reports.json" \
