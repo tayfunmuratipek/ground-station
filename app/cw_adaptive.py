@@ -21,6 +21,7 @@ def burst_candidates(iq, rate):
     )
 
     power = np.abs(z) ** 2
+    global_peak = np.percentile(power.max(axis=0), 90)
 
     candidates = []
 
@@ -63,6 +64,19 @@ def burst_candidates(iq, rate):
             selected = strong[a:b]
 
             if selected.mean() < 0.20:
+                continue
+
+            # A stationary narrowband carrier has excellent spectral contrast
+            # even when its amplitude never follows Morse keying. Reject it
+            # before the much more expensive carrier/refinement search.
+            peak_power = spectrum.max(axis=0)[a:b]
+            if np.percentile(peak_power, 90) < global_peak * 0.01:
+                continue
+            modulation_db = 10 * np.log10(
+                (np.percentile(peak_power, 90) + 1e-20)
+                / (np.percentile(peak_power, 10) + 1e-20)
+            )
+            if modulation_db < 9:
                 continue
 
             offsets = frequencies[peak[a:b]][selected]
