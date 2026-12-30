@@ -116,6 +116,16 @@ class TestCaptureSegmentManager(unittest.TestCase):
         )
         self.assertEqual(completed["file_size_bytes"], 96000)
 
+    def test_completion_updates_reserved_start_to_first_iq(self):
+        segment = self.manager.create_next_segment(self.session_key)
+        self.manager.start_segment(
+            segment["id"], started_at="2026-12-03T10:00:00+00:00",
+        )
+        completed = self.manager.complete_segment(
+            segment["id"], started_at="2026-12-03T10:00:04+00:00",
+        )
+        self.assertEqual(completed["started_at"], "2026-12-03T10:00:04+00:00")
+
     def test_fail_segment(self):
         segment = self.manager.create_next_segment(self.session_key)
 

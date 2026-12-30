@@ -87,10 +87,12 @@ class CaptureSegmentManager:
         file_size_bytes=None,
         metadata=None,
         recording_id=None,
+        started_at=None,
     ):
         updated = update_capture_segment_status(
             segment_id,
             "completed",
+            started_at=started_at,
             ended_at=ended_at,
             iq_file_path=iq_file_path,
             file_size_bytes=file_size_bytes,

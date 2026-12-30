@@ -371,19 +371,19 @@ class CapturePipeline:
             self.iq_storage.check_recording_capacity(expected_bytes)
         chunks = source.read_chunks(duration_seconds=duration_seconds)
         try:
-            if getattr(source, "usb_power_recovery", False) is True:
-                # The first chunk can arrive on the second attempt. File and
-                # Doppler timestamps must refer to the attempt that delivered IQ.
-                first = next(chunks)
-                if source.retry_started_at is not None:
-                    recording_options["started_at"] = source.retry_started_at
-                    recording_options["metadata"] = {
-                        **recording_options["metadata"],
-                        "usb_power_recovered": True,
-                    }
-                iq_data = chain((first,), chunks)
-            else:
-                iq_data = chunks
+            # Start the IQ clock when the receiver actually delivers samples.
+            # SDR startup can take several seconds after the segment is reserved.
+            first = next(chunks, None)
+            first_iq_at = (getattr(source, "first_iq_at", None)
+                           or getattr(source, "retry_started_at", None))
+            if first_iq_at is not None:
+                recording_options["started_at"] = first_iq_at
+            if getattr(source, "retry_started_at", None) is not None:
+                recording_options["metadata"] = {
+                    **recording_options["metadata"],
+                    "usb_power_recovered": True,
+                }
+            iq_data = chain((first,), chunks) if first is not None else chunks
             return self.iq_storage.write_recording(iq_data=iq_data, **recording_options)
         finally:
             close = getattr(chunks, "close", None)
@@ -578,6 +578,7 @@ class CapturePipeline:
 
             completed_segment = self._complete_verified(
                 segment_id,
+                started_at=verified["metadata"]["started_at"],
                 ended_at=datetime.now(timezone.utc).isoformat(),
                 iq_file_path=verified["iq_file_path"],
                 file_size_bytes=verified["file_size_bytes"],

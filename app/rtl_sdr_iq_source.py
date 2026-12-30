@@ -61,6 +61,7 @@ class RtlSdrIQSource:
         self.executable = os.fspath(executable)
         self.usb_power_recovery = usb_power_recovery
         self.retry_started_at = None
+        self.first_iq_at = None
         self.stop_event = stop_event
         self.norad_id = norad_id
         self.satellite_name = satellite_name
@@ -173,6 +174,7 @@ class RtlSdrIQSource:
             raise ValueError("Capture sample count is outside rtl_sdr limits")
 
         self.retry_started_at = None
+        self.first_iq_at = None
         capture_end = time.monotonic() + duration
         try:
             yield from self._read_attempt(int(requested_samples), duration)
@@ -236,6 +238,8 @@ class RtlSdrIQSource:
                         break
                     if len(data) > remaining:
                         raise RtlSdrCaptureError("rtl_sdr produced more IQ bytes than requested")
+                    if self.first_iq_at is None:
+                        self.first_iq_at = datetime.now(timezone.utc)
                     remaining -= len(data)
                     # A pipe can return small reads. Batch them before yielding
                     # so disk and capacity checks do not run for every pipe read.
@@ -255,6 +259,11 @@ class RtlSdrIQSource:
                 if returncode:
                     diagnostics.seek(max(0, diagnostics.tell() - 2048))
                     detail = diagnostics.read(2048).decode(errors="replace").strip()
+                    if (remaining == total_bytes and self.usb_power_recovery
+                            and "usb_open error -3" in detail):
+                        raise RtlSdrNoSamplesError(
+                            f"RTL-SDR could not open USB device before receiving IQ: {detail}"
+                        )
                     raise RtlSdrCaptureError(f"rtl_sdr exited with status {returncode}: {detail}")
                 if remaining:
                     raise RtlSdrCaptureError(f"RTL-SDR capture ended {remaining} bytes short")

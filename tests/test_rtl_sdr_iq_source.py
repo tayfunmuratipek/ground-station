@@ -39,6 +39,7 @@ class TestRtlSdrIQSource(unittest.TestCase):
             device_index=2, gain_db=21, ppm=-3,
         )
         self.assertEqual(list(source.read_chunks(0.000001)), [b"\x80\xff", b"\x00\x7f"])
+        self.assertIsNotNone(source.first_iq_at)
         self.assertEqual(source.get_metadata()["device_name"], "RTL-SDR Blog V4L")
 
     def test_batches_short_pipe_reads_and_preserves_final_samples(self):
@@ -72,6 +73,25 @@ class TestRtlSdrIQSource(unittest.TestCase):
         self.assertEqual(recording["metadata"]["started_at"], retry_time.isoformat())
         self.assertTrue(recording["metadata"]["usb_power_recovered"])
 
+    def test_recording_uses_first_iq_time_after_sdr_startup(self):
+        from datetime import datetime, timezone
+
+        source = self.fake_source("pass", norad_id=25544, satellite_name="ISS")
+        reserved_at = datetime(2026, 12, 16, 20, 7, tzinfo=timezone.utc)
+        first_iq_at = reserved_at.replace(second=4)
+
+        def delayed_stream(duration_seconds):
+            source.first_iq_at = first_iq_at
+            yield b"\x00\x00"
+
+        storage = IQStorage(base_dir=self.root / "raw", min_free_bytes=0)
+        pipeline = CapturePipeline(iq_storage=storage)
+        with patch.object(source, "read_chunks", delayed_stream):
+            recording = pipeline._write_source_recording(
+                source, 60, metadata=source.get_metadata(), started_at=reserved_at,
+            )
+        self.assertEqual(recording["metadata"]["started_at"], first_iq_at.isoformat())
+
     def test_short_read_does_not_pass_for_a_complete_capture(self):
         source = self.fake_source("import os; os.write(1, bytes([128, 128, 128]))")
         with self.assertRaisesRegex(RtlSdrCaptureError, "1 bytes short"):
@@ -81,6 +101,26 @@ class TestRtlSdrIQSource(unittest.TestCase):
         source = self.fake_source("import sys; sys.stderr.write('USB unplugged'); sys.exit(4)")
         with self.assertRaisesRegex(RtlSdrCaptureError, "status 4: USB unplugged"):
             list(source.read_chunks(0.000001))
+
+    def test_temporary_usb_open_error_retries_once(self):
+        marker = self.root / "usb-retried"
+        source = self.fake_source(
+            "import os, pathlib, sys\n"
+            f"marker = pathlib.Path({str(marker)!r})\n"
+            "if not marker.exists():\n"
+            "    marker.touch()\n"
+            "    sys.stderr.write('usb_open error -3')\n"
+            "    sys.exit(1)\n"
+            "count = int(sys.argv[sys.argv.index('-n') + 1])\n"
+            "os.write(1, bytes([128, 128]) * count)",
+            usb_power_recovery=True,
+        )
+        source.sample_rate_hz = 1
+        with patch.object(source, "_cycle_usb_power") as cycle:
+            data = b"".join(source.read_chunks(10))
+        self.assertTrue(data)
+        self.assertEqual(set(data), {0})
+        cycle.assert_called_once()
 
     def test_stalled_capture_times_out(self):
         source = self.fake_source("import time; time.sleep(10)", startup_grace_seconds=0.1)

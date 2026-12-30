@@ -3115,7 +3115,8 @@ def update_capture_segment_status(
             UPDATE capture_segments
             SET
                 status = ?,
-                started_at = COALESCE(started_at, ?),
+                started_at = CASE WHEN ? IS NOT NULL AND ? = 'completed'
+                    THEN ? ELSE COALESCE(started_at, ?) END,
                 ended_at = COALESCE(?, ended_at),
                 sample_rate_hz = COALESCE(?, sample_rate_hz),
                 center_frequency_hz = COALESCE(
@@ -3133,6 +3134,9 @@ def update_capture_segment_status(
               AND metadata = ?
         """, (
             status,
+            started_at,
+            status,
+            started_at,
             started_at,
             ended_at,
             sample_rate_hz,
