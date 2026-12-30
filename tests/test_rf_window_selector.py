@@ -80,6 +80,17 @@ class TestRFWindowSelector(unittest.TestCase):
         self.assertEqual(result["task_count"], 2)
         self.assertEqual(result["satellite_count"], 2)
 
+    def test_shared_window_keeps_both_carriers_away_from_band_edges(self):
+        selector = RFWindowSelector(bandwidth_hz=1_024_000)
+        tasks = [
+            self.make_task(101098, 435_900_000, 435_900_000),
+            self.make_task(102000, 436_350_000, 436_350_000),
+        ]
+        result = selector.select(tasks, now=self.now)
+        self.assertEqual(result["task_count"], 2)
+        self.assertAlmostEqual(result["center_frequency_hz"], 436_125_000)
+        self.assertGreaterEqual(435_900_000 - result["low_hz"], 287_000)
+
     def test_groups_carriers_that_need_a_center_between_them(self):
         tasks = [
             self.make_task(10001, 145_800_000, 145_800_000),

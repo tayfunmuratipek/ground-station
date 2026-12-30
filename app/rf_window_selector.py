@@ -103,8 +103,8 @@ class RFWindowSelector:
             {task["_high"] - self.bandwidth_hz for task in candidates}
             | {task["_low"] for task in candidates}
         )
-        # Evaluate the previous carrier-centered windows first to retain
-        # their tuning frequency when they already have the best score.
+        # A single carrier remains centered; equally ranked shared windows
+        # prefer the largest distance from the receiver band edges.
         centered_edges = [
             (task["_low"] + task["_high"]) / 2 - half_bandwidth
             for task in candidates
@@ -144,6 +144,10 @@ class RFWindowSelector:
             rank = (
                 max(task["_priority"] for task in selected),
                 score,
+                min(
+                    min(task["_low"] - window_low, window_high - task["_high"])
+                    for task in selected
+                ),
             )
 
             if best_rank is None or rank > best_rank:
