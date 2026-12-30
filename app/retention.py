@@ -204,9 +204,7 @@ def run_retention_report(now=None, delete=False):
     }
 
     with get_connection() as connection:
-        if delete:
-            connection.execute("BEGIN IMMEDIATE")
-        else:
+        if not delete:
             connection.execute("BEGIN")
             connection.execute("PRAGMA query_only = ON")
         # ---------------------------------------------------------
@@ -352,7 +350,10 @@ def run_retention_report(now=None, delete=False):
         # ---------------------------------------------------------
 
         if delete:
-
+            # The report queries can take over a minute on a large live DB.
+            # Acquire the writer lock only for the guarded deletions below;
+            # each DELETE rechecks eligibility against current rows.
+            connection.execute("BEGIN IMMEDIATE")
             deleted = {}
 
             # Delete eligible listening tasks.
