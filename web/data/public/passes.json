@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:69935",
+      "start": 1798631825,
+      "end": 1798632299,
+      "name": "KOSTKA",
+      "items": [
+        {
+          "id": "msg-25454",
+          "received_at": "2026-12-30T11:59:26.541604+00:00",
+          "archive_page": "2026-12-30/page-001-e7b06768ae18dec0a03e5279dddd434d8e5e75b3e3ce2e232ce33fa61594e85f.json",
+          "frequency_hz": 436870000.0,
+          "protocol": "CW",
+          "decoded_message": "DE OK0KST",
+          "media": [
+            {
+              "path": "media/0975d8f17255e349d69426805a1a05011e90b7db8b3eeb1bdacab0664dcc3c95.wav",
+              "label": "Audio",
+              "size_bytes": 150806
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2B",
       "start": 1798624975,
       "end": 1798625356,

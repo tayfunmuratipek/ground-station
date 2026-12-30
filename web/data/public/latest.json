@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T10:14:18+00:00",
-  "total_messages": 2421,
+  "updated_at": "2026-12-30T12:07:09+00:00",
+  "total_messages": 2422,
   "receptions": [
+    {
+      "id": "msg-25454",
+      "received_at": "2026-12-30T11:59:26.541604+00:00",
+      "satellite": {
+        "name": "KOSTKA",
+        "norad_id": 69935
+      },
+      "frequency_hz": 436870000.0,
+      "modulation": "CW",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-25316",
       "received_at": "2026-12-30T10:08:46.234767+00:00",
@@ -674,24 +686,52 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-25163",
-      "received_at": "2026-12-30T06:33:55.225611+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM118",
-        "norad_id": 41183,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-25454",
+      "received_at": "2026-12-30T11:59:26.541604+00:00",
+      "satellite": {
+        "name": "KOSTKA",
+        "norad_id": 69935
+      },
+      "frequency_hz": 436870000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "DE OK0KST",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798631825,
+        1798632299
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/0975d8f17255e349d69426805a1a05011e90b7db8b3eeb1bdacab0664dcc3c95.wav",
+          "label": "Audio",
+          "size_bytes": 150806
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      },
+      "archive_page": "2026-12-30/page-001-e7b06768ae18dec0a03e5279dddd434d8e5e75b3e3ce2e232ce33fa61594e85f.json"
+    },
     {
       "id": "msg-25316",
       "received_at": "2026-12-30T10:08:46.234767+00:00",
@@ -2779,57 +2819,49 @@
         1798612716
       ],
       "archive_page": "2026-12-30/page-001-9e77e3ade46819d5c4a9412afed1f78ebab143941af0e24e182417f9bc009260.json"
-    },
-    {
-      "id": "msg-25163",
-      "received_at": "2026-12-30T06:33:55.225611+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM118",
-        "norad_id": 41183,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x1C",
-        "latitude_deg": 27.73301,
-        "longitude_deg": -13.52984,
-        "altitude_km": 698.336,
-        "speed_km_s": 7.1642
-      },
-      "satellite_position": {
-        "latitude": 27.73301,
-        "longitude": -13.52984,
-        "altitude_km": 698.336,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 27.73301°, -13.52984°. Altitude: 698.3 km. Earth-fixed speed: 7.164 km/s.",
-      "payload_hex": "1F1C95D10D9969A3201BB1709EEA7D9FC6D350049309B76D",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798612117,
-        1798612716
-      ],
-      "archive_page": "2026-12-30/page-001-9e77e3ade46819d5c4a9412afed1f78ebab143941af0e24e182417f9bc009260.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:69935",
+      "start": 1798631825,
+      "end": 1798632299,
+      "name": "KOSTKA",
+      "items": [
+        {
+          "id": "msg-25454",
+          "received_at": "2026-12-30T11:59:26.541604+00:00",
+          "archive_page": "2026-12-30/page-001-e7b06768ae18dec0a03e5279dddd434d8e5e75b3e3ce2e232ce33fa61594e85f.json",
+          "frequency_hz": 436870000.0,
+          "protocol": "CW",
+          "decoded_message": "DE OK0KST",
+          "media": [
+            {
+              "path": "media/0975d8f17255e349d69426805a1a05011e90b7db8b3eeb1bdacab0664dcc3c95.wav",
+              "label": "Audio",
+              "size_bytes": 150806
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X2B",
       "start": 1798624975,
@@ -5048,40 +5080,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:42794",
-      "start": 1798606154,
-      "end": 1798606655,
-      "name": "DSAT",
-      "items": [
-        {
-          "id": "msg-25064",
-          "received_at": "2026-12-30T04:53:21.359000+00:00",
-          "archive_page": "2026-12-30/page-001-64472110957531b8f56ba51581c7cbdc447b94e2ca0b1cd917b77991bf588bc2.json",
-          "frequency_hz": 437505000.0,
-          "protocol": "SATYAML.U482C",
-          "decoded_message": "Unverified packet candidate · 96 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "unverified_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "u482c_integrity_identity_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 259,
+  "total_passes": 260,
   "total_satellites": 51
 }
