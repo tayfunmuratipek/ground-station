@@ -58,6 +58,12 @@ jobs:
             --longitude "$SATNOGS_LONGITUDE" \
             --run
 
+      - name: Verify one submitted frame in SatNOGS DB
+        env:
+          SATNOGS_API_KEY: ${{ secrets.SATNOGS_API_KEY }}
+          STATE_DIR: ${{ runner.temp }}/satnogs-report-state
+        run: python3 scripts/verify_satnogs.py
+
       - name: Save report history
         if: always()
         env:
@@ -69,6 +75,9 @@ jobs:
           git -C "$STATE_DIR" config user.name 'ground-station-satnogs'
           git -C "$STATE_DIR" config user.email '84199334+tayfunmuratipek@users.noreply.github.com'
           git -C "$STATE_DIR" add reports.json
+          if [ -f "$STATE_DIR/verification.json" ]; then
+            git -C "$STATE_DIR" add verification.json
+          fi
           if git -C "$STATE_DIR" diff --cached --quiet; then
             exit 0
           fi
