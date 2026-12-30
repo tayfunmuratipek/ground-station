@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T14:31:37+00:00",
-  "total_messages": 2440,
+  "updated_at": "2026-12-30T15:09:41+00:00",
+  "total_messages": 2441,
   "receptions": [
+    {
+      "id": "msg-25551",
+      "received_at": "2026-12-30T15:07:36.549500+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E25",
+        "norad_id": 68478
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-25538",
       "received_at": "2026-12-30T14:29:00.233247+00:00",
@@ -707,21 +719,51 @@
       "modulation": "LORA",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-25201",
-      "received_at": "2026-12-30T07:20:34.675835+00:00",
-      "satellite": {
-        "name": "TIANQI-23",
-        "norad_id": 57794
-      },
-      "frequency_hz": 400265000.0,
-      "modulation": "LORA",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-25551",
+      "received_at": "2026-12-30T15:07:36.549500+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E25",
+        "norad_id": 68478
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 16,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 16,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+      "payload_hex": "464F303235043F1E356BFFFFC9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798643132,
+        1798643609
+      ],
+      "verification": {
+        "publication_status": "legacy_eligible",
+        "integrity_status": "crc_verified",
+        "identity_status": "consistent"
+      },
+      "archive_page": "2026-12-30/page-001-4a564c7624ef6f32386b75e09a6c0533b669a1bc3fa6a13b85db4cfcdbee08c7.json"
+    },
     {
       "id": "msg-25538",
       "received_at": "2026-12-30T14:29:00.233247+00:00",
@@ -2928,47 +2970,43 @@
         1798615331
       ],
       "archive_page": "2026-12-30/page-001-2663736ece0092dd72954364a380a0246f22ba1ad0085a32a0849579c4492673.json"
-    },
-    {
-      "id": "msg-25201",
-      "received_at": "2026-12-30T07:20:34.675835+00:00",
-      "satellite": {
-        "name": "TIANQI-23",
-        "norad_id": 57794
-      },
-      "frequency_hz": 400265000.0,
-      "modulation": "LORA",
-      "protocol": "LORA",
-      "decoder_name": "lora",
-      "decoder_version": "1",
-      "telemetry": {
-        "type": "lora_frame",
-        "sf": 10,
-        "length": 100,
-        "bandwidth_hz": 125000
-      },
-      "packet_length_bytes": 100,
-      "crc_valid": true,
-      "rf": {
-        "bandwidth_hz": 125000
-      },
-      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-      "payload_hex": "EBF42810EB36C2170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798614675,
-        1798615331
-      ],
-      "archive_page": "2026-12-30/page-001-2663736ece0092dd72954364a380a0246f22ba1ad0085a32a0849579c4492673.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:68478",
+      "start": 1798643132,
+      "end": 1798643609,
+      "name": "FOSSASAT-2E25",
+      "items": [
+        {
+          "id": "msg-25551",
+          "received_at": "2026-12-30T15:07:36.549500+00:00",
+          "archive_page": "2026-12-30/page-001-4a564c7624ef6f32386b75e09a6c0533b669a1bc3fa6a13b85db4cfcdbee08c7.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X28",
       "start": 1798640385,
@@ -3966,47 +4004,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:11416",
-      "start": 1798616633,
-      "end": 1798617021,
-      "name": "NOAA 6",
-      "items": [
-        {
-          "id": "msg-25219",
-          "received_at": "2026-12-30T07:49:40.220324+00:00",
-          "archive_page": "2026-12-30/page-001-a57e3babe4796dc38b8c497e65d011de55cab358460dca1fc20f01eae48749fc.json",
-          "frequency_hz": 137500000.0,
-          "protocol": "CW",
-          "decoded_message": "T I E",
-          "media": [
-            {
-              "path": "media/c7dec9e4a5c3a970e57067c0e6e30fc57021a3d50e82aae9934c4f40982b834c.wav",
-              "label": "Audio",
-              "size_bytes": 124896
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 265,
+  "total_passes": 266,
   "total_satellites": 51
 }
