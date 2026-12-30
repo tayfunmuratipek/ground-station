@@ -1,6 +1,9 @@
 name: Report verified frames to SatNOGS DB
 
 on:
+  push:
+    paths:
+      - .github/workflows/satnogs-db.yml
   schedule:
     - cron: '13,43 * * * *'
   workflow_dispatch:
