@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T12:42:13+00:00",
-  "total_messages": 2426,
+  "updated_at": "2026-12-30T13:03:41+00:00",
+  "total_messages": 2427,
   "receptions": [
+    {
+      "id": "msg-25496",
+      "received_at": "2026-12-30T13:00:10.861993+00:00",
+      "satellite": {
+        "name": "WREN-1",
+        "norad_id": 60478
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-25481",
       "received_at": "2026-12-30T12:26:49.820000+00:00",
@@ -671,21 +683,46 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-25183",
-      "received_at": "2026-12-30T07:01:54.389000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-25496",
+      "received_at": "2026-12-30T13:00:10.861993+00:00",
+      "satellite": {
+        "name": "WREN-1",
+        "norad_id": 60478
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 88,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 88,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+      "payload_hex": "030000011C9C0681C27FD4179E850D5A2B3931C28582F5D909D58CDA13FA6E793EE3FECE52F4C1C377D3B268178614D3ED03301525AD9B09C4752098701F22620FC4F78356744E99651B4FD30F67BF07AFA70B91661A8D80",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798635366,
+        1798635742
+      ],
+      "archive_page": "2026-12-30/page-001-05179b1c6cc42f3fc4a19727a14e60478e06c2f1cc30a5c8cf089c904983c511.json"
+    },
     {
       "id": "msg-25481",
       "received_at": "2026-12-30T12:26:49.820000+00:00",
@@ -2761,46 +2798,38 @@
         ]
       },
       "archive_page": "2026-12-30/page-001-764f8b7ea525c3bfdd95d0aca54f949ba83d14aa5d1db491a5d038af596bdf83.json"
-    },
-    {
-      "id": "msg-25183",
-      "received_at": "2026-12-30T07:01:54.389000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "FD653E7915423035663DD0FB9915FE795DF16F51CDC4E51389C801BDC5C09F4C1FE66C4B50D349E538D14B2946DD5440248BC83CE284B13E993A4A7532B7BAA0F6FBE15F8C7E903A999EAC94C8EB0E12D5",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798614054,
-        1798614466
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-30/page-001-764f8b7ea525c3bfdd95d0aca54f949ba83d14aa5d1db491a5d038af596bdf83.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:60478",
+      "start": 1798635366,
+      "end": 1798635742,
+      "name": "WREN-1",
+      "items": [
+        {
+          "id": "msg-25496",
+          "received_at": "2026-12-30T13:00:10.861993+00:00",
+          "archive_page": "2026-12-30/page-001-05179b1c6cc42f3fc4a19727a14e60478e06c2f1cc30a5c8cf089c904983c511.json",
+          "frequency_hz": 137925000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 88,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:55012",
       "start": 1798633422,
@@ -3810,256 +3839,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:44530",
-      "start": 1798614054,
-      "end": 1798614466,
-      "name": "TAURUS-1 (JINNIUZUO 1)",
-      "items": [
-        {
-          "id": "msg-25189",
-          "received_at": "2026-12-30T07:03:46.843000+00:00",
-          "archive_page": "2026-12-30/page-001-6fe2a558c1ad1ee0ba092f7bbd421d00397c719b58d2d7d4c19138744414684e.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Raw transport data · 81 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "raw_transport_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-25188",
-          "received_at": "2026-12-30T07:03:46.484000+00:00",
-          "archive_page": "2026-12-30/page-001-6fe2a558c1ad1ee0ba092f7bbd421d00397c719b58d2d7d4c19138744414684e.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Raw transport data · 81 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "raw_transport_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-25187",
-          "received_at": "2026-12-30T07:02:51.010000+00:00",
-          "archive_page": "2026-12-30/page-001-6fe2a558c1ad1ee0ba092f7bbd421d00397c719b58d2d7d4c19138744414684e.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Raw transport data · 81 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "raw_transport_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-25186",
-          "received_at": "2026-12-30T07:01:55.276000+00:00",
-          "archive_page": "2026-12-30/page-001-764f8b7ea525c3bfdd95d0aca54f949ba83d14aa5d1db491a5d038af596bdf83.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Unverified packet candidate · 207 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "unverified_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-25185",
-          "received_at": "2026-12-30T07:01:55.276000+00:00",
-          "archive_page": "2026-12-30/page-001-764f8b7ea525c3bfdd95d0aca54f949ba83d14aa5d1db491a5d038af596bdf83.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Raw transport data · 81 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "raw_transport_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-25184",
-          "received_at": "2026-12-30T07:01:55.181000+00:00",
-          "archive_page": "2026-12-30/page-001-764f8b7ea525c3bfdd95d0aca54f949ba83d14aa5d1db491a5d038af596bdf83.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Raw transport data · 81 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "raw_transport_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-25183",
-          "received_at": "2026-12-30T07:01:54.389000+00:00",
-          "archive_page": "2026-12-30/page-001-764f8b7ea525c3bfdd95d0aca54f949ba83d14aa5d1db491a5d038af596bdf83.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Raw transport data · 81 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "raw_transport_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-25182",
-          "received_at": "2026-12-30T07:01:54.351000+00:00",
-          "archive_page": "2026-12-30/page-001-764f8b7ea525c3bfdd95d0aca54f949ba83d14aa5d1db491a5d038af596bdf83.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Raw transport data · 81 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "raw_transport_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-25181",
-          "received_at": "2026-12-30T07:01:54.303000+00:00",
-          "archive_page": "2026-12-30/page-001-764f8b7ea525c3bfdd95d0aca54f949ba83d14aa5d1db491a5d038af596bdf83.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Raw transport data · 81 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "raw_transport_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        },
-        {
-          "id": "msg-25180",
-          "received_at": "2026-12-30T07:01:54.252000+00:00",
-          "archive_page": "2026-12-30/page-001-764f8b7ea525c3bfdd95d0aca54f949ba83d14aa5d1db491a5d038af596bdf83.json",
-          "frequency_hz": 435840000.0,
-          "protocol": "SATYAML.LILACSAT-1",
-          "decoded_message": "Raw transport data · 81 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "raw_transport_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "transport_packet_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 262,
+  "total_passes": 263,
   "total_satellites": 51
 }

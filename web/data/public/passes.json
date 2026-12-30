@@ -2,6 +2,34 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:60478",
+      "start": 1798635366,
+      "end": 1798635742,
+      "name": "WREN-1",
+      "items": [
+        {
+          "id": "msg-25496",
+          "received_at": "2026-12-30T13:00:10.861993+00:00",
+          "archive_page": "2026-12-30/page-001-05179b1c6cc42f3fc4a19727a14e60478e06c2f1cc30a5c8cf089c904983c511.json",
+          "frequency_hz": 137925000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 88,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:55012",
       "start": 1798633422,
       "end": 1798633726,
