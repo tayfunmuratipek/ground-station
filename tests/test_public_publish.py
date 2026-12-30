@@ -72,6 +72,32 @@ class TestPublicPublish(unittest.TestCase):
         next_batch = restarted.next_batch(10)
         self.assertEqual(restarted.messages(next_batch["id"])[0]["id"], f"msg-{old}")
 
+    def test_verified_public_frame_carries_forwarding_evidence(self):
+        live = {
+            "start_at": "2026-12-29T10:00:00Z", "end_at": "2026-12-29T10:05:00Z",
+            "center_frequency_hz": 437250000, "low_hz": 437230000,
+            "high_hz": 437270000, "bandwidth_hz": 40000, "capture_mode": "live",
+        }
+        database.create_capture_session(live, "verified-session")
+        self.queue.enroll_new()
+        message_id = database.save_message({
+            "norad_id": 39430, "satellite_name": "GOMX-1",
+            "captured_at": "2026-12-29T10:01:00Z", "frequency_hz": 437250000,
+            "modulation": "FSK", "protocol": "AX25", "decoder": "gr-satellites",
+            "decode_status": "decoded", "message_type": "kiss_frame",
+            "capture_session_key": "verified-session", "payload_hex": "0102030405060708",
+            "metadata": {"crc_valid": True, "application_telemetry": {"identity_status": "consistent"}},
+        })
+        self.queue.enroll_new()
+        batch = self.queue.next_batch(10)
+        published, = self.queue.messages(batch["id"])
+        self.assertEqual(published["id"], f"msg-{message_id}")
+        self.assertEqual(published["verification"], {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent",
+        })
+
     def test_auto_enrollment_keeps_reviewable_unverified_transport(self):
         live = {
             "start_at": "2026-12-28T10:00:00Z",

@@ -1,0 +1,54 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from scripts.report_satnogs import eligible, form, frame_key, public_frames
+
+
+class SatnogsReportTests(unittest.TestCase):
+    def message(self):
+        return {
+            "id": "msg-42",
+            "received_at": "2026-12-29T10:01:00.123+00:00",
+            "satellite": {"name": "TESTSAT", "norad_id": 39430},
+            "decoder_name": "gr-satellites",
+            "payload_hex": "01020304",
+            "verification": {
+                "publication_status": "legacy_eligible",
+                "integrity_status": "crc_verified",
+                "identity_status": "consistent",
+            },
+        }
+
+    def test_only_verified_frames_are_forwarded(self):
+        message = self.message()
+        self.assertTrue(eligible(message))
+        self.assertFalse(eligible({**message, "verification": {"integrity_status": "unknown"}}))
+        self.assertFalse(eligible({**message, "payload_hex": ""}))
+        self.assertFalse(eligible({**message, "satellite": {"norad_id": None}}))
+        self.assertFalse(eligible({**message, "decoder_name": "science_beacon"}))
+
+    def test_sids_form_and_repeat_key(self):
+        message = self.message()
+        fields = form(message, "GS-LPA-001", 28.1, -15.4)
+        self.assertEqual(fields["timestamp"], "2026-12-29T10:01:00.123Z")
+        self.assertEqual(fields["latitude"], "28.1000N")
+        self.assertEqual(fields["longitude"], "15.4000W")
+        self.assertEqual(frame_key(message), frame_key({**message, "id": "msg-43"}))
+        self.assertNotEqual(frame_key(message), frame_key({**message, "payload_hex": "01020305"}))
+
+    def test_public_page_skips_unverified_message(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "index.json").write_text(json.dumps({
+                "schema_version": 2, "pages": [{"path": "page.json"}],
+            }))
+            good = self.message()
+            bad = {**good, "verification": {"integrity_status": "unknown"}}
+            (root / "page.json").write_text(json.dumps({"messages": [bad, good]}))
+            self.assertEqual(list(public_frames(root)), [good])
+
+
+if __name__ == "__main__":
+    unittest.main()

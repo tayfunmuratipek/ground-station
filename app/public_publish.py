@@ -347,6 +347,20 @@ class PublicationQueue:
                 message["pass_window"] = pass_window(row)
             publication_status = current_verification["publication_status"]
 
+            # Keep machine-readable RF evidence with public frames so a
+            # separate contributor can forward only authenticated packets.
+            if (
+                message.get("payload_hex")
+                and current_verification["integrity_status"] == "crc_verified"
+                and current_verification["identity_status"] == "consistent"
+                and not current_verification["reasons"]
+            ):
+                message["verification"] = {
+                    "publication_status": publication_status,
+                    "integrity_status": "crc_verified",
+                    "identity_status": "consistent",
+                }
+
             if publication_status in (
                 "unverified_eligible", "raw_transport_eligible"
             ):

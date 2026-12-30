@@ -1,0 +1,71 @@
+name: Report verified frames to SatNOGS DB
+
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: satnogs-db-reports
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout public archive
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Open durable report history
+        env:
+          STATE_DIR: ${{ runner.temp }}/satnogs-report-state
+        run: |
+          if git fetch origin satnogs-report-state:refs/remotes/origin/satnogs-report-state; then
+            git worktree add --detach "$STATE_DIR" origin/satnogs-report-state
+          else
+            git worktree add --detach "$STATE_DIR" HEAD
+            git -C "$STATE_DIR" checkout --orphan satnogs-report-state
+            git -C "$STATE_DIR" rm -rf . >/dev/null
+          fi
+
+      - name: Submit verified public frames
+        env:
+          SATNOGS_API_KEY: ${{ secrets.SATNOGS_API_KEY }}
+          SATNOGS_LATITUDE: ${{ vars.SATNOGS_LATITUDE }}
+          SATNOGS_LONGITUDE: ${{ vars.SATNOGS_LONGITUDE }}
+          SATNOGS_SOURCE: ${{ vars.SATNOGS_SOURCE }}
+          STATE_DIR: ${{ runner.temp }}/satnogs-report-state
+        run: |
+          if [ -z "$SATNOGS_API_KEY" ] || [ -z "$SATNOGS_LATITUDE" ] || [ -z "$SATNOGS_LONGITUDE" ]; then
+            echo 'SatNOGS token or station coordinates are not configured; no frames submitted.'
+            exit 0
+          fi
+          python3 scripts/report_satnogs.py \
+            --messages web/data/public/messages \
+            --state "$STATE_DIR/reports.json" \
+            --source "${SATNOGS_SOURCE:-GS-LPA-001}" \
+            --latitude "$SATNOGS_LATITUDE" \
+            --longitude "$SATNOGS_LONGITUDE" \
+            --run
+
+      - name: Save report history
+        if: always()
+        env:
+          STATE_DIR: ${{ runner.temp }}/satnogs-report-state
+        run: |
+          if [ ! -f "$STATE_DIR/reports.json" ]; then
+            exit 0
+          fi
+          git -C "$STATE_DIR" config user.name 'ground-station-satnogs'
+          git -C "$STATE_DIR" config user.email '84199334+tayfunmuratipek@users.noreply.github.com'
+          git -C "$STATE_DIR" add reports.json
+          if git -C "$STATE_DIR" diff --cached --quiet; then
+            exit 0
+          fi
+          git -C "$STATE_DIR" commit -m 'Record submitted SatNOGS frames'
+          git -C "$STATE_DIR" push origin HEAD:satnogs-report-state
