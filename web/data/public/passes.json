@@ -2,6 +2,64 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:62676",
+      "start": 1798632030,
+      "end": 1798632470,
+      "name": "FOSSASAT-2E19 (TAT-E)",
+      "items": [
+        {
+          "id": "msg-25458",
+          "received_at": "2026-12-30T12:06:11.438850+00:00",
+          "archive_page": "2026-12-30/page-001-db31d8e46307a62e94da3b3e330450f7e20bf973630bb0545c47ff166cfb1d34.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        },
+        {
+          "id": "msg-25455",
+          "received_at": "2026-12-30T12:05:18.860906+00:00",
+          "archive_page": "2026-12-30/page-001-db31d8e46307a62e94da3b3e330450f7e20bf973630bb0545c47ff166cfb1d34.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:69935",
       "start": 1798631825,
       "end": 1798632299,
