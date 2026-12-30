@@ -21,10 +21,14 @@ class SatnogsReportTests(unittest.TestCase):
             },
         }
 
-    def test_only_verified_frames_are_forwarded(self):
+    def test_public_unverified_frames_are_forwarded_but_known_bad_are_not(self):
         message = self.message()
         self.assertTrue(eligible(message))
-        self.assertFalse(eligible({**message, "verification": {"integrity_status": "unknown"}}))
+        self.assertTrue(eligible({**message, "verification": {"integrity_status": "unknown"}}))
+        self.assertTrue(eligible({key: value for key, value in message.items() if key != "verification"}))
+        self.assertFalse(eligible({**message, "verification": {"integrity_status": "failed"}}))
+        self.assertFalse(eligible({**message, "verification": {"identity_status": "mismatch"}}))
+        self.assertFalse(eligible({**message, "verification": {"publication_status": "technical_only"}}))
         self.assertFalse(eligible({**message, "payload_hex": ""}))
         self.assertFalse(eligible({**message, "satellite": {"norad_id": None}}))
         self.assertFalse(eligible({**message, "decoder_name": "science_beacon"}))
@@ -35,6 +39,8 @@ class SatnogsReportTests(unittest.TestCase):
         self.assertEqual(fields["timestamp"], "2026-12-29T10:01:00.123Z")
         self.assertEqual(fields["latitude"], "28.1000N")
         self.assertEqual(fields["longitude"], "15.4000W")
+        self.assertEqual(fields["version"], "ground-station-sids-1-verified")
+        self.assertEqual(form({**message, "verification": {}}, "kralmurat", 28.1, -15.4)["version"], "ground-station-sids-1-unverified")
         self.assertEqual(frame_key(message), frame_key({**message, "id": "msg-43"}))
         self.assertNotEqual(frame_key(message), frame_key({**message, "payload_hex": "01020305"}))
 
@@ -45,7 +51,7 @@ class SatnogsReportTests(unittest.TestCase):
                 "schema_version": 2, "pages": [{"path": "page.json"}],
             }))
             good = self.message()
-            bad = {**good, "verification": {"integrity_status": "unknown"}}
+            bad = {**good, "verification": {"integrity_status": "failed"}}
             (root / "page.json").write_text(json.dumps({"messages": [bad, good]}))
             self.assertEqual(list(public_frames(root)), [good])
 

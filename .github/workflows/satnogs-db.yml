@@ -1,4 +1,4 @@
-name: Report verified frames to SatNOGS DB
+name: Report received frames to SatNOGS DB
 
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
             git -C "$STATE_DIR" rm -rf . >/dev/null
           fi
 
-      - name: Submit verified public frames
+      - name: Submit public radio frames
         env:
           SATNOGS_API_KEY: ${{ secrets.SATNOGS_API_KEY }}
           SATNOGS_LATITUDE: ${{ vars.SATNOGS_LATITUDE || secrets.SATNOGS_LATITUDE }}
@@ -53,7 +53,7 @@ jobs:
           python3 scripts/report_satnogs.py \
             --messages web/data/public/messages \
             --state "$STATE_DIR/reports.json" \
-            --source "${SATNOGS_SOURCE:-GS-LPA-001}" \
+            --source "${SATNOGS_SOURCE:-kralmurat}" \
             --latitude "$SATNOGS_LATITUDE" \
             --longitude "$SATNOGS_LONGITUDE" \
             --run

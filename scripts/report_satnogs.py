@@ -1,7 +1,7 @@
-"""Forward verified public radio frames to SatNOGS DB's authenticated SiDS API.
+"""Forward public radio frames to SatNOGS DB's authenticated SiDS API.
 
-Only decoded frames with verified CRC and consistent satellite identity qualify.
-This program does not create SatNOGS Network observations or submit RF-only hits.
+Unverified candidates are marked in the version field. Known invalid frames and
+identity mismatches are excluded. This does not create Network observations.
 """
 
 import argparse
@@ -28,9 +28,10 @@ def eligible(message):
     norad = satellite.get("norad_id")
     if not (
         message.get("decoder_name") in DECODERS
-        and verification.get("integrity_status") == "crc_verified"
-        and verification.get("identity_status") == "consistent"
         and verification.get("publication_status") != "technical_only"
+        and verification.get("integrity_status") != "failed"
+        and verification.get("identity_status") != "mismatch"
+        and not verification.get("reasons")
         and type(norad) is int and 0 < norad < 1_000_000
         and isinstance(frame, str) and HEX_FRAME.fullmatch(frame)
     ):
@@ -82,6 +83,11 @@ def coordinate(value, positive, negative):
 
 
 def form(message, source, latitude, longitude):
+    verification = message.get("verification") or {}
+    verified = (
+        verification.get("integrity_status") == "crc_verified"
+        and verification.get("identity_status") == "consistent"
+    )
     timestamp = datetime.fromisoformat(
         message["received_at"].replace("Z", "+00:00")
     ).astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -93,7 +99,7 @@ def form(message, source, latitude, longitude):
         "locator": "longLat",
         "latitude": coordinate(latitude, "N", "S"),
         "longitude": coordinate(longitude, "E", "W"),
-        "version": "ground-station-sids-1",
+        "version": "ground-station-sids-1-verified" if verified else "ground-station-sids-1-unverified",
     }
 
 
@@ -117,7 +123,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--messages", type=Path, required=True)
     parser.add_argument("--state", type=Path, required=True)
-    parser.add_argument("--source", default="GS-LPA-001")
+    parser.add_argument("--source", default="kralmurat")
+    parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--latitude")
     parser.add_argument("--longitude")
     parser.add_argument("--run", action="store_true", help="Submit frames; default is preview")
@@ -129,8 +136,12 @@ def main():
     candidates = {frame_key(message): message for message in public_frames(args.messages)}
     pending = [(key, msg) for key, msg in candidates.items() if key not in state["sent"]]
     if not args.run:
-        print(f"Verified frames: {len(candidates)}; pending: {len(pending)}")
+        print(f"Reportable frames: {len(candidates)}; pending: {len(pending)}")
         return
+
+    if not 1 <= args.limit <= 500:
+        raise ValueError("Invalid report limit")
+    pending = pending[:args.limit]
 
     token = os.environ.get("SATNOGS_API_KEY", "")
     if not token or args.latitude is None or args.longitude is None:

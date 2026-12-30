@@ -7,12 +7,13 @@ choose to publish, and optionally `SATNOGS_SOURCE` to your callsign or station
 name. SatNOGS publishes the source and coordinates with submitted frames.
 
 The workflow reads the sealed public message archive and a small backfill of
-previously published, verified frames. It sends a frame to
-SatNOGS DB's authenticated SiDS endpoint only when the public record contains
-the original hex bytes, a verified CRC, a consistent satellite identity, a
-valid NORAD ID, and a UTC reception timestamp. It does not report unverified
-packets, CW guesses, RF-only beacon observations, IQ captures without frames,
-or SatNOGS Network observations.
+previously published frames. It sends a frame to SatNOGS DB's authenticated
+SiDS endpoint when the public record contains original hex bytes, a valid
+NORAD ID, and a UTC reception timestamp. Unverified frames are labeled as
+such in the SiDS `version` field. Known invalid CRCs, identity mismatches,
+CW guesses, RF-only observations, IQ captures without frames, and SatNOGS
+Network observations are excluded. At most 100 frames are sent per run.
+The default observer name for new frames is `kralmurat`.
 
 Successful frame hashes are stored on the `satnogs-report-state` branch so later
 runs skip them. Failed requests stay pending. The API key is supplied to the
