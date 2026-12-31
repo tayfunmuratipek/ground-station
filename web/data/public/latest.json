@@ -1,8 +1,44 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-31T21:42:28+00:00",
-  "total_messages": 2764,
+  "updated_at": "2026-12-31T21:48:16+00:00",
+  "total_messages": 2767,
   "receptions": [
+    {
+      "id": "msg-26972",
+      "received_at": "2026-12-31T21:34:04.681337+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-26973",
+      "received_at": "2026-12-31T21:33:49.683065+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-26974",
+      "received_at": "2026-12-31T21:33:34.657913+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-26966",
       "received_at": "2026-12-31T21:33:04.678839+00:00",
@@ -578,45 +614,120 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-26821",
-      "received_at": "2026-12-31T17:55:46.859000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-26820",
-      "received_at": "2026-12-31T17:55:46.748000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-26819",
-      "received_at": "2026-12-31T17:55:46.706000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-26972",
+      "received_at": "2026-12-31T21:34:04.681337+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBF9A810ED504C170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798752430,
+        1798752946
+      ],
+      "archive_page": "2026-12-31/page-001-f0edece36dfb5ac2301727b131cb5a97f7246b42abc86b686e8ce56774d327e2.json"
+    },
+    {
+      "id": "msg-26973",
+      "received_at": "2026-12-31T21:33:49.683065+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBF96810ED503D170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798752430,
+        1798752946
+      ],
+      "archive_page": "2026-12-31/page-001-f0edece36dfb5ac2301727b131cb5a97f7246b42abc86b686e8ce56774d327e2.json"
+    },
+    {
+      "id": "msg-26974",
+      "received_at": "2026-12-31T21:33:34.657913+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBF92810ED502E170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798752430,
+        1798752946
+      ],
+      "archive_page": "2026-12-31/page-001-f0edece36dfb5ac2301727b131cb5a97f7246b42abc86b686e8ce56774d327e2.json"
+    },
     {
       "id": "msg-26966",
       "received_at": "2026-12-31T21:33:04.678839+00:00",
@@ -2360,114 +2471,6 @@
         ]
       },
       "archive_page": "2026-12-31/page-001-b82a25f24d3ebc24d9de1343a09b8dc00f53b18504a515379a48134cc760e517.json"
-    },
-    {
-      "id": "msg-26821",
-      "received_at": "2026-12-31T17:55:46.859000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "CF4B0EB5B3C70760E6FC1E3BB26CC608E722E3D0C67E7EF55BAD2EB83BE60CE3F1656CBE690C8C7E7E1C6F3BF3093431B4AD4A9EA82ED25E870B21C0BEB18852B07BA12D5D3D1671B3D52E69441CD2C7A2",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798739497,
-        1798740002
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-31/page-001-b82a25f24d3ebc24d9de1343a09b8dc00f53b18504a515379a48134cc760e517.json"
-    },
-    {
-      "id": "msg-26820",
-      "received_at": "2026-12-31T17:55:46.748000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "EB64DEDA3C16F7C3811651CB72B490B0191D25C3D141FEA01B67E68421FB87C42A70DC51B166A197BFAC1D854C8E11FBB38D1C1528654C2EAE68793F09BDF12F07C9A98150270964CF176E7381977A5B3C",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798739497,
-        1798740002
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-31/page-001-b82a25f24d3ebc24d9de1343a09b8dc00f53b18504a515379a48134cc760e517.json"
-    },
-    {
-      "id": "msg-26819",
-      "received_at": "2026-12-31T17:55:46.706000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "414877543BE97216EB50706693FACB2EB832E203B83E544E1B58F69E566745C4EAB0647BC77A03C6E1F9B14FEC48EBC253540BEEBD6716BB257D530CD0BB95EF87FA06C6ACE45C622D407E6FED491EB9EF",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798739497,
-        1798740002
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-31/page-001-b82a25f24d3ebc24d9de1343a09b8dc00f53b18504a515379a48134cc760e517.json"
     }
   ],
   "demo": false,
@@ -2478,6 +2481,66 @@
       "end": 1798752946,
       "name": "TIANQI-23",
       "items": [
+        {
+          "id": "msg-26972",
+          "received_at": "2026-12-31T21:34:04.681337+00:00",
+          "archive_page": "2026-12-31/page-001-f0edece36dfb5ac2301727b131cb5a97f7246b42abc86b686e8ce56774d327e2.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-26973",
+          "received_at": "2026-12-31T21:33:49.683065+00:00",
+          "archive_page": "2026-12-31/page-001-f0edece36dfb5ac2301727b131cb5a97f7246b42abc86b686e8ce56774d327e2.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-26974",
+          "received_at": "2026-12-31T21:33:34.657913+00:00",
+          "archive_page": "2026-12-31/page-001-f0edece36dfb5ac2301727b131cb5a97f7246b42abc86b686e8ce56774d327e2.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
         {
           "id": "msg-26966",
           "received_at": "2026-12-31T21:33:04.678839+00:00",
