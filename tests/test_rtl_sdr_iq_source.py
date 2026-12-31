@@ -163,7 +163,7 @@ class TestRtlSdrIQSource(unittest.TestCase):
         cycle.assert_called_once_with()
 
     def test_first_iq_deadline_is_five_seconds(self):
-        self.assertEqual(RtlSdrIQSource.FIRST_IQ_TIMEOUT_SECONDS, 5)
+        self.assertEqual(RtlSdrIQSource.FIRST_IQ_TIMEOUT_SECONDS, 3)
 
     def test_even_one_received_byte_disables_power_recovery(self):
         source = self.fake_source(

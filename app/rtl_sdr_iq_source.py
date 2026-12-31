@@ -26,7 +26,7 @@ class RtlSdrNoSamplesError(RtlSdrCaptureError):
 class RtlSdrIQSource:
     # rtl_sdr stores the requested number of bytes in a uint32_t.
     MAX_COMPLEX_SAMPLES = (2**32 - 1) // 2
-    FIRST_IQ_TIMEOUT_SECONDS = 5
+    FIRST_IQ_TIMEOUT_SECONDS = 3
     USB_READY_TIMEOUT_SECONDS = 5
     UNSIGNED_TO_SIGNED = bytes(value ^ 0x80 for value in range(256))
 
