@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T23:34:36+00:00",
-  "total_messages": 2473,
+  "updated_at": "2026-12-31T03:02:11+00:00",
+  "total_messages": 2474,
   "receptions": [
+    {
+      "id": "msg-26046",
+      "received_at": "2026-12-31T03:00:39.898000+00:00",
+      "satellite": {
+        "name": "AISAT",
+        "norad_id": 40054
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-25912",
       "received_at": "2026-12-30T23:29:00.095243+00:00",
@@ -671,21 +683,45 @@
       "modulation": "FSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-25458",
-      "received_at": "2026-12-30T12:06:11.438850+00:00",
-      "satellite": {
-        "name": "FOSSASAT-2E19 (TAT-E)",
-        "norad_id": 62676
-      },
-      "frequency_hz": 401700000.0,
-      "modulation": "LORA",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-26046",
+      "received_at": "2026-12-31T03:00:39.898000+00:00",
+      "satellite": {
+        "name": "AISAT",
+        "norad_id": 40054
+      },
+      "frequency_hz": 437250000.0,
+      "modulation": "AFSK",
+      "protocol": "SATYAML.U482C",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "Unverified packet candidate · 107 bytes",
+      "payload_hex": "8975542370446A839C43EE621B8AEBEAF97236BAA81E84239648CCEC9481A22E428D066CC98EB62B8108CB30AE45CC76D4115C86AFB64579A8B4441554F17116745F699DA82A7CE386111562827110260501FA5FAFB1B9730EEBB2950A9241765D401E7E45994E12633624",
+      "observation": {
+        "label": "Frame Decoded",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798685744,
+        1798686074
+      ],
+      "verification": {
+        "publication_status": "unverified_eligible",
+        "integrity_status": "unknown",
+        "identity_status": "unverified",
+        "structure_status": "unknown",
+        "review_status": "unverified",
+        "review_reasons": [
+          "u482c_integrity_identity_unverified"
+        ]
+      },
+      "archive_page": "2026-12-31/page-001-522ca0e55410983256d289ad1e43db0a20eb95edeb6546fbeff36085c8e2b417.json"
+    },
     {
       "id": "msg-25912",
       "received_at": "2026-12-30T23:29:00.095243+00:00",
@@ -2774,52 +2810,42 @@
         1798633726
       ],
       "archive_page": "2026-12-30/page-001-cdaf8e18b080dd73dac813c7866a6768acc07fe4ff73f0255c2cd630ebe789ed.json"
-    },
-    {
-      "id": "msg-25458",
-      "received_at": "2026-12-30T12:06:11.438850+00:00",
-      "satellite": {
-        "name": "FOSSASAT-2E19 (TAT-E)",
-        "norad_id": 62676
-      },
-      "frequency_hz": 401700000.0,
-      "modulation": "LORA",
-      "protocol": "LORA",
-      "decoder_name": "lora",
-      "decoder_version": "1",
-      "telemetry": {
-        "type": "lora_frame",
-        "sf": 11,
-        "length": 16,
-        "bandwidth_hz": 125000
-      },
-      "packet_length_bytes": 16,
-      "crc_valid": true,
-      "rf": {
-        "bandwidth_hz": 125000
-      },
-      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
-      "payload_hex": "464F30313904D6F3346BFFFFC9090000",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798632030,
-        1798632470
-      ],
-      "verification": {
-        "publication_status": "legacy_eligible",
-        "integrity_status": "crc_verified",
-        "identity_status": "consistent"
-      },
-      "archive_page": "2026-12-30/page-001-db31d8e46307a62e94da3b3e330450f7e20bf973630bb0545c47ff166cfb1d34.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:40054",
+      "start": 1798685744,
+      "end": 1798686074,
+      "name": "AISAT",
+      "items": [
+        {
+          "id": "msg-26046",
+          "received_at": "2026-12-31T03:00:39.898000+00:00",
+          "archive_page": "2026-12-31/page-001-522ca0e55410983256d289ad1e43db0a20eb95edeb6546fbeff36085c8e2b417.json",
+          "frequency_hz": 437250000.0,
+          "protocol": "SATYAML.U482C",
+          "decoded_message": "Unverified packet candidate · 107 bytes",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "unverified_eligible",
+            "integrity_status": "unknown",
+            "identity_status": "unverified",
+            "structure_status": "unknown",
+            "review_status": "unverified",
+            "review_reasons": [
+              "u482c_integrity_identity_unverified"
+            ]
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:62686",
       "start": 1798673139,
@@ -3942,36 +3968,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:60478",
-      "start": 1798635366,
-      "end": 1798635742,
-      "name": "WREN-1",
-      "items": [
-        {
-          "id": "msg-25496",
-          "received_at": "2026-12-30T13:00:10.861993+00:00",
-          "archive_page": "2026-12-30/page-001-05179b1c6cc42f3fc4a19727a14e60478e06c2f1cc30a5c8cf089c904983c511.json",
-          "frequency_hz": 137925000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 10,
-            "length": 88,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 272,
+  "total_passes": 273,
   "total_satellites": 51
 }
