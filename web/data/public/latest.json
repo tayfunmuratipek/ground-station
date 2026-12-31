@@ -1,8 +1,44 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-31T15:24:44+00:00",
-  "total_messages": 2642,
+  "updated_at": "2026-12-31T15:46:59+00:00",
+  "total_messages": 2645,
   "receptions": [
+    {
+      "id": "msg-26646",
+      "received_at": "2026-12-31T15:13:14.148279+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-26647",
+      "received_at": "2026-12-31T15:13:14.148279+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-26648",
+      "received_at": "2026-12-31T15:13:14.148279+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-26627",
       "received_at": "2026-12-31T15:10:24.229589+00:00",
@@ -686,54 +722,129 @@
       "modulation": "LORA",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-26330",
-      "received_at": "2026-12-31T08:27:34.230796+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM116",
-        "norad_id": 41189,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-26329",
-      "received_at": "2026-12-31T08:27:30.230796+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM116",
-        "norad_id": 41189,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-26328",
-      "received_at": "2026-12-31T08:27:26.230796+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM116",
-        "norad_id": 41189,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-26648",
+      "received_at": "2026-12-31T15:13:14.148279+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/cda18734d6a5c1c645c61a2f151c7965530420ccc66eec5f83d9a983e29b7e31.png",
+          "label": "Image",
+          "size_bytes": 418949
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+      "image_product": {
+        "kind": "infrared",
+        "variant": "ch4_enhanced",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798729990,
+        1798730619
+      ],
+      "archive_page": "2026-12-31/page-001-59ae066273e12bc0448bb9491fabbcdb23f130b29e9e5f7fc5d7a3f74ce9cc0e.json"
+    },
+    {
+      "id": "msg-26647",
+      "received_at": "2026-12-31T15:13:14.148279+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/6cf5df36b18921e8b4937c174fa8991428bf7a32183300424982fc8bb6e2c32c.png",
+          "label": "Image",
+          "size_bytes": 1537505
+        }
+      ],
+      "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+      "image_product": {
+        "kind": "false_color",
+        "variant": "221_corrected",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798729990,
+        1798730619
+      ],
+      "archive_page": "2026-12-31/page-001-59ae066273e12bc0448bb9491fabbcdb23f130b29e9e5f7fc5d7a3f74ce9cc0e.json"
+    },
+    {
+      "id": "msg-26646",
+      "received_at": "2026-12-31T15:13:14.148279+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/b4471d537fd5e025a302fe5eaf38b6846e79b8aedfc9d1502a06365854b3c33b.png",
+          "label": "Image",
+          "size_bytes": 437063
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
+      "image_product": {
+        "kind": "msu_mr_merged",
+        "variant": "123",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798729990,
+        1798730619
+      ],
+      "archive_page": "2026-12-31/page-001-59ae066273e12bc0448bb9491fabbcdb23f130b29e9e5f7fc5d7a3f74ce9cc0e.json"
+    },
     {
       "id": "msg-26627",
       "received_at": "2026-12-31T15:10:24.229589+00:00",
@@ -2861,151 +2972,90 @@
         1798706540
       ],
       "archive_page": "2026-12-31/page-001-a2d291f2f829f21410fbf710f65a4dd02bfff52919fe9ced609e847fa8b8aba9.json"
-    },
-    {
-      "id": "msg-26330",
-      "received_at": "2026-12-31T08:27:34.230796+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM116",
-        "norad_id": 41189,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2E",
-        "latitude_deg": 16.82722,
-        "longitude_deg": -4.7356,
-        "altitude_km": 695.386,
-        "speed_km_s": 7.1683
-      },
-      "satellite_position": {
-        "latitude": 16.82722,
-        "longitude": -4.7356,
-        "altitude_km": 695.386,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 16.82722°, -4.73560°. Altitude: 695.4 km. Earth-fixed speed: 7.168 km/s.",
-      "payload_hex": "1F2ED2714E7577A7F1D9E29F2CE53C0C2CF5BC059309204D",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798705096,
-        1798705694
-      ],
-      "archive_page": "2026-12-31/page-001-90cb0b489412d4a867c7588c6ce2da7ab6a4c8702c3b65fed1b864b41e6364af.json"
-    },
-    {
-      "id": "msg-26329",
-      "received_at": "2026-12-31T08:27:30.230796+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM116",
-        "norad_id": 41189,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2E",
-        "latitude_deg": 16.99897,
-        "longitude_deg": -4.9,
-        "altitude_km": 695.397,
-        "speed_km_s": 7.1682
-      },
-      "satellite_position": {
-        "latitude": 16.99897,
-        "longitude": -4.9,
-        "altitude_km": 695.397,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 16.99897°, -4.90000°. Altitude: 695.4 km. Earth-fixed speed: 7.168 km/s.",
-      "payload_hex": "1F2EEE6F9E2B7796F60958A0CAE49C332CF1BC0593091B77",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798705096,
-        1798705694
-      ],
-      "archive_page": "2026-12-31/page-001-90cb0b489412d4a867c7588c6ce2da7ab6a4c8702c3b65fed1b864b41e6364af.json"
-    },
-    {
-      "id": "msg-26328",
-      "received_at": "2026-12-31T08:27:26.230796+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM116",
-        "norad_id": 41189,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137662500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2E",
-        "latitude_deg": 17.17044,
-        "longitude_deg": -5.06477,
-        "altitude_km": 695.42,
-        "speed_km_s": 7.1682
-      },
-      "satellite_position": {
-        "latitude": 17.17044,
-        "longitude": -5.06477,
-        "altitude_km": 695.42,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 17.17044°, -5.06477°. Altitude: 695.4 km. Earth-fixed speed: 7.168 km/s.",
-      "payload_hex": "1F2E046EEEE17682FB19CDA065E46C5B2CEDBC059309B9BA",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798705096,
-        1798705694
-      ],
-      "archive_page": "2026-12-31/page-001-90cb0b489412d4a867c7588c6ce2da7ab6a4c8702c3b65fed1b864b41e6364af.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:59051",
+      "start": 1798729990,
+      "end": 1798730619,
+      "name": "METEOR-M2 4",
+      "items": [
+        {
+          "id": "msg-26648",
+          "received_at": "2026-12-31T15:13:14.148279+00:00",
+          "archive_page": "2026-12-31/page-001-59ae066273e12bc0448bb9491fabbcdb23f130b29e9e5f7fc5d7a3f74ce9cc0e.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+          "media": [
+            {
+              "path": "media/cda18734d6a5c1c645c61a2f151c7965530420ccc66eec5f83d9a983e29b7e31.png",
+              "label": "Image",
+              "size_bytes": 418949
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-26647",
+          "received_at": "2026-12-31T15:13:14.148279+00:00",
+          "archive_page": "2026-12-31/page-001-59ae066273e12bc0448bb9491fabbcdb23f130b29e9e5f7fc5d7a3f74ce9cc0e.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+          "media": [
+            {
+              "path": "media/6cf5df36b18921e8b4937c174fa8991428bf7a32183300424982fc8bb6e2c32c.png",
+              "label": "Image",
+              "size_bytes": 1537505
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-26646",
+          "received_at": "2026-12-31T15:13:14.148279+00:00",
+          "archive_page": "2026-12-31/page-001-59ae066273e12bc0448bb9491fabbcdb23f130b29e9e5f7fc5d7a3f74ce9cc0e.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
+          "media": [
+            {
+              "path": "media/b4471d537fd5e025a302fe5eaf38b6846e79b8aedfc9d1502a06365854b3c33b.png",
+              "label": "Image",
+              "size_bytes": 437063
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X28",
       "start": 1798729326,
@@ -4663,38 +4713,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "rf:0X1C",
-      "start": 1798701066,
-      "end": 1798701617,
-      "name": "ORBCOMM FM118",
-      "items": [
-        {
-          "id": "msg-26265",
-          "received_at": "2026-12-31T07:12:39.229725+00:00",
-          "archive_page": "2026-12-31/page-001-71d43e5a5e27a5604beab9f84f9676fee60c674fd9e114814f1aa99c9416ef1e.json",
-          "frequency_hz": 137287500.0,
-          "protocol": "ORBCOMM",
-          "decoded_message": "Satellite-reported position: 27.14681°, -29.86890°. Altitude: 698.3 km. Earth-fixed speed: 7.164 km/s.",
-          "decoder_name": "orbcomm",
-          "telemetry": {
-            "type": "orbcomm_ephemeris",
-            "satellite_id": "0x1C",
-            "latitude_deg": 27.14681,
-            "longitude_deg": -29.8689,
-            "altitude_km": 698.349,
-            "speed_km_s": 7.1642
-          },
-          "observation": {
-            "label": "Payload Parsed",
-            "quality": 55,
-            "science_value": 15
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 289,
+  "total_passes": 290,
   "total_satellites": 52
 }
