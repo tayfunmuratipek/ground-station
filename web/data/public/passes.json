@@ -2,6 +2,62 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:59051",
+      "start": 1798689513,
+      "end": 1798690156,
+      "name": "METEOR-M2 4",
+      "items": [
+        {
+          "id": "msg-26087",
+          "received_at": "2026-12-31T03:58:39.278520+00:00",
+          "archive_page": "2026-12-31/page-001-814d7d106464d8a49a92e0e278d141bf291b85209e32e0171be14da97e1fc02c.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+          "media": [
+            {
+              "path": "media/0d5099abcbf93e868a86b7369de0f355ad78bf09c9b8ba16743851b35c1454d1.png",
+              "label": "Image",
+              "size_bytes": 85550
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-26086",
+          "received_at": "2026-12-31T03:58:39.278520+00:00",
+          "archive_page": "2026-12-31/page-001-814d7d106464d8a49a92e0e278d141bf291b85209e32e0171be14da97e1fc02c.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
+          "media": [
+            {
+              "path": "media/abcac6fb3179351256c7a50a8396a4b84b868f5348150edaeb14d7fe35c8ca2a.png",
+              "label": "Image",
+              "size_bytes": 381029
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:40054",
       "start": 1798685744,
       "end": 1798686074,

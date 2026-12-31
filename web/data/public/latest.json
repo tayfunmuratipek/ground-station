@@ -1,8 +1,32 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-31T03:02:11+00:00",
-  "total_messages": 2474,
+  "updated_at": "2026-12-31T04:35:11+00:00",
+  "total_messages": 2476,
   "receptions": [
+    {
+      "id": "msg-26086",
+      "received_at": "2026-12-31T03:58:39.278520+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
+    {
+      "id": "msg-26087",
+      "received_at": "2026-12-31T03:58:39.278520+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-26046",
       "received_at": "2026-12-31T03:00:39.898000+00:00",
@@ -659,33 +683,89 @@
       "modulation": "LORA",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-25481",
-      "received_at": "2026-12-30T12:26:49.820000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
-    },
-    {
-      "id": "msg-25480",
-      "received_at": "2026-12-30T12:26:49.707000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-26087",
+      "received_at": "2026-12-31T03:58:39.278520+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/0d5099abcbf93e868a86b7369de0f355ad78bf09c9b8ba16743851b35c1454d1.png",
+          "label": "Image",
+          "size_bytes": 85550
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+      "image_product": {
+        "kind": "infrared",
+        "variant": "ch4_enhanced",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798689513,
+        1798690156
+      ],
+      "archive_page": "2026-12-31/page-001-814d7d106464d8a49a92e0e278d141bf291b85209e32e0171be14da97e1fc02c.json"
+    },
+    {
+      "id": "msg-26086",
+      "received_at": "2026-12-31T03:58:39.278520+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/abcac6fb3179351256c7a50a8396a4b84b868f5348150edaeb14d7fe35c8ca2a.png",
+          "label": "Image",
+          "size_bytes": 381029
+        }
+      ],
+      "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
+      "image_product": {
+        "kind": "false_color",
+        "variant": "mcir_corrected",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798689513,
+        1798690156
+      ],
+      "archive_page": "2026-12-31/page-001-814d7d106464d8a49a92e0e278d141bf291b85209e32e0171be14da97e1fc02c.json"
+    },
     {
       "id": "msg-26046",
       "received_at": "2026-12-31T03:00:39.898000+00:00",
@@ -2758,62 +2838,66 @@
         1798635742
       ],
       "archive_page": "2026-12-30/page-001-05179b1c6cc42f3fc4a19727a14e60478e06c2f1cc30a5c8cf089c904983c511.json"
-    },
-    {
-      "id": "msg-25481",
-      "received_at": "2026-12-30T12:26:49.820000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f001010000000000000000000000000000002f91",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F001010000000000000000000000000000002F91",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798633422,
-        1798633726
-      ],
-      "archive_page": "2026-12-30/page-001-cdaf8e18b080dd73dac813c7866a6768acc07fe4ff73f0255c2cd630ebe789ed.json"
-    },
-    {
-      "id": "msg-25480",
-      "received_at": "2026-12-30T12:26:49.707000+00:00",
-      "satellite": {
-        "name": "CONNECTA T1.2",
-        "norad_id": 55012
-      },
-      "frequency_hz": 401525000.0,
-      "modulation": "FSK",
-      "protocol": "AX25",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "a098829ca662e0869e9ca86264e103f0010087045f000103020000000000000049000000000000000000000000004b3e41025c610000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "payload_hex": "A098829CA662E0869E9CA86264E103F0010087045F000103020000000000000049000000000000000000000000004B3E41025C610000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798633422,
-        1798633726
-      ],
-      "archive_page": "2026-12-30/page-001-cdaf8e18b080dd73dac813c7866a6768acc07fe4ff73f0255c2cd630ebe789ed.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:59051",
+      "start": 1798689513,
+      "end": 1798690156,
+      "name": "METEOR-M2 4",
+      "items": [
+        {
+          "id": "msg-26087",
+          "received_at": "2026-12-31T03:58:39.278520+00:00",
+          "archive_page": "2026-12-31/page-001-814d7d106464d8a49a92e0e278d141bf291b85209e32e0171be14da97e1fc02c.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+          "media": [
+            {
+              "path": "media/0d5099abcbf93e868a86b7369de0f355ad78bf09c9b8ba16743851b35c1454d1.png",
+              "label": "Image",
+              "size_bytes": 85550
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-26086",
+          "received_at": "2026-12-31T03:58:39.278520+00:00",
+          "archive_page": "2026-12-31/page-001-814d7d106464d8a49a92e0e278d141bf291b85209e32e0171be14da97e1fc02c.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
+          "media": [
+            {
+              "path": "media/abcac6fb3179351256c7a50a8396a4b84b868f5348150edaeb14d7fe35c8ca2a.png",
+              "label": "Image",
+              "size_bytes": 381029
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:40054",
       "start": 1798685744,
@@ -3935,41 +4019,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:64536",
-      "start": 1798637241,
-      "end": 1798637362,
-      "name": "FOSSASAT-2E21",
-      "items": [
-        {
-          "id": "msg-25506",
-          "received_at": "2026-12-30T13:28:47.647418+00:00",
-          "archive_page": "2026-12-30/page-001-fb02717d0734b14901bc5aed3db32aa4b94a8b195d4793ca27ff17b8a80c635c.json",
-          "frequency_hz": 401700000.0,
-          "protocol": "LORA",
-          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
-          "decoder_name": "lora",
-          "telemetry": {
-            "type": "lora_frame",
-            "sf": 11,
-            "length": 16,
-            "bandwidth_hz": 125000
-          },
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          },
-          "verification": {
-            "publication_status": "legacy_eligible",
-            "integrity_status": "crc_verified",
-            "identity_status": "consistent"
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 273,
+  "total_passes": 274,
   "total_satellites": 51
 }
