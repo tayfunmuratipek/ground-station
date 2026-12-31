@@ -8,6 +8,50 @@
       "name": "ORBCOMM FM110",
       "items": [
         {
+          "id": "msg-26579",
+          "received_at": "2026-12-31T13:27:12.232781+00:00",
+          "archive_page": "2026-12-31/page-001-d3e92b6279df33739b345737e39b4f8c839f5a1a8ffa1050c5fd4e4f2aa5f2c8.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 24.52989°, 1.19603°. Altitude: 696.3 km. Earth-fixed speed: 7.167 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x28",
+            "latitude_deg": 24.52989,
+            "longitude_deg": 1.19603,
+            "altitude_km": 696.291,
+            "speed_km_s": 7.1667
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-26578",
+          "received_at": "2026-12-31T13:27:08.232781+00:00",
+          "archive_page": "2026-12-31/page-001-d3e92b6279df33739b345737e39b4f8c839f5a1a8ffa1050c5fd4e4f2aa5f2c8.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 24.69180°, 1.01231°. Altitude: 696.3 km. Earth-fixed speed: 7.167 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x28",
+            "latitude_deg": 24.6918,
+            "longitude_deg": 1.01231,
+            "altitude_km": 696.32,
+            "speed_km_s": 7.1666
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
           "id": "msg-26577",
           "received_at": "2026-12-31T13:26:56.234779+00:00",
           "archive_page": "2026-12-31/page-001-95fa26fd40b35e9f7e9ef644741c1ca7f0a521fc52c25ef17f553a563c4ff706.json",
