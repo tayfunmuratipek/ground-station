@@ -2,6 +2,36 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "rf:0X1C",
+      "start": 1798701066,
+      "end": 1798701617,
+      "name": "ORBCOMM FM118",
+      "items": [
+        {
+          "id": "msg-26265",
+          "received_at": "2026-12-31T07:12:39.229725+00:00",
+          "archive_page": "2026-12-31/page-001-71d43e5a5e27a5604beab9f84f9676fee60c674fd9e114814f1aa99c9416ef1e.json",
+          "frequency_hz": 137287500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 27.14681°, -29.86890°. Altitude: 698.3 km. Earth-fixed speed: 7.164 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x1C",
+            "latitude_deg": 27.14681,
+            "longitude_deg": -29.8689,
+            "altitude_km": 698.349,
+            "speed_km_s": 7.1642
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:57794",
       "start": 1798699603,
       "end": 1798700255,
