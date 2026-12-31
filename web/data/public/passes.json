@@ -2,6 +2,28 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:57178",
+      "start": 1798715200,
+      "end": 1798715576,
+      "name": "CUBESX-HSE 3 (RS42S)",
+      "items": [
+        {
+          "id": "msg-26462",
+          "received_at": "2026-12-31T11:10:53.785000+00:00",
+          "archive_page": "2026-12-31/page-001-3a1d6d7205a4b10f0bca57ccf7f7c7833ee4b36a2c9e2ed90beb8a9b4907acf7.json",
+          "frequency_hz": 436570000.0,
+          "protocol": "SATYAML.USP",
+          "decoded_message": "a464829c8c4060a4a66864a6406300f046420200010019000100ff84221bf90e1d37366bc8270100600900002b001c1f0021de040001002e00ed142312551301008b0100008000000029000000000045ff51ff26ff4bff00200000dc1e18280100d822965a8304",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2A",
       "start": 1798709194,
       "end": 1798709642,
