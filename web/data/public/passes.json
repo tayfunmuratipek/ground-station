@@ -2,6 +2,58 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "rf:0X2A",
+      "start": 1798702936,
+      "end": 1798703523,
+      "name": "ORBCOMM FM112",
+      "items": [
+        {
+          "id": "msg-26282",
+          "received_at": "2026-12-31T07:49:24.228514+00:00",
+          "archive_page": "2026-12-31/page-001-b4f0d94076d0101a7f3f43f8aaf4c985e8d17bedddcfe1e964ff481d2fd71c84.json",
+          "frequency_hz": 137662500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 26.01544°, -6.12500°. Altitude: 697.1 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2A",
+            "latitude_deg": 26.01544,
+            "longitude_deg": -6.125,
+            "altitude_km": 697.102,
+            "speed_km_s": 7.1657
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        },
+        {
+          "id": "msg-26281",
+          "received_at": "2026-12-31T07:49:20.228514+00:00",
+          "archive_page": "2026-12-31/page-001-b4f0d94076d0101a7f3f43f8aaf4c985e8d17bedddcfe1e964ff481d2fd71c84.json",
+          "frequency_hz": 137662500.0,
+          "protocol": "ORBCOMM",
+          "decoded_message": "Satellite-reported position: 26.17471°, -6.31366°. Altitude: 697.1 km. Earth-fixed speed: 7.166 km/s.",
+          "decoder_name": "orbcomm",
+          "telemetry": {
+            "type": "orbcomm_ephemeris",
+            "satellite_id": "0x2A",
+            "latitude_deg": 26.17471,
+            "longitude_deg": -6.31366,
+            "altitude_km": 697.117,
+            "speed_km_s": 7.1657
+          },
+          "observation": {
+            "label": "Payload Parsed",
+            "quality": 55,
+            "science_value": 15
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X1C",
       "start": 1798701066,
       "end": 1798701617,
