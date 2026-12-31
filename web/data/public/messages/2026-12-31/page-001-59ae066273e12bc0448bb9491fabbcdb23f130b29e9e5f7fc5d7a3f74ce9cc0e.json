@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-31",
+  "messages": [
+    {
+      "id": "msg-26646",
+      "received_at": "2026-12-31T15:13:14.148279+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/b4471d537fd5e025a302fe5eaf38b6846e79b8aedfc9d1502a06365854b3c33b.png",
+          "label": "Image",
+          "size_bytes": 437063
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
+      "image_product": {
+        "kind": "msu_mr_merged",
+        "variant": "123",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798729990,
+        1798730619
+      ]
+    },
+    {
+      "id": "msg-26647",
+      "received_at": "2026-12-31T15:13:14.148279+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/6cf5df36b18921e8b4937c174fa8991428bf7a32183300424982fc8bb6e2c32c.png",
+          "label": "Image",
+          "size_bytes": 1537505
+        }
+      ],
+      "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+      "image_product": {
+        "kind": "false_color",
+        "variant": "221_corrected",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798729990,
+        1798730619
+      ]
+    },
+    {
+      "id": "msg-26648",
+      "received_at": "2026-12-31T15:13:14.148279+00:00",
+      "satellite": {
+        "name": "METEOR-M2 4",
+        "norad_id": 59051
+      },
+      "frequency_hz": 137900000.0,
+      "modulation": "OQPSK",
+      "protocol": "LRPT",
+      "decoder_name": "satdump",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "satellite_media"
+      },
+      "media": [
+        {
+          "path": "media/cda18734d6a5c1c645c61a2f151c7965530420ccc66eec5f83d9a983e29b7e31.png",
+          "label": "Image",
+          "size_bytes": 418949
+        }
+      ],
+      "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+      "image_product": {
+        "kind": "infrared",
+        "variant": "ch4_enhanced",
+        "algorithm": "meteor_composite_v1"
+      },
+      "observation": {
+        "label": "Image Recovered",
+        "quality": 85,
+        "science_value": 95
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798729990,
+        1798730619
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-31",
+  "messages": [
+    {
+      "id": "msg-26500",
+      "received_at": "2026-12-31T11:41:52.645648+00:00",
+      "satellite": {
+        "name": "MAUVE",
+        "norad_id": 66756
+      },
+      "frequency_hz": 137925000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 88,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 88,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 88 bytes · CRC verified.",
+      "payload_hex": "0400000146440C0111121377FEFF0000FDFF707000049309A3E34B029C028E02100153028500A21F94D720FE8E06983BD10103DF00006926020038830B0002D1000000000000000000D601000007020000A600FA0C009E6C",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798716993,
+        1798717431
+      ]
+    }
+  ]
+}

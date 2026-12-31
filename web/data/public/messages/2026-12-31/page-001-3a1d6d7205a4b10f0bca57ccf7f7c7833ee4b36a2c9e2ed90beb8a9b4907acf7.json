@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-31",
+  "messages": [
+    {
+      "id": "msg-26462",
+      "received_at": "2026-12-31T11:10:53.785000+00:00",
+      "satellite": {
+        "name": "CUBESX-HSE 3 (RS42S)",
+        "norad_id": 57178
+      },
+      "frequency_hz": 436570000.0,
+      "modulation": "FSK",
+      "protocol": "SATYAML.USP",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "a464829c8c4060a4a66864a6406300f046420200010019000100ff84221bf90e1d37366bc8270100600900002b001c1f0021de040001002e00ed142312551301008b0100008000000029000000000045ff51ff26ff4bff00200000dc1e18280100d822965a8304",
+      "payload_hex": "A464829C8C4060A4A66864A6406300F046420200010019000100FF84221BF90E1D37366BC8270100600900002B001C1F0021DE040001002E00ED142312551301008B0100008000000029000000000045FF51FF26FF4BFF00200000DC1E18280100D822965A8304",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798715200,
+        1798715576
+      ]
+    }
+  ]
+}
