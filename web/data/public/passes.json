@@ -230,6 +230,62 @@
       ]
     },
     {
+      "identity": "norad:57166",
+      "start": 1798751936,
+      "end": 1798752547,
+      "name": "METEOR-M2 3",
+      "items": [
+        {
+          "id": "msg-26992",
+          "received_at": "2026-12-31T21:19:00.377920+00:00",
+          "archive_page": "2026-12-31/page-001-cd6b47622e9682bdd241fb4d77ff6733c3eb94d587a08e0a613ce38d9dbb533c.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+          "media": [
+            {
+              "path": "media/e9f357372432a1c5f2c337e0e6bcd3306acdf85adb4dffc6ccb68af6ce67930e.png",
+              "label": "Image",
+              "size_bytes": 493374
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-26991",
+          "received_at": "2026-12-31T21:19:00.377920+00:00",
+          "archive_page": "2026-12-31/page-001-cd6b47622e9682bdd241fb4d77ff6733c3eb94d587a08e0a613ce38d9dbb533c.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
+          "media": [
+            {
+              "path": "media/f5011b549ab8c7a9609b5dc4e6eedf304ab91d2b4cc0aa69bb053864a9ec8a58.png",
+              "label": "Image",
+              "size_bytes": 1510432
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:44530",
       "start": 1798745074,
       "end": 1798745550,
