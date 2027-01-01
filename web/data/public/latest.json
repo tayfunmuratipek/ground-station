@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T01:18:31+00:00",
-  "total_messages": 2784,
+  "updated_at": "2027-01-01T02:51:37+00:00",
+  "total_messages": 2785,
   "receptions": [
+    {
+      "id": "msg-27238",
+      "received_at": "2027-01-01T02:46:51.282959+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E21",
+        "norad_id": 64536
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-27205",
       "received_at": "2027-01-01T01:17:33.233947+00:00",
@@ -647,21 +659,51 @@
       "modulation": "BPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-26839",
-      "received_at": "2026-12-31T17:59:46.216000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-27238",
+      "received_at": "2027-01-01T02:46:51.282959+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E21",
+        "norad_id": 64536
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 16,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 16,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+      "payload_hex": "464F303231049813376BFFFFC9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798771586,
+        1798771867
+      ],
+      "verification": {
+        "publication_status": "legacy_eligible",
+        "integrity_status": "crc_verified",
+        "identity_status": "consistent"
+      },
+      "archive_page": "2027-01-01/page-001-702612a01fc67b10ecdb3e3bbe8f32b5e817534678ccca46928b24a60b3ca6a2.json"
+    },
     {
       "id": "msg-27205",
       "received_at": "2027-01-01T01:17:33.233947+00:00",
@@ -2653,46 +2695,43 @@
         ]
       },
       "archive_page": "2026-12-31/page-001-b82a25f24d3ebc24d9de1343a09b8dc00f53b18504a515379a48134cc760e517.json"
-    },
-    {
-      "id": "msg-26839",
-      "received_at": "2026-12-31T17:59:46.216000+00:00",
-      "satellite": {
-        "name": "TAURUS-1 (JINNIUZUO 1)",
-        "norad_id": 44530
-      },
-      "frequency_hz": 435840000.0,
-      "modulation": "BPSK",
-      "protocol": "SATYAML.LILACSAT-1",
-      "decoder_name": "gr-satellites",
-      "decoder_version": "unknown",
-      "decoded_message": "Raw transport data · 81 bytes",
-      "payload_hex": "E1F2684348357A435C795EB806A8ADE272DBB0083EE6A9C1FCDAA27BF3E3CCED447B416C239B98C6E9708D8B7AB0CDEFA633E958B31BF3CD5227DF3C54641B5DD5CBCCA8C43F3CF9B738B19EBF2AA1E797",
-      "observation": {
-        "label": "Frame Decoded",
-        "science_value": 0,
-        "quality": 0
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798739497,
-        1798740002
-      ],
-      "verification": {
-        "publication_status": "raw_transport_eligible",
-        "integrity_status": "unknown",
-        "identity_status": "unverified",
-        "structure_status": "unknown",
-        "review_status": "unverified",
-        "review_reasons": [
-          "transport_packet_unverified"
-        ]
-      },
-      "archive_page": "2026-12-31/page-001-b82a25f24d3ebc24d9de1343a09b8dc00f53b18504a515379a48134cc760e517.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:64536",
+      "start": 1798771586,
+      "end": 1798771867,
+      "name": "FOSSASAT-2E21",
+      "items": [
+        {
+          "id": "msg-27238",
+          "received_at": "2027-01-01T02:46:51.282959+00:00",
+          "archive_page": "2027-01-01/page-001-702612a01fc67b10ecdb3e3bbe8f32b5e817534678ccca46928b24a60b3ca6a2.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X2F",
       "start": 1798765697,
@@ -5924,88 +5963,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:59051",
-      "start": 1798729990,
-      "end": 1798730619,
-      "name": "METEOR-M2 4",
-      "items": [
-        {
-          "id": "msg-26648",
-          "received_at": "2026-12-31T15:13:14.148279+00:00",
-          "archive_page": "2026-12-31/page-001-59ae066273e12bc0448bb9491fabbcdb23f130b29e9e5f7fc5d7a3f74ce9cc0e.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
-          "media": [
-            {
-              "path": "media/cda18734d6a5c1c645c61a2f151c7965530420ccc66eec5f83d9a983e29b7e31.png",
-              "label": "Image",
-              "size_bytes": 418949
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-26647",
-          "received_at": "2026-12-31T15:13:14.148279+00:00",
-          "archive_page": "2026-12-31/page-001-59ae066273e12bc0448bb9491fabbcdb23f130b29e9e5f7fc5d7a3f74ce9cc0e.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
-          "media": [
-            {
-              "path": "media/6cf5df36b18921e8b4937c174fa8991428bf7a32183300424982fc8bb6e2c32c.png",
-              "label": "Image",
-              "size_bytes": 1537505
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-26646",
-          "received_at": "2026-12-31T15:13:14.148279+00:00",
-          "archive_page": "2026-12-31/page-001-59ae066273e12bc0448bb9491fabbcdb23f130b29e9e5f7fc5d7a3f74ce9cc0e.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
-          "media": [
-            {
-              "path": "media/b4471d537fd5e025a302fe5eaf38b6846e79b8aedfc9d1502a06365854b3c33b.png",
-              "label": "Image",
-              "size_bytes": 437063
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 299,
+  "total_passes": 300,
   "total_satellites": 52
 }
