@@ -2,6 +2,34 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:66779",
+      "start": 1798843435,
+      "end": 1798843861,
+      "name": "FOSSASAT-2E22",
+      "items": [
+        {
+          "id": "msg-28184",
+          "received_at": "2027-01-01T22:47:06.846810+00:00",
+          "archive_page": "2027-01-01/page-001-ebce4e9e28aa0199d042950a665529302d579ba6f71bb2fe2d67be39d8ac9c17.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 38 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 38,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2B",
       "start": 1798841798,
       "end": 1798842237,

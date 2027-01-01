@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T22:30:55+00:00",
-  "total_messages": 3053,
+  "updated_at": "2027-01-01T22:48:32+00:00",
+  "total_messages": 3054,
   "receptions": [
+    {
+      "id": "msg-28184",
+      "received_at": "2027-01-01T22:47:06.846810+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E22",
+        "norad_id": 66779
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-28174",
       "received_at": "2027-01-01T22:22:18.231607+00:00",
@@ -737,24 +749,46 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-28148",
-      "received_at": "2027-01-01T22:19:30.230982+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM113",
-        "norad_id": 41185,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137800000.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-28184",
+      "received_at": "2027-01-01T22:47:06.846810+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E22",
+        "norad_id": 66779
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 38,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 38,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 38 bytes · CRC verified.",
+      "payload_hex": "464F30323200959B8A5A0638A3AC5A0643535CF958141E867AC7FB49B1F35599ED1236BF4329",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798843435,
+        1798843861
+      ],
+      "archive_page": "2027-01-01/page-001-ebce4e9e28aa0199d042950a665529302d579ba6f71bb2fe2d67be39d8ac9c17.json"
+    },
     {
       "id": "msg-28174",
       "received_at": "2027-01-01T22:22:18.231607+00:00",
@@ -3057,57 +3091,38 @@
         1798842237
       ],
       "archive_page": "2027-01-01/page-001-4db65e14c6f2dfe1b14822867ab7adc48658c60c5091dfba927017a8d193774a.json"
-    },
-    {
-      "id": "msg-28148",
-      "received_at": "2027-01-01T22:19:30.230982+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM113",
-        "norad_id": 41185,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137800000.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2B",
-        "latitude_deg": 18.05337,
-        "longitude_deg": -7.82585,
-        "altitude_km": 695.237,
-        "speed_km_s": 7.1685
-      },
-      "satellite_position": {
-        "latitude": 18.05337,
-        "longitude": -7.82585,
-        "altitude_km": 695.237,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 18.05337°, -7.82585°. Altitude: 695.2 km. Earth-fixed speed: 7.168 km/s.",
-      "payload_hex": "1F2B175D8E0172C2148A63700E44DDCFD272D10793092C2C",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798841798,
-        1798842237
-      ],
-      "archive_page": "2027-01-01/page-001-2aad887a6df1d61f7be0e4ce9afedd396bb838aaad7d68daf1eb0c796429bb00.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:66779",
+      "start": 1798843435,
+      "end": 1798843861,
+      "name": "FOSSASAT-2E22",
+      "items": [
+        {
+          "id": "msg-28184",
+          "received_at": "2027-01-01T22:47:06.846810+00:00",
+          "archive_page": "2027-01-01/page-001-ebce4e9e28aa0199d042950a665529302d579ba6f71bb2fe2d67be39d8ac9c17.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 38 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 38,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X2B",
       "start": 1798841798,
@@ -5747,40 +5762,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:40054",
-      "start": 1798809538,
-      "end": 1798809989,
-      "name": "AISAT",
-      "items": [
-        {
-          "id": "msg-27808",
-          "received_at": "2027-01-01T13:19:00.021000+00:00",
-          "archive_page": "2027-01-01/page-001-ae4c573f331f70cb845db8aab387046019c80ae6ef63cc8e9075e494ad346cf0.json",
-          "frequency_hz": 437250000.0,
-          "protocol": "SATYAML.U482C",
-          "decoded_message": "Unverified packet candidate · 165 bytes",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "unverified_eligible",
-            "integrity_status": "unknown",
-            "identity_status": "unverified",
-            "structure_status": "unknown",
-            "review_status": "unverified",
-            "review_reasons": [
-              "u482c_integrity_identity_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 324,
+  "total_passes": 325,
   "total_satellites": 52
 }
