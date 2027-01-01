@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T18:23:28+00:00",
-  "total_messages": 3001,
+  "updated_at": "2027-01-01T21:15:21+00:00",
+  "total_messages": 3002,
   "receptions": [
+    {
+      "id": "msg-28058",
+      "received_at": "2027-01-01T21:09:34.660686+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-27992",
       "received_at": "2027-01-01T18:21:13.744000+00:00",
@@ -659,24 +671,46 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-27832",
-      "received_at": "2027-01-01T14:07:36.229032+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM110",
-        "norad_id": 41182,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-28058",
+      "received_at": "2027-01-01T21:09:34.660686+00:00",
+      "satellite": {
+        "name": "TIANQI-23",
+        "norad_id": 57794
+      },
+      "frequency_hz": 400265000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 10,
+        "length": 100,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 100,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+      "payload_hex": "EBF12810EE9C0E170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798837370,
+        1798837864
+      ],
+      "archive_page": "2027-01-01/page-001-3c2f4f7fa8a6d721a116ea34c1365eb5950b55cc3ff51d23c852fc3682c0fc7c.json"
+    },
     {
       "id": "msg-27992",
       "received_at": "2027-01-01T18:21:13.744000+00:00",
@@ -2730,57 +2764,38 @@
         1798812612
       ],
       "archive_page": "2027-01-01/page-001-5710a3ded385b7f1ff4d062a799e6f0ab72980cdce76dab96659d312043e03ad.json"
-    },
-    {
-      "id": "msg-27832",
-      "received_at": "2027-01-01T14:07:36.229032+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM110",
-        "norad_id": 41182,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137287500.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x28",
-        "latitude_deg": 21.01389,
-        "longitude_deg": -10.6088,
-        "altitude_km": 695.844,
-        "speed_km_s": 7.1674
-      },
-      "satellite_position": {
-        "latitude": 21.01389,
-        "longitude": -10.6088,
-        "altitude_km": 695.844,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 21.01389°, -10.60880°. Altitude: 695.8 km. Earth-fixed speed: 7.167 km/s.",
-      "payload_hex": "1F2839335E6B6D94680A4CAD78C1EC4930275E079309480A",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798812017,
-        1798812612
-      ],
-      "archive_page": "2027-01-01/page-001-5710a3ded385b7f1ff4d062a799e6f0ab72980cdce76dab96659d312043e03ad.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:57794",
+      "start": 1798837370,
+      "end": 1798837864,
+      "name": "TIANQI-23",
+      "items": [
+        {
+          "id": "msg-28058",
+          "received_at": "2027-01-01T21:09:34.660686+00:00",
+          "archive_page": "2027-01-01/page-001-3c2f4f7fa8a6d721a116ea34c1365eb5950b55cc3ff51d23c852fc3682c0fc7c.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:44530",
       "start": 1798827250,
@@ -4390,129 +4405,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:55012",
-      "start": 1798803688,
-      "end": 1798803984,
-      "name": "CONNECTA T1.2",
-      "items": [
-        {
-          "id": "msg-27705",
-          "received_at": "2027-01-01T11:45:38.840000+00:00",
-          "archive_page": "2027-01-01/page-001-c7997c634b4d698d4fcf761cf9e72fc29a129f2181579351c35c24cdd0c7a5ca.json",
-          "frequency_hz": 401525000.0,
-          "protocol": "AX25",
-          "decoded_message": "a098829ca662e0869e9ca86264e103f0010100000000000000000000000000000039bd",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-27704",
-          "received_at": "2027-01-01T11:45:38.711000+00:00",
-          "archive_page": "2027-01-01/page-001-c7997c634b4d698d4fcf761cf9e72fc29a129f2181579351c35c24cdd0c7a5ca.json",
-          "frequency_hz": 401525000.0,
-          "protocol": "AX25",
-          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046d00010302000000000000004900000000000000000000000000a9d741025c610000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-27703",
-          "received_at": "2027-01-01T11:45:38.517000+00:00",
-          "archive_page": "2027-01-01/page-001-c7997c634b4d698d4fcf761cf9e72fc29a129f2181579351c35c24cdd0c7a5ca.json",
-          "frequency_hz": 401525000.0,
-          "protocol": "AX25",
-          "decoded_message": "a098829ca662e0869e9ca86264e103f001018d0000003000020000000000000000001e5c6491137e141a5c64db0000000000060607073a09c0",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-27702",
-          "received_at": "2027-01-01T11:45:38.344000+00:00",
-          "archive_page": "2027-01-01/page-001-c7997c634b4d698d4fcf761cf9e72fc29a129f2181579351c35c24cdd0c7a5ca.json",
-          "frequency_hz": 401525000.0,
-          "protocol": "AX25",
-          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046c00010301000000000000005d000692376b32e1ec0029000000030000000ca2000000000e00a4455b35c0115c5c4517001900030000001500941c890000000f020000010000001f00",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-27701",
-          "received_at": "2027-01-01T11:45:38.118000+00:00",
-          "archive_page": "2027-01-01/page-001-c7997c634b4d698d4fcf761cf9e72fc29a129f2181579351c35c24cdd0c7a5ca.json",
-          "frequency_hz": 401525000.0,
-          "protocol": "AX25",
-          "decoded_message": "a098829ca662e0869e9ca86264e103f0010100000000007effffdfe202effaff0955010f00010190ac",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-27700",
-          "received_at": "2027-01-01T11:45:37.971000+00:00",
-          "archive_page": "2027-01-01/page-001-c7997c634b4d698d4fcf761cf9e72fc29a129f2181579351c35c24cdd0c7a5ca.json",
-          "frequency_hz": 401525000.0,
-          "protocol": "AX25",
-          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087046b00010300000000000000005000ff86033040c05900449c0b0000000000910100000700043c0f6acc001a92376bf028376b0100000013680000000046040000000000000000525d13",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        },
-        {
-          "id": "msg-27699",
-          "received_at": "2027-01-01T11:45:30.646000+00:00",
-          "archive_page": "2027-01-01/page-001-c7997c634b4d698d4fcf761cf9e72fc29a129f2181579351c35c24cdd0c7a5ca.json",
-          "frequency_hz": 401525000.0,
-          "protocol": "AX25",
-          "decoded_message": "ISTIKBAL GOKLERDEDIR! MUSTAFA KEMAL ATATURK",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Meaningful Content",
-            "quality": 80,
-            "science_value": 50
-          },
-          "content_type": "beacon"
-        },
-        {
-          "id": "msg-27696",
-          "received_at": "2027-01-01T11:44:33.894000+00:00",
-          "archive_page": "2027-01-01/page-001-c7997c634b4d698d4fcf761cf9e72fc29a129f2181579351c35c24cdd0c7a5ca.json",
-          "frequency_hz": 401525000.0,
-          "protocol": "AX25",
-          "decoded_message": "a098829ca662e0869e9ca86264e103f001010000003500020000000000000000001e5c6491137e141a5c64db0000000000060607063aedd1",
-          "decoder_name": "gr-satellites",
-          "observation": {
-            "label": "Frame Decoded",
-            "quality": 30,
-            "science_value": 5
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 322,
+  "total_passes": 323,
   "total_satellites": 52
 }
