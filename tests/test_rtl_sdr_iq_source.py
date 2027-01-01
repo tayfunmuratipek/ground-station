@@ -38,8 +38,12 @@ class TestRtlSdrIQSource(unittest.TestCase):
             "os.write(1, bytes([127, 128, 255]))",
             device_index=2, gain_db=21, ppm=-3,
         )
-        self.assertEqual(list(source.read_chunks(0.000001)), [b"\x80\xff", b"\x00\x7f"])
+        with self.assertLogs("app.rtl_sdr_iq_source", level="INFO") as logs:
+            self.assertEqual(list(source.read_chunks(0.000001)), [b"\x80\xff", b"\x00\x7f"])
         self.assertIsNotNone(source.first_iq_at)
+        self.assertIsInstance(source.first_iq_latency_ms, int)
+        self.assertGreaterEqual(source.first_iq_latency_ms, 0)
+        self.assertTrue(any("attempt=initial" in line for line in logs.output))
         self.assertEqual(source.get_metadata()["device_name"], "RTL-SDR Blog V4L")
 
     def test_batches_short_pipe_reads_and_preserves_final_samples(self):
@@ -62,6 +66,7 @@ class TestRtlSdrIQSource(unittest.TestCase):
 
         def recovered_stream(duration_seconds):
             source.retry_started_at = retry_time
+            source.first_iq_latency_ms = 876
             yield b"\x00\x00"
 
         storage = IQStorage(base_dir=self.root / "raw", min_free_bytes=0)
@@ -72,6 +77,7 @@ class TestRtlSdrIQSource(unittest.TestCase):
             )
         self.assertEqual(recording["metadata"]["started_at"], retry_time.isoformat())
         self.assertTrue(recording["metadata"]["usb_power_recovered"])
+        self.assertEqual(recording["metadata"]["first_iq_latency_ms"], 876)
 
     def test_recording_uses_first_iq_time_after_sdr_startup(self):
         from datetime import datetime, timezone
@@ -82,6 +88,7 @@ class TestRtlSdrIQSource(unittest.TestCase):
 
         def delayed_stream(duration_seconds):
             source.first_iq_at = first_iq_at
+            source.first_iq_latency_ms = 1234
             yield b"\x00\x00"
 
         storage = IQStorage(base_dir=self.root / "raw", min_free_bytes=0)
@@ -91,6 +98,7 @@ class TestRtlSdrIQSource(unittest.TestCase):
                 source, 60, metadata=source.get_metadata(), started_at=reserved_at,
             )
         self.assertEqual(recording["metadata"]["started_at"], first_iq_at.isoformat())
+        self.assertEqual(recording["metadata"]["first_iq_latency_ms"], 1234)
 
     def test_short_read_does_not_pass_for_a_complete_capture(self):
         source = self.fake_source("import os; os.write(1, bytes([128, 128, 128]))")

@@ -62,6 +62,7 @@ class RtlSdrIQSource:
         self.usb_power_recovery = usb_power_recovery
         self.retry_started_at = None
         self.first_iq_at = None
+        self.first_iq_latency_ms = None
         self.stop_event = stop_event
         self.norad_id = norad_id
         self.satellite_name = satellite_name
@@ -175,6 +176,7 @@ class RtlSdrIQSource:
 
         self.retry_started_at = None
         self.first_iq_at = None
+        self.first_iq_latency_ms = None
         capture_end = time.monotonic() + duration
         try:
             yield from self._read_attempt(int(requested_samples), duration)
@@ -221,6 +223,9 @@ class RtlSdrIQSource:
                     if awaiting_first_iq and now >= first_iq_deadline:
                         raise RtlSdrNoSamplesError(
                             f"RTL-SDR produced 0 bytes within {self.FIRST_IQ_TIMEOUT_SECONDS} seconds"
+                            f" (elapsed_ms={round((now - started) * 1000)}, "
+                            f"center_hz={self.center_frequency_hz}, "
+                            f"attempt={'usb_retry' if self.retry_started_at else 'initial'})"
                             f"{self._diagnostic_tail(diagnostics)}"
                         )
                     budget = deadline - now
@@ -240,6 +245,17 @@ class RtlSdrIQSource:
                         raise RtlSdrCaptureError("rtl_sdr produced more IQ bytes than requested")
                     if self.first_iq_at is None:
                         self.first_iq_at = datetime.now(timezone.utc)
+                        self.first_iq_latency_ms = round(
+                            (time.monotonic() - started) * 1000
+                        )
+                        logger.info(
+                            "RTL-SDR first IQ byte after %d ms center_hz=%d "
+                            "sample_rate_hz=%d attempt=%s",
+                            self.first_iq_latency_ms,
+                            self.center_frequency_hz,
+                            self.sample_rate_hz,
+                            "usb_retry" if self.retry_started_at else "initial",
+                        )
                     remaining -= len(data)
                     # A pipe can return small reads. Batch them before yielding
                     # so disk and capacity checks do not run for every pipe read.

@@ -378,6 +378,12 @@ class CapturePipeline:
                            or getattr(source, "retry_started_at", None))
             if first_iq_at is not None:
                 recording_options["started_at"] = first_iq_at
+            first_iq_latency_ms = getattr(source, "first_iq_latency_ms", None)
+            if first_iq_latency_ms is not None:
+                recording_options["metadata"] = {
+                    **recording_options["metadata"],
+                    "first_iq_latency_ms": first_iq_latency_ms,
+                }
             if getattr(source, "retry_started_at", None) is not None:
                 recording_options["metadata"] = {
                     **recording_options["metadata"],
