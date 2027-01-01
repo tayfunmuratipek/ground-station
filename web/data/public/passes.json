@@ -2,6 +2,45 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:62391",
+      "start": 1798797958,
+      "end": 1798798284,
+      "name": "LASARSAT",
+      "items": [
+        {
+          "id": "msg-27609",
+          "received_at": "2027-01-01T10:06:06.088182+00:00",
+          "archive_page": "2027-01-01/page-001-2f17ca82540950e943b564179e17cd1e4593df01e82b21fbcc3caaf5da0a7515.json",
+          "frequency_hz": 436925000.0,
+          "protocol": "CW",
+          "decoded_message": "DE OK0LSR BT 73 FROM LASARSAT AR DE OK0LSR BT 73 FROM LASARSAT AR LSR BT 73 UROM L",
+          "media": [
+            {
+              "path": "media/f46becd2ff2678fc774bd95adc39d02455e0a225a54fdcc3406cb4f1b8b3ea59.wav",
+              "label": "Audio",
+              "size_bytes": 5963610
+            }
+          ],
+          "decoder_name": "cw",
+          "observation": {
+            "label": "Morse Code Candidate",
+            "science_value": 0,
+            "quality": 0
+          },
+          "verification": {
+            "publication_status": "morse_eligible",
+            "integrity_status": "not_applicable",
+            "identity_status": "unverified",
+            "structure_status": "not_applicable",
+            "review_status": "unverified",
+            "review_reasons": [
+              "received_audio_unverified"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2E",
       "start": 1798794068,
       "end": 1798794537,

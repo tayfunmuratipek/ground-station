@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2027-01-01",
+  "messages": [
+    {
+      "id": "msg-27609",
+      "received_at": "2027-01-01T10:06:06.088182+00:00",
+      "satellite": {
+        "name": "LASARSAT",
+        "norad_id": 62391
+      },
+      "frequency_hz": 436925000.0,
+      "modulation": "CW",
+      "protocol": "CW",
+      "decoder_name": "cw",
+      "decoder_version": "1",
+      "decoded_message": "DE OK0LSR BT 73 FROM LASARSAT AR DE OK0LSR BT 73 FROM LASARSAT AR LSR BT 73 UROM L",
+      "observation": {
+        "label": "Morse Code Candidate",
+        "science_value": 0,
+        "quality": 0
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798797958,
+        1798798284
+      ],
+      "audio_classification": "morse_candidate",
+      "media": [
+        {
+          "path": "media/f46becd2ff2678fc774bd95adc39d02455e0a225a54fdcc3406cb4f1b8b3ea59.wav",
+          "label": "Audio",
+          "size_bytes": 5963610
+        }
+      ],
+      "verification": {
+        "publication_status": "morse_eligible",
+        "integrity_status": "not_applicable",
+        "identity_status": "unverified",
+        "structure_status": "not_applicable",
+        "review_status": "unverified",
+        "review_reasons": [
+          "received_audio_unverified"
+        ]
+      }
+    }
+  ]
+}
