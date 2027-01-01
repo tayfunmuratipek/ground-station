@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "date": "2027-01-01",
+  "messages": [
+    {
+      "id": "msg-27368",
+      "received_at": "2027-01-01T04:37:26.453000+00:00",
+      "satellite": {
+        "name": "TECHNOSAT",
+        "norad_id": 42829
+      },
+      "frequency_hz": 435950000.0,
+      "modulation": "FSK",
+      "protocol": "MOBITEX",
+      "decoder_name": "gr-satellites",
+      "decoder_version": "unknown",
+      "decoded_message": "28007a0b9637699a49ae7c4d40bc3ac624f121c418f5eefb7082496a2ce728a3e8f00eda2bf3af9e5beb976a9a6ecd84bddecc85dc7779541e349c41ef86871d3754be01313a8b19bcebab403197879809dd2bd89ebacd5a408a8689bfd59e098b51542b6dacbb075da1b6e287ba18c6bd9eac9bc7a7ab463eb1dba6d319f8fef403e98cc00cb5a89492981807723cad50a2f52c41ccdd151410e7772e92371ab37055ec1294dcb2fd96d332aaff010000bb",
+      "payload_hex": "28007A0B9637699A49AE7C4D40BC3AC624F121C418F5EEFB7082496A2CE728A3E8F00EDA2BF3AF9E5BEB976A9A6ECD84BDDECC85DC7779541E349C41EF86871D3754BE01313A8B19BCEBAB403197879809DD2BD89EBACD5A408A8689BFD59E098B51542B6DACBB075DA1B6E287BA18C6BD9EAC9BC7A7AB463EB1DBA6D319F8FEF403E98CC00CB5A89492981807723CAD50A2F52C41CCDD151410E7772E92371AB37055EC1294DCB2FD96D332AAFF010000BB",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798778055,
+        1798778527
+      ]
+    }
+  ]
+}
