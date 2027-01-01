@@ -2,6 +2,34 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:57794",
+      "start": 1798843611,
+      "end": 1798844283,
+      "name": "TIANQI-23",
+      "items": [
+        {
+          "id": "msg-28187",
+          "received_at": "2027-01-01T22:48:04.668440+00:00",
+          "archive_page": "2027-01-01/page-001-b0853ce9e0f62c0a3d4c55f7fb47ae7040fad85731f627d2fb812eac1f831519.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:66779",
       "start": 1798843435,
       "end": 1798843861,
