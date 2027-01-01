@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "date": "2027-01-01",
+  "messages": [
+    {
+      "id": "msg-28224",
+      "received_at": "2027-01-01T23:17:02.235224+00:00",
+      "satellite": {
+        "name": "ORBCOMM FM116",
+        "norad_id": 41189,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137662500.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x2E",
+        "latitude_deg": 15.73405,
+        "longitude_deg": -24.91062,
+        "altitude_km": 696.709,
+        "speed_km_s": 7.1668
+      },
+      "satellite_position": {
+        "latitude": 15.73405,
+        "longitude": -24.91062,
+        "altitude_km": 696.709,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 15.73405°, -24.91062°. Altitude: 696.7 km. Earth-fixed speed: 7.167 km/s.",
+      "payload_hex": "1F2E15E64D2B543ED2091F8C8A2B2DE0D4EDDE079309AA7A",
+      "observation": {
+        "label": "Payload Parsed",
+        "quality": 55,
+        "science_value": 15
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798845380,
+        1798845975
+      ]
+    },
+    {
+      "id": "msg-28225",
+      "received_at": "2027-01-01T23:17:06.235224+00:00",
+      "satellite": {
+        "name": "ORBCOMM FM116",
+        "norad_id": 41189,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137662500.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x2E",
+        "latitude_deg": 15.90672,
+        "longitude_deg": -24.74831,
+        "altitude_km": 696.719,
+        "speed_km_s": 7.1668
+      },
+      "satellite_position": {
+        "latitude": 15.90672,
+        "longitude": -24.74831,
+        "altitude_km": 696.719,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 15.90672°, -24.74831°. Altitude: 696.7 km. Earth-fixed speed: 7.167 km/s.",
+      "payload_hex": "1F2EC8E63D79543BD769B58BD72E4DBBD4F1DE07930945A8",
+      "observation": {
+        "label": "Payload Parsed",
+        "quality": 55,
+        "science_value": 15
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798845380,
+        1798845975
+      ]
+    },
+    {
+      "id": "msg-28226",
+      "received_at": "2027-01-01T23:17:07.235016+00:00",
+      "satellite": {
+        "name": "ORBCOMM FM116",
+        "norad_id": 41189,
+        "type": "Communications satellite",
+        "operator": "ORBCOMM",
+        "orbit_type": "LEO"
+      },
+      "frequency_hz": 137800000.0,
+      "modulation": "SDPSK",
+      "protocol": "ORBCOMM",
+      "decoder_name": "orbcomm",
+      "decoder_version": "1",
+      "station_name": "Canary Islands Ground Station",
+      "rf": {
+        "symbol_rate_baud": 4800
+      },
+      "telemetry": {
+        "type": "orbcomm_ephemeris",
+        "satellite_id": "0x2E",
+        "latitude_deg": 15.94976,
+        "longitude_deg": -24.70758,
+        "altitude_km": 696.716,
+        "speed_km_s": 7.1668
+      },
+      "satellite_position": {
+        "latitude": 15.94976,
+        "longitude": -24.70758,
+        "altitude_km": 696.716,
+        "source": "Satellite-reported ephemeris"
+      },
+      "decoded_message": "Satellite-reported position: 15.94976°, -24.70758°. Altitude: 696.7 km. Earth-fixed speed: 7.167 km/s.",
+      "payload_hex": "1F2EF4E6CD8C5479D8F99A8BA92FFDB1D4F2DE0793093DB3",
+      "observation": {
+        "label": "Payload Parsed",
+        "quality": 55,
+        "science_value": 15
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798845380,
+        1798845975
+      ]
+    }
+  ]
+}
