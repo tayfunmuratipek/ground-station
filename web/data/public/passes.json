@@ -8,6 +8,56 @@
       "name": "FOSSASAT-2E21",
       "items": [
         {
+          "id": "msg-27846",
+          "received_at": "2027-01-01T14:27:51.343766+00:00",
+          "archive_page": "2027-01-01/page-001-9e599f60d8c1a37b8af40d6944307fa3921b6881892a96b79cd8a905137d1150.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 99 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 99,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        },
+        {
+          "id": "msg-27843",
+          "received_at": "2027-01-01T14:26:53.239960+00:00",
+          "archive_page": "2027-01-01/page-001-9e599f60d8c1a37b8af40d6944307fa3921b6881892a96b79cd8a905137d1150.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        },
+        {
           "id": "msg-27841",
           "received_at": "2027-01-01T14:25:00.926271+00:00",
           "archive_page": "2027-01-01/page-001-8f2de4890d095e8c7716c3f13b4e2e2dc9af797314ff992d11e9578b505a2ee6.json",
