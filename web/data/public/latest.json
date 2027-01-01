@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T10:28:32+00:00",
-  "total_messages": 2925,
+  "updated_at": "2027-01-01T11:38:10+00:00",
+  "total_messages": 2926,
   "receptions": [
+    {
+      "id": "msg-27687",
+      "received_at": "2027-01-01T11:31:46.778825+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E26",
+        "norad_id": 69899
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-27609",
       "received_at": "2027-01-01T10:06:06.088182+00:00",
@@ -680,21 +692,51 @@
       "modulation": "SDPSK",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-27452",
-      "received_at": "2027-01-01T06:32:04.653719+00:00",
-      "satellite": {
-        "name": "TIANQI-23",
-        "norad_id": 57794
-      },
-      "frequency_hz": 400265000.0,
-      "modulation": "LORA",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-27687",
+      "received_at": "2027-01-01T11:31:46.778825+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E26",
+        "norad_id": 69899
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 16,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 16,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+      "payload_hex": "464F30323604B28E376BFFFFC9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798802894,
+        1798803396
+      ],
+      "verification": {
+        "publication_status": "legacy_eligible",
+        "integrity_status": "crc_verified",
+        "identity_status": "consistent"
+      },
+      "archive_page": "2027-01-01/page-001-6a2d0421f649e469abebbee885e579ecfafb3c97994610d87269268b29cb50f8.json"
+    },
     {
       "id": "msg-27609",
       "received_at": "2027-01-01T10:06:06.088182+00:00",
@@ -2813,47 +2855,43 @@
         1798790935
       ],
       "archive_page": "2027-01-01/page-001-1a8a3edf58616e2c74b29467489345cd07ac5ca65a0ec20b87288bafa21714b9.json"
-    },
-    {
-      "id": "msg-27452",
-      "received_at": "2027-01-01T06:32:04.653719+00:00",
-      "satellite": {
-        "name": "TIANQI-23",
-        "norad_id": 57794
-      },
-      "frequency_hz": 400265000.0,
-      "modulation": "LORA",
-      "protocol": "LORA",
-      "decoder_name": "lora",
-      "decoder_version": "1",
-      "telemetry": {
-        "type": "lora_frame",
-        "sf": 10,
-        "length": 100,
-        "bandwidth_hz": 125000
-      },
-      "packet_length_bytes": 100,
-      "crc_valid": true,
-      "rf": {
-        "bandwidth_hz": 125000
-      },
-      "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
-      "payload_hex": "EBF3A810EDCE64170000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "observation": {
-        "label": "Frame Decoded",
-        "quality": 30,
-        "science_value": 5
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798784532,
-        1798785179
-      ],
-      "archive_page": "2027-01-01/page-001-e5a912c1c381ac95fc3e9321c26d1cb69c580c31da30e0525cf98220ca9106e8.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:69899",
+      "start": 1798802894,
+      "end": 1798803396,
+      "name": "FOSSASAT-2E26",
+      "items": [
+        {
+          "id": "msg-27687",
+          "received_at": "2027-01-01T11:31:46.778825+00:00",
+          "archive_page": "2027-01-01/page-001-6a2d0421f649e469abebbee885e579ecfafb3c97994610d87269268b29cb50f8.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        }
+      ]
+    },
     {
       "identity": "norad:62391",
       "start": 1798797958,
@@ -5440,64 +5478,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:59051",
-      "start": 1798774629,
-      "end": 1798775241,
-      "name": "METEOR-M2 4",
-      "items": [
-        {
-          "id": "msg-27309",
-          "received_at": "2027-01-01T03:37:12.518642+00:00",
-          "archive_page": "2027-01-01/page-001-93a41882df3f8f595399b06d2a9a3d193c2f681b1510e436d75221df178036c2.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
-          "media": [
-            {
-              "path": "media/316d11d751eaa7ffb87455987d9c3aee7d3ec41497ef04e48f9fbd8a7b51647b.png",
-              "label": "Image",
-              "size_bytes": 1106652
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        },
-        {
-          "id": "msg-27308",
-          "received_at": "2027-01-01T03:37:12.518642+00:00",
-          "archive_page": "2027-01-01/page-001-93a41882df3f8f595399b06d2a9a3d193c2f681b1510e436d75221df178036c2.json",
-          "frequency_hz": 137900000.0,
-          "protocol": "LRPT",
-          "decoded_message": "METEOR · MCIR · Infrared clouds over physical map · LRPT",
-          "media": [
-            {
-              "path": "media/8da79781255f59b4c6a1c63cace2b0cea47e3089d93aeb780597f48ce2aae5c8.png",
-              "label": "Image",
-              "size_bytes": 4083843
-            }
-          ],
-          "decoder_name": "satdump",
-          "telemetry": {
-            "type": "satellite_media"
-          },
-          "observation": {
-            "label": "Image Recovered",
-            "quality": 85,
-            "science_value": 95
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 311,
+  "total_passes": 312,
   "total_satellites": 52
 }
