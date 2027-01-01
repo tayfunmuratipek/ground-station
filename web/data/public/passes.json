@@ -2,6 +2,86 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:59051",
+      "start": 1798815121,
+      "end": 1798815703,
+      "name": "METEOR-M2 4",
+      "items": [
+        {
+          "id": "msg-27862",
+          "received_at": "2027-01-01T14:52:10.341722+00:00",
+          "archive_page": "2027-01-01/page-001-d735aa9907bade4187bbb042b7f288c604c835e6f4c7112ee988b86357f23da9.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channel 4 · 3.9 µm infrared (uncalibrated) · LRPT",
+          "media": [
+            {
+              "path": "media/2ddb804e54de5398a7c67b6033901617422c62a2229dc2446c36c4ffc765f04c.png",
+              "label": "Image",
+              "size_bytes": 11532
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-27861",
+          "received_at": "2027-01-01T14:52:10.341722+00:00",
+          "archive_page": "2027-01-01/page-001-d735aa9907bade4187bbb042b7f288c604c835e6f4c7112ee988b86357f23da9.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · AVHRR 221 false color corrected · LRPT",
+          "media": [
+            {
+              "path": "media/39000ba65a3114331774bdc97e303037f0833d35656da17c7d41104cf1a041ef.png",
+              "label": "Image",
+              "size_bytes": 61533
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        },
+        {
+          "id": "msg-27860",
+          "received_at": "2027-01-01T14:52:10.341722+00:00",
+          "archive_page": "2027-01-01/page-001-d735aa9907bade4187bbb042b7f288c604c835e6f4c7112ee988b86357f23da9.json",
+          "frequency_hz": 137900000.0,
+          "protocol": "LRPT",
+          "decoded_message": "METEOR · MSU-MR channels 1+2+3 merged · LRPT",
+          "media": [
+            {
+              "path": "media/767a070abb4eda2416dc1e9d8f1b555aeacdcff4c2ba730cbf9af355d4e4a963.png",
+              "label": "Image",
+              "size_bytes": 20622
+            }
+          ],
+          "decoder_name": "satdump",
+          "telemetry": {
+            "type": "satellite_media"
+          },
+          "observation": {
+            "label": "Image Recovered",
+            "quality": 85,
+            "science_value": 95
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:64536",
       "start": 1798813277,
       "end": 1798813718,
