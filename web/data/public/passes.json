@@ -2,6 +2,74 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:57794",
+      "start": 1798875833,
+      "end": 1798876414,
+      "name": "TIANQI-23",
+      "items": [
+        {
+          "id": "msg-28680",
+          "received_at": "2027-01-02T07:50:34.169760+00:00",
+          "archive_page": "2027-01-02/page-001-7d8d57e6d33acf607fa0638a48f0f30a7cf87c8371d452c0db504c950eef899e.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-28679",
+          "received_at": "2027-01-02T07:50:19.138720+00:00",
+          "archive_page": "2027-01-02/page-001-7d8d57e6d33acf607fa0638a48f0f30a7cf87c8371d452c0db504c950eef899e.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-28676",
+          "received_at": "2027-01-02T07:48:04.721571+00:00",
+          "archive_page": "2027-01-02/page-001-7d8d57e6d33acf607fa0638a48f0f30a7cf87c8371d452c0db504c950eef899e.json",
+          "frequency_hz": 400265000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF10 · 125 kHz · 100 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 10,
+            "length": 100,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2A",
       "start": 1798874568,
       "end": 1798875167,
