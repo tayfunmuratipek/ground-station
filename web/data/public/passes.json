@@ -2,6 +2,98 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:55012",
+      "start": 1798891496,
+      "end": 1798891826,
+      "name": "CONNECTA T1.2",
+      "items": [
+        {
+          "id": "msg-28939",
+          "received_at": "2027-01-02T12:08:19.513000+00:00",
+          "archive_page": "2027-01-02/page-001-6af68694c3ce63561a06384349166917c00ec4f8f2ac618d303e3c7baf080172.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f001010000000000000000000000000000003c7b",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-28938",
+          "received_at": "2027-01-02T12:08:19.390000+00:00",
+          "archive_page": "2027-01-02/page-001-6af68694c3ce63561a06384349166917c00ec4f8f2ac618d303e3c7baf080172.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087045d00010302000000000000004900000000000000000000000000562e41025c610000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-28937",
+          "received_at": "2027-01-02T12:08:19.182000+00:00",
+          "archive_page": "2027-01-02/page-001-6af68694c3ce63561a06384349166917c00ec4f8f2ac618d303e3c7baf080172.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f00101890000002e00020000000000000000001a5c6491137e14165c64db0000000000010102011984b5",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-28936",
+          "received_at": "2027-01-02T12:08:19.028000+00:00",
+          "archive_page": "2027-01-02/page-001-6af68694c3ce63561a06384349166917c00ec4f8f2ac618d303e3c7baf080172.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087045c5c00010301000000000000005d00d3e8386bff37ee00290000000300000012a3000000000e00c444c730f8139436030007003c00000005009a1b0b00000075000000020000001f00",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-28935",
+          "received_at": "2027-01-02T12:08:18.821000+00:00",
+          "archive_page": "2027-01-02/page-001-6af68694c3ce63561a06384349166917c00ec4f8f2ac618d303e3c7baf080172.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f00101000000000078fffcd8da00eafaff0955010f0001014b88",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-28934",
+          "received_at": "2027-01-02T12:08:18.692000+00:00",
+          "archive_page": "2027-01-02/page-001-6af68694c3ce63561a06384349166917c00ec4f8f2ac618d303e3c7baf080172.json",
+          "frequency_hz": 401525000.0,
+          "protocol": "AX25",
+          "decoded_message": "a098829ca662e0869e9ca86264e103f0010087045b00010300000000000000005000ff860330ae165b0020c70b000000000097010000f9ff043c0f6acc00d7e8386be5aa386b01000000dc3c00000000460400000000000000008b8813",
+          "decoder_name": "gr-satellites",
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
+    {
       "identity": "norad:62686",
       "start": 1798890953,
       "end": 1798891395,
