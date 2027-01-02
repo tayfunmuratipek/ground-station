@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-02T02:02:18+00:00",
-  "total_messages": 3102,
+  "updated_at": "2027-01-02T03:30:35+00:00",
+  "total_messages": 3103,
   "receptions": [
+    {
+      "id": "msg-28442",
+      "received_at": "2027-01-02T03:14:46.091033+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E25",
+        "norad_id": 68478
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "decoded": true,
+      "status": "decoded"
+    },
     {
       "id": "msg-28405",
       "received_at": "2027-01-02T01:59:37.231488+00:00",
@@ -725,24 +737,46 @@
       "modulation": "LORA",
       "decoded": true,
       "status": "decoded"
-    },
-    {
-      "id": "msg-28174",
-      "received_at": "2027-01-01T22:22:18.231607+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM113",
-        "norad_id": 41185,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137800000.0,
-      "modulation": "SDPSK",
-      "decoded": true,
-      "status": "decoded"
     }
   ],
   "messages": [
+    {
+      "id": "msg-28442",
+      "received_at": "2027-01-02T03:14:46.091033+00:00",
+      "satellite": {
+        "name": "FOSSASAT-2E25",
+        "norad_id": 68478
+      },
+      "frequency_hz": 401700000.0,
+      "modulation": "LORA",
+      "protocol": "LORA",
+      "decoder_name": "lora",
+      "decoder_version": "1",
+      "telemetry": {
+        "type": "lora_frame",
+        "sf": 11,
+        "length": 211,
+        "bandwidth_hz": 125000
+      },
+      "packet_length_bytes": 211,
+      "crc_valid": true,
+      "rf": {
+        "bandwidth_hz": 125000
+      },
+      "decoded_message": "LoRa SF11 · 125 kHz · 211 bytes · CRC verified.",
+      "payload_hex": "464F30323503A36B386B070484001AD39F6DBC0C578B390B26741D39170000B63AF951264573410984001A1E112BBC616B5738B21499024E1E0000C330EE5B6CB46E410884001AC8E573BC073636392E26CD66140E0000F867AF245BA96E410180001ABFF34EBCEF26A9380A26621F651500007C093283C38673410080001A215165BCBB75BA380A26781F1618000091071C85CC8073410784001A4D3F54BC400F1C3932268A7D12090000CE0ADF8148CE6E410304001A17011ABC1B56CD381326052E760D0000234D873F53567341C9090000",
+      "observation": {
+        "label": "Frame Decoded",
+        "quality": 30,
+        "science_value": 5
+      },
+      "capture_mode": "live",
+      "pass_window": [
+        1798859498,
+        1798859869
+      ],
+      "archive_page": "2027-01-02/page-001-d6ad138593806a28229adc71eff3330b61468d61745f040664f01ee0be3f6d37.json"
+    },
     {
       "id": "msg-28405",
       "received_at": "2027-01-02T01:59:37.231488+00:00",
@@ -2995,57 +3029,38 @@
         1798843861
       ],
       "archive_page": "2027-01-01/page-001-ebce4e9e28aa0199d042950a665529302d579ba6f71bb2fe2d67be39d8ac9c17.json"
-    },
-    {
-      "id": "msg-28174",
-      "received_at": "2027-01-01T22:22:18.231607+00:00",
-      "satellite": {
-        "name": "ORBCOMM FM113",
-        "norad_id": 41185,
-        "type": "Communications satellite",
-        "operator": "ORBCOMM",
-        "orbit_type": "LEO"
-      },
-      "frequency_hz": 137800000.0,
-      "modulation": "SDPSK",
-      "protocol": "ORBCOMM",
-      "decoder_name": "orbcomm",
-      "decoder_version": "1",
-      "station_name": "Canary Islands Ground Station",
-      "rf": {
-        "symbol_rate_baud": 4800
-      },
-      "telemetry": {
-        "type": "orbcomm_ephemeris",
-        "satellite_id": "0x2B",
-        "latitude_deg": 24.99592,
-        "longitude_deg": -0.50897,
-        "altitude_km": 695.984,
-        "speed_km_s": 7.1673
-      },
-      "satellite_position": {
-        "latitude": 24.99592,
-        "longitude": -0.50897,
-        "altitude_km": 695.984,
-        "source": "Satellite-reported ephemeris"
-      },
-      "decoded_message": "Satellite-reported position: 24.99592°, -0.50897°. Altitude: 696.0 km. Earth-fixed speed: 7.167 km/s.",
-      "payload_hex": "1F2B0E202E217FADD67A0A5E1866CDB3CA19D2079309D629",
-      "observation": {
-        "label": "Payload Parsed",
-        "quality": 55,
-        "science_value": 15
-      },
-      "capture_mode": "live",
-      "pass_window": [
-        1798841798,
-        1798842237
-      ],
-      "archive_page": "2027-01-01/page-001-2aad887a6df1d61f7be0e4ce9afedd396bb838aaad7d68daf1eb0c796429bb00.json"
     }
   ],
   "demo": false,
   "latest_passes": [
+    {
+      "identity": "norad:68478",
+      "start": 1798859498,
+      "end": 1798859869,
+      "name": "FOSSASAT-2E25",
+      "items": [
+        {
+          "id": "msg-28442",
+          "received_at": "2027-01-02T03:14:46.091033+00:00",
+          "archive_page": "2027-01-02/page-001-d6ad138593806a28229adc71eff3330b61468d61745f040664f01ee0be3f6d37.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 211 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 211,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        }
+      ]
+    },
     {
       "identity": "rf:0X2F",
       "start": 1798854608,
@@ -5732,47 +5747,8 @@
           }
         }
       ]
-    },
-    {
-      "identity": "norad:62391",
-      "start": 1798827117,
-      "end": 1798827487,
-      "name": "LASARSAT",
-      "items": [
-        {
-          "id": "msg-27975",
-          "received_at": "2027-01-01T18:15:36.835075+00:00",
-          "archive_page": "2027-01-01/page-001-c1c0474d00f48ac6480b4bc19b25a68df0c1abc3cf95c5a1ac62a468a11b8fc6.json",
-          "frequency_hz": 436925000.0,
-          "protocol": "CW",
-          "decoded_message": "1067316R4T32P31 AR DE OK0LSR BT 73I FROM LASARSAT AR",
-          "media": [
-            {
-              "path": "media/a3b45537eb73ff318d6968278e18b06067e80cc15d39b2159891ade0f8ea0b72.wav",
-              "label": "Audio",
-              "size_bytes": 2364746
-            }
-          ],
-          "decoder_name": "cw",
-          "observation": {
-            "label": "Morse Code Candidate",
-            "science_value": 0,
-            "quality": 0
-          },
-          "verification": {
-            "publication_status": "morse_eligible",
-            "integrity_status": "not_applicable",
-            "identity_status": "unverified",
-            "structure_status": "not_applicable",
-            "review_status": "unverified",
-            "review_reasons": [
-              "received_audio_unverified"
-            ]
-          }
-        }
-      ]
     }
   ],
-  "total_passes": 330,
+  "total_passes": 331,
   "total_satellites": 52
 }
