@@ -2,6 +2,109 @@
   "schema_version": 1,
   "passes": [
     {
+      "identity": "norad:62686",
+      "start": 1798890953,
+      "end": 1798891395,
+      "name": "FOSSASAT-2E18 (TAT-A)",
+      "items": [
+        {
+          "id": "msg-28923",
+          "received_at": "2027-01-02T12:00:56.675378+00:00",
+          "archive_page": "2027-01-02/page-001-7ca15abad92a534016dc3bdf932dbcacb2ba3994ffd9649d80ae94e5c02c9a90.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        },
+        {
+          "id": "msg-28922",
+          "received_at": "2027-01-02T11:59:57.499929+00:00",
+          "archive_page": "2027-01-02/page-001-7ca15abad92a534016dc3bdf932dbcacb2ba3994ffd9649d80ae94e5c02c9a90.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 212 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 212,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          }
+        },
+        {
+          "id": "msg-28921",
+          "received_at": "2027-01-02T11:59:57.499929+00:00",
+          "archive_page": "2027-01-02/page-001-7ca15abad92a534016dc3bdf932dbcacb2ba3994ffd9649d80ae94e5c02c9a90.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 99 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 99,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        },
+        {
+          "id": "msg-28919",
+          "received_at": "2027-01-02T11:58:57.045074+00:00",
+          "archive_page": "2027-01-02/page-001-7ca15abad92a534016dc3bdf932dbcacb2ba3994ffd9649d80ae94e5c02c9a90.json",
+          "frequency_hz": 401700000.0,
+          "protocol": "LORA",
+          "decoded_message": "LoRa SF11 · 125 kHz · 16 bytes · CRC verified.",
+          "decoder_name": "lora",
+          "telemetry": {
+            "type": "lora_frame",
+            "sf": 11,
+            "length": 16,
+            "bandwidth_hz": 125000
+          },
+          "observation": {
+            "label": "Frame Decoded",
+            "quality": 30,
+            "science_value": 5
+          },
+          "verification": {
+            "publication_status": "legacy_eligible",
+            "integrity_status": "crc_verified",
+            "identity_status": "consistent"
+          }
+        }
+      ]
+    },
+    {
       "identity": "rf:0X2E",
       "start": 1798876743,
       "end": 1798877320,
